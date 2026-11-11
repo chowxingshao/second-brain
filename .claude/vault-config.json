@@ -1,0 +1,64 @@
+{
+  "user": {
+    "name": "Chow Xing Shao",
+    "background": {
+      "roles": ["Full-stack developer"],
+      "interests": [
+        "Flutter",
+        "Backend",
+        "React",
+        "Frontend",
+        "Full stack",
+        "Design",
+        "Figma"
+      ]
+    },
+    "publicProfile": false
+  },
+  "vaultPath": null,
+  "fileNamingPattern": "YYYY-MM-DD daily notes; 'Type - Topic' for other notes; main note named after its folder",
+  "organizationMethod": "PARA",
+  "primaryUses": [
+    "work project notes",
+    "learning and knowledge base",
+    "daily notes",
+    "research and writing"
+  ],
+  "defaultMode": "thinking-partner",
+  "weeklyReview": "Friday afternoon",
+  "tools": {
+    "geminiVision": false,
+    "firecrawl": false
+  },
+  "projects": [
+    "Backend-Template",
+    "Cloud Verification",
+    "Despatch",
+    "Exhibition",
+    "Flutter Template",
+    "Frontend-Template",
+    "Greenplus Web Accounting",
+    "Greenstem Management",
+    "MIAPEX2026",
+    "Marketplace",
+    "Salesman",
+    "Spareparts Management",
+    "TUHU Requirements",
+    "Warehouse app",
+    "Workshop App",
+    "chowxingshao",
+    "token-dashboard"
+  ],
+  "areas": ["Work", "Career", "Finance", "Family"],
+  "resources": [
+    "Flutter",
+    "Backend",
+    "React",
+    "Frontend",
+    "Full Stack",
+    "Design",
+    "Figma"
+  ],
+  "importedAt": null,
+  "lastUpdated": "2026-11-11"
+}

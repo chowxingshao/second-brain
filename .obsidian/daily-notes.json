@@ -1,5 +1,5 @@
 {
-  "folder": "00_Inbox",
+  "folder": "00_Inbox/Daily",
   "format": "YYYY-MM-DD",
   "template": "06_Metadata/Templates/Daily Note Template"
 }
