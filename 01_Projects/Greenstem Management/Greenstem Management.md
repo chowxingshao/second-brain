@@ -21,6 +21,42 @@ Related: [[Work]] · [[Backend]] · [[Flutter]]
 **Source folder**: `C:\Users\user\Desktop\JackyProject\Greenstem Management`
 **Scope of this note**: `gma-api` and `gma_mobile`. `gma-web` is not covered yet.
 
+## Notes in this project
+
+**How it is built**
+
+- [[GMA - API Architecture]] - patterns, request lifecycle, shared kernel, adding a slice
+- [[GMA - Auth and Security]] - tokens, sessions, roles, policies
+- [[GMA - Database and Migrations]] - schema per module, EF Core workflow
+- [[GMA - Mobile Architecture]] - layers, networking, persistence, sessions
+- [[GMA - Mobile UI and Theme]] - theme tokens, widget catalogue, UI rules
+
+**How it ships and why it is the way it is**
+
+- [[GMA - Deployment and Release]] - API pipeline and runbook, mobile release
+- [[GMA - Decisions]] - dated log of design decisions and their reasons
+- [[GMA - Glossary]] - domain and project terms
+
+**Platform modules**
+
+[[GMA Module - Auth]] · [[GMA Module - Identity]] · [[GMA Module - Department]] ·
+[[GMA Module - Profile]] · [[GMA Module - Media]] · [[GMA Module - Notifications]]
+
+**HR modules**
+
+[[GMA Module - Leave]] · [[GMA Module - Attendance]] ·
+[[GMA Module - Work Schedule]] · [[GMA Module - Office Location]] ·
+[[GMA Module - Public Holidays]] · [[GMA Module - Payroll]] ·
+[[GMA Module - Calendar]]
+
+**Company life modules**
+
+[[GMA Module - Dashboard]] · [[GMA Module - Announcements]] ·
+[[GMA Module - Handbook]] · [[GMA Module - Forms]] · [[GMA Module - Events]] ·
+[[GMA Module - Moments]] · [[GMA Module - Chat]] · [[GMA Module - Notes]] ·
+[[GMA Module - Reminders]] · [[GMA Module - Tickets]] ·
+[[GMA Module - Activity]] · [[GMA Module - Engagement]]
+
 ## Context
 
 - **Users**: Greenstem employees, a bounded base of hundreds to low thousands.
