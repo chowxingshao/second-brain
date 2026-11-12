@@ -11,7 +11,12 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Marketplace`
+**Repositories**:
+
+- `marketplace-api` - https://github.com/greenstem-web/marketplace-api
+- `marketplace-frontend` - https://github.com/greenstem-web/marketplace-frontend
+
+**Local folder**: `../Marketplace`, relative to the vault (not in git)
 
 ## What is in the source folder
 

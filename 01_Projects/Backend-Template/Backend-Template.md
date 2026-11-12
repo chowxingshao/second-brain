@@ -11,7 +11,11 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Backend-Template`
+**Repositories**:
+
+- `modulith-backend` - https://github.com/jackyjiale-oss/modulith-backend
+
+**Local folder**: `../Backend-Template`, relative to the vault (not in git)
 
 ## What is in the source folder
 

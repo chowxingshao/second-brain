@@ -11,7 +11,8 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\TUHU Requirements`
+**Repository**: none. The files exist only in the local folder
+**Local folder**: `../TUHU Requirements`, relative to the vault (not in git)
 
 ## What is in the source folder
 

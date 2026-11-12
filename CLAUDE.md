@@ -11,18 +11,24 @@ the setup wizard any time by asking to "re-run the setup wizard".
 ## About me
 
 - **Name**: Chow Xing Shao
-- **Work**: full-stack developer. Source code for my projects lives in
-  `C:\Users\user\Desktop\JackyProject\<Project>`; each project note in
-  `01_Projects/` records its source folder.
+- **Work**: full-stack developer. Source code for my projects lives on GitHub;
+  each project note in `01_Projects/` records its repository URLs. Local
+  checkouts sit beside the vault at `../<Project>`. Never write an absolute
+  path into a note: it breaks on another computer. If a checkout is missing,
+  clone it from the URL in the project note.
 - **Topics I study**: Flutter, backend, React, frontend, full stack, design,
   Figma.
 
 ### Active projects (`01_Projects/`)
 
 Backend-Template, Cloud Verification, Despatch, Exhibition, Flutter Template,
-Frontend-Template, Greenplus Web Accounting, Greenstem Management, MIAPEX2026,
-Marketplace, Salesman, Spareparts Management, TUHU Requirements, Warehouse app,
-Workshop App, chowxingshao, token-dashboard.
+Greenplus Web Accounting, Greenstem Management, MIAPEX2026, Marketplace,
+React Bedrock, Salesman, Spareparts Management, TUHU Requirements,
+Warehouse app, Workshop App, chowxingshao, token-dashboard.
+
+React Bedrock's checkout is `../Frontend-Template/react-bedrock`. The
+`Frontend-Template` folder has no project note of its own, and its other
+content, `canvas-base`, is not in the vault.
 
 ### Areas (`02_Areas/`)
 

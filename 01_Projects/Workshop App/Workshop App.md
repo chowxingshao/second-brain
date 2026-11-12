@@ -11,7 +11,8 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Workshop App`
+**Repository**: none. The files exist only in the local folder
+**Local folder**: `../Workshop App`, relative to the vault (not in git)
 
 ## What is in the source folder
 

@@ -11,7 +11,12 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Flutter Template`
+**Repositories**:
+
+- `flutter-bedrock` - https://github.com/chowxingshao/flutter-bedrock
+- `app_template` - https://github.com/chowxingshao/flutter-bedrock
+
+**Local folder**: `../Flutter Template`, relative to the vault (not in git)
 
 ## What is in the source folder
 

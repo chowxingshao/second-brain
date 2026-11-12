@@ -11,7 +11,12 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Warehouse app`
+**Repositories**:
+
+- `Warehouse-Application-Backend` - https://github.com/LaiGreenstem/Warehouse-Application-Backend
+- `warehouse_application` - https://github.com/WeiYuanGreenStem/warehouse_application
+
+**Local folder**: `../Warehouse app`, relative to the vault (not in git)
 
 ## What is in the source folder
 

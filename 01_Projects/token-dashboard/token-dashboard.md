@@ -11,7 +11,8 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\token-dashboard`
+**Repository**: https://github.com/nateherkai/token-dashboard
+**Local folder**: `../token-dashboard`, relative to the vault (not in git)
 
 ## What is in the source folder
 

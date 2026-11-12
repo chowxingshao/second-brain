@@ -11,7 +11,13 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Greenplus Web Accounting`
+**Repositories**:
+
+- `Greenplus_Backend` - https://github.com/greenstem-web/Greenplus_Backend
+- `Greenplus_Frontend` - https://github.com/greenstem-web/Greenplus_Frontend
+- `Greenplus_Mobile` - https://github.com/greenstem-web/Greenplus_Mobile
+
+**Local folder**: `../Greenplus Web Accounting`, relative to the vault (not in git)
 
 ## What is in the source folder
 

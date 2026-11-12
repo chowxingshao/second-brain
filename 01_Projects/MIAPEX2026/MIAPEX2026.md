@@ -11,7 +11,8 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\MIAPEX2026`
+**Repository**: https://github.com/chowxingshao/greenstem-miapex-2026
+**Local folder**: `../MIAPEX2026`, relative to the vault (not in git)
 
 ## What is in the source folder
 

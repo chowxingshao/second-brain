@@ -11,7 +11,12 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Despatch`
+**Repositories**:
+
+- `Despatch_Backend` - https://github.com/greenstem-web/Despatch_Backend
+- `Despatch_Frontend` - https://github.com/greenstem-web/Despatch_Frontend
+
+**Local folder**: `../Despatch`, relative to the vault (not in git)
 
 ## What is in the source folder
 

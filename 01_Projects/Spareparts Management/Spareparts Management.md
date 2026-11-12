@@ -11,7 +11,12 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Spareparts Management`
+**Repositories**:
+
+- `spareparts-management-api` - https://github.com/greenstem-web/spareparts-management-api
+- `spareparts-management-mobile` - https://github.com/greenstem-web/spareparts-management-mobile
+
+**Local folder**: `../Spareparts Management`, relative to the vault (not in git)
 
 ## What is in the source folder
 

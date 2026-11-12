@@ -18,7 +18,13 @@ Related: [[Work]] · [[Backend]] · [[Flutter]]
 **Started**: 2026-06-24 (first commit in both `gma-api` and `gma_mobile`)
 **Target Completion**:
 **Status**: Active, with commits landing daily as of 2026-11-11
-**Source folder**: `C:\Users\user\Desktop\JackyProject\Greenstem Management`
+**Repositories**:
+
+- `gma-api` - https://github.com/greenstem-web/gma-api
+- `gma_mobile` - https://github.com/greenstem-web/gma-mobile
+- `gma-web` - https://github.com/greenstem-web/gma-web
+
+**Local folder**: `../Greenstem Management`, relative to the vault (not in git)
 **Scope of this note**: `gma-api` and `gma_mobile`. `gma-web` is not covered yet.
 
 ## Notes in this project
