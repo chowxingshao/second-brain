@@ -1,5 +1,5 @@
 ---
-created: 2026-11-11
+created: 2026-11-12
 tags: [gma, mobile, flutter]
 ---
 
@@ -12,7 +12,7 @@ underneath are in [[GMA - Mobile Architecture]].
 
 Related: [[Greenstem Management]] · [[GMA - Mobile Architecture]] · [[GMA - API Architecture]] · [[GMA - Auth and Security]] · [[GMA - Deployment and Release]] · [[GMA - Glossary]] · [[Flutter]]
 
-Last checked against source: 2026-11-11
+Last checked against source: 2026-11-12
 
 ## The core idea
 

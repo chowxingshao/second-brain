@@ -1,5 +1,5 @@
 ---
-created: 2026-11-11
+created: 2026-11-12
 tags: [gma, mobile, flutter]
 ---
 
@@ -12,7 +12,7 @@ and testing. The design system and screen rules are in
 
 Related: [[Greenstem Management]] · [[GMA - Mobile UI and Theme]] · [[GMA - API Architecture]] · [[GMA - Auth and Security]] · [[GMA - Deployment and Release]] · [[GMA - Glossary]] · [[Flutter]]
 
-Last checked against source: 2026-11-11
+Last checked against source: 2026-11-12
 
 ## Shape of the app
 

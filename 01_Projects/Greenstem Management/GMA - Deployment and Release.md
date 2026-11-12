@@ -1,5 +1,5 @@
 ---
-created: 2026-11-11
+created: 2026-11-12
 tags: [gma]
 ---
 
@@ -9,7 +9,7 @@ How `gma-api` gets built, migrated and deployed to the on-prem IIS server, and h
 
 Related: [[Greenstem Management]] · [[GMA - API Architecture]] · [[GMA - Auth and Security]] · [[GMA - Database and Migrations]] · [[GMA - Mobile Architecture]] · [[GMA - Mobile UI and Theme]] · [[GMA - Decisions]] · [[GMA - Glossary]]
 
-Last checked against source: 2026-11-11
+Last checked against source: 2026-11-12
 
 ## At a glance
 

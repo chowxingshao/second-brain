@@ -7,8 +7,8 @@ tags: [project, greenstem, dotnet, flutter]
 # Greenstem Management
 
 GMA (Greenstem Management App) is Greenstem's internal HR app. Employees use it
-for attendance, leave, payroll, announcements, handbook, events, forms, moments
-and chat. It has a .NET backend API, a Flutter mobile app and a web portal.
+for attendance, leave, payroll, announcements, handbook, events, forms, moments,
+chat, reminders and tickets. It has a .NET backend API, a Flutter mobile app and a web portal.
 
 Related: [[Work]] · [[Backend]] · [[Flutter]]
 
@@ -39,8 +39,9 @@ Related: [[Work]] · [[Backend]] · [[Flutter]]
 
 **Platform modules**
 
-[[GMA Module - Auth]] · [[GMA Module - Identity]] · [[GMA Module - Department]] ·
-[[GMA Module - Profile]] · [[GMA Module - Media]] · [[GMA Module - Notifications]]
+[[GMA Module - Auth]] (part of Identity) · [[GMA Module - Identity]] ·
+[[GMA Module - Department]] · [[GMA Module - Profile]] (mobile only) ·
+[[GMA Module - Media]] · [[GMA Module - Notifications]]
 
 **HR modules**
 
@@ -55,7 +56,7 @@ Related: [[Work]] · [[Backend]] · [[Flutter]]
 [[GMA Module - Handbook]] · [[GMA Module - Forms]] · [[GMA Module - Events]] ·
 [[GMA Module - Moments]] · [[GMA Module - Chat]] · [[GMA Module - Notes]] ·
 [[GMA Module - Reminders]] · [[GMA Module - Tickets]] ·
-[[GMA Module - Activity]] · [[GMA Module - Engagement]]
+[[GMA Module - Activity]] · [[GMA Module - Engagement]] (removed)
 
 ## Context
 
@@ -97,13 +98,16 @@ AD.
 
 ### Modules
 
+Checked against the source code, not only the docs, on 2026-11-12. Several
+`gma-api` docs are behind the code on the points marked below; each module
+note has the detail.
+
 Platform modules:
 
 | Module | Purpose |
 | --- | --- |
-| Auth | Login, refresh, logout, sessions, password reset, activation OTP |
-| Identity | Users, roles, profile |
-| Department | Departments |
+| Identity | Users, roles, profile. Also contains auth since 2026-09-10 (see [[GMA Module - Auth]]) |
+| Department | Departments. Its own module with its own `department` schema |
 | Media | Upload, storage and download of images, video and files |
 | Notifications | In-app feed, push, email, device tokens |
 
@@ -112,22 +116,27 @@ Feature modules:
 | Module | Purpose |
 | --- | --- |
 | Leave | Approval workflow, entitlements, attachments, per-day cancellation |
-| Attendance | Clock in and out with multi-session days, office-network flag, grace |
+| Attendance | Clock in and out with multi-session days, office network or geofence on-site check, grace |
 | WorkSchedule | Per-weekday working windows, breaks and grace |
-| OfficeLocation | Office networks (CIDR) and advisory geofence |
-| PublicHolidays | Public-holiday calendar |
+| OfficeLocation | Office networks (CIDR) and geofences. Either one marks a clock-in as on-site |
+| PublicHolidays | Public-holiday calendar, including automatic replacement holidays |
 | Payroll | Pay profiles, pay rules, additional-pay calculation |
 | Handbook | Categorised content with attachments and unread tracking |
 | Forms | Form definitions and submissions |
 | Announcements | Company-wide announcements pushed live |
-| Calendar | Aggregates dated data such as approved leave |
-| Dashboard | Server-ranked Home feed and header image |
+| Calendar | Combines leave, holidays, events, reminders and birthdays |
+| Dashboard | Server-ranked Home feed, team board and header image |
+| Activity | Work activity feed at `/api/v1/activities`. Missing from the main API docs |
 | Moments | Social feed of photos and videos with likes and comments |
-| Events | Company events and sign-ups |
-| Chat | Realtime messaging, with end-to-end encryption docs |
-| Engagement | Leaderboards. Scaffolded only |
+| Events | Company events with invitees. Public sign-ups were removed on 2026-11-03 |
+| Chat | Realtime group and direct messaging with end-to-end encryption |
+| Notes | Short-lived notes with read receipts and reactions |
+| Reminders | Personal and shared reminders |
+| Tickets | Support tickets handled by departments |
 
-The former Policies, Requests and Training modules were removed.
+Removed: Auth as a separate module (merged into Identity on 2026-09-10),
+Engagement (removed on 2026-10-22) and the former Policies, Requests and
+Training modules.
 
 ### Decisions and why
 
@@ -235,16 +244,45 @@ From the git history of both repos, 2026-11-10 to 2026-11-11:
 - Drafted from the READMEs, docs and git history of `gma-api` and `gma_mobile`.
 - `gma-web` left out for now.
 
+### 2026-11-12 - Full note set written
+
+- Added 8 core notes and 25 module notes, checked against source code where
+  the docs were thin or contradictory.
+- Each note lists its own doc contradictions under "Open questions".
+
+## Possible issues found while writing the notes
+
+Found by reading code and docs, not by running anything. Confirm before acting.
+
+- **Credentials not confirmed rotated**: the API docs still mark a SQL
+  password, an SMTP password and the JWT signing key as "rotation required",
+  and the mobile changelog says signing and store keys reached git history.
+  No doc confirms rotation. See [[GMA - Deployment and Release]].
+- **Leave approval**: no department scoping and no check against approving
+  your own request, although the docs describe both. See
+  [[GMA Module - Leave]].
+- **Leave entitlements** have no year, so nothing resets them annually.
+- **Overtime auto clock-out**: a session starting after the schedule cutoff
+  may fail to close and block the next clock-in. See
+  [[GMA Module - Attendance]].
+- **Team board privacy**: it shows every colleague's leave type, against an
+  earlier decision to hide it under PDPA. See [[GMA Module - Dashboard]].
+- **Saved login on mobile**: one doc says sign-out clears the saved email and
+  password, another says nothing ever clears them. See
+  [[GMA - Mobile Architecture]].
+- **Notes on mobile**: the `NotesRail` widget is not mounted anywhere, so
+  users cannot reach notes. See [[GMA Module - Notes]].
+
 ## Open Questions
 
-- The mobile overview doc lists Policies as implemented and Requests and
-  Training as stubs. The API overview says all three modules were removed.
-  Which doc is stale?
-- The API README still describes nine features with several marked scaffolded,
-  while the API overview shows them implemented. Does the README need a refresh?
+- Many `gma-api` docs (`01-overview`, `04-modules`, `05-api-reference`,
+  `07-security-and-auth`) are behind the code: Auth and Engagement still
+  listed, Activity, Notes, Reminders and Tickets missing, old routes and policy
+  names. Refresh them, or treat the code and changelog as the source of truth?
 - `pubspec.yaml` still has the default description "A new Flutter project."
 
 ## Next Actions
 
 - [ ] Fill in Objectives, Success Criteria and Target Completion
+- [ ] Triage the possible issues above
 - [ ] Add `gma-web` to this note
