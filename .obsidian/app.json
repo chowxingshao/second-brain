@@ -1,5 +1,6 @@
 {
   "attachmentFolderPath": "05_Attachments",
   "newFileLocation": "folder",
-  "newFileFolderPath": "00_Inbox"
+  "newFileFolderPath": "00_Inbox",
+  "showUnsupportedFiles": true
 }
