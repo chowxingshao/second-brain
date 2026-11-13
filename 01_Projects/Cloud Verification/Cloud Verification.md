@@ -19,12 +19,6 @@ tags: [project]
 
 **Local folder**: `../Cloud Verification`, relative to the vault (not in git)
 
-## What is in the source folder
-
-- `cloudverification-admin`
-- `cloudverification-api`
-- `cloudverification-web`
-
 ## Objectives
 
 - [ ]

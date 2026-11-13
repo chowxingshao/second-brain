@@ -7,7 +7,7 @@ tags: [gma]
 
 A log of the significant design decisions, breaking changes and module removals in `gma-api` and `gma_mobile`, with the reason and the cost of each. Standing architectural decisions come first (undated); dated decisions follow, newest first.
 
-Related: [[Greenstem Management]] · [[GMA - API Architecture]] · [[GMA - Auth and Security]] · [[GMA - Database and Migrations]] · [[GMA - Mobile Architecture]] · [[GMA - Mobile UI and Theme]] · [[GMA - Deployment and Release]] · [[GMA - Glossary]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api - Database and Migrations]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[GMA - Deployment and Release]] · [[GMA - Glossary]]
 
 Last checked against source: 2026-11-12
 
@@ -73,7 +73,7 @@ How to read this note:
 
 ### Undated - Rich domain modelling only where it earns it; no generic repository
 
-**Decision:** DDD aggregates and the State pattern are used where there is a real lifecycle (Leave's approval workflow, see [[GMA Module - Leave]]). CRUD modules such as PublicHolidays, Announcements and Calendar stay plain. Slices query the EF Core `DbContext` directly; there is no generic `IRepository<T>`.
+**Decision:** DDD aggregates and the State pattern are used where there is a real lifecycle (Leave's approval workflow, see [[gma-api Module - Leave]]). CRUD modules such as PublicHolidays, Announcements and Calendar stay plain. Slices query the EF Core `DbContext` directly; there is no generic `IRepository<T>`.
 
 **Why:** EF Core's `DbContext`/`DbSet` already are unit-of-work and repository; a wrapper adds friction and hides features. Aggregates on CRUD features would be over-engineering.
 
@@ -93,7 +93,7 @@ How to read this note:
 
 ### Undated - SSE for live web updates, FCM for mobile push, both from one payload
 
-**Decision:** server-to-client realtime uses Server-Sent Events, with `?access_token=` accepted on `/stream` paths because the browser `EventSource` cannot send headers. Mobile push uses FCM. One `NotifyAsync` call feeds the in-app feed, SSE and push. See [[GMA Module - Notifications]].
+**Decision:** server-to-client realtime uses Server-Sent Events, with `?access_token=` accepted on `/stream` paths because the browser `EventSource` cannot send headers. Mobile push uses FCM. One `NotifyAsync` call feeds the in-app feed, SSE and push. See [[gma-api Module - Notifications]].
 
 **Why:** notifications are one-directional, so SSE is the lightest fit: plain HTTP with built-in reconnect, no SignalR or WebSockets.
 
@@ -103,7 +103,7 @@ How to read this note:
 
 ### Undated - Self-contained JWT auth with one session per platform
 
-**Decision:** the API issues and validates its own HS256 access tokens (15 minutes) and opaque rotating refresh tokens (30 days), with no Entra / Azure AD. A user may be signed in on web and mobile at once; a new login on one platform ends only that platform's previous session, enforced on every request through the `sid` claim. Accounts are admin-provisioned; there is no public sign-up. See [[GMA Module - Auth]] and [[GMA - Auth and Security]].
+**Decision:** the API issues and validates its own HS256 access tokens (15 minutes) and opaque rotating refresh tokens (30 days), with no Entra / Azure AD. A user may be signed in on web and mobile at once; a new login on one platform ends only that platform's previous session, enforced on every request through the `sid` claim. Accounts are admin-provisioned; there is no public sign-up. See [[gma-api Module - Auth]] and [[gma-api - Auth and Security]].
 
 **Why:** one app issuing and validating its own tokens makes a symmetric key the simplest correct choice. Short access tokens bound revocation latency; rotation with reuse detection gives long sessions without long-lived bearer credentials.
 
@@ -127,7 +127,7 @@ How to read this note:
 
 **Why:** one consistent pattern for every feature keeps the app easy to maintain, test and onboard into.
 
-**Trade-off / consequence:** adding a feature never touches `core/`; swapping an implementation happens behind a repository interface. Some boilerplate per slice. See [[GMA - Mobile Architecture]].
+**Trade-off / consequence:** adding a feature never touches `core/`; swapping an implementation happens behind a repository interface. Some boilerplate per slice. See [[gma-mobile - Architecture]].
 
 **Source:** `gma_mobile/docs/02-architecture.md`, `01-overview.md`
 
@@ -182,7 +182,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-11-11 - Dashboard owns a small schema for Home settings
 
-**Decision:** Dashboard stays a Tier 2 aggregator but gains a `dashboard` schema with a single-row `home_hero` table for the admin-set Home header image (light and dark). See [[GMA Module - Dashboard]].
+**Decision:** Dashboard stays a Tier 2 aggregator but gains a `dashboard` schema with a single-row `home_hero` table for the admin-set Home header image (light and dark). See [[gma-api Module - Dashboard]].
 
 **Why:** the header image is Home-screen configuration no other module owns.
 
@@ -192,7 +192,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-11-10 - Activation is the only way out of "Invited"
 
-**Decision:** `User.SetPasswordHash` no longer flips `Invited → Active`. Forgot-password does nothing for un-activated accounts, OTP reset rejects them, and `set-password` returns `403 Auth.AccountNotActivated`. See [[GMA Module - Identity]].
+**Decision:** `User.SetPasswordHash` no longer flips `Invited → Active`. Forgot-password does nothing for un-activated accounts, OTP reset rejects them, and `set-password` returns `403 Auth.AccountNotActivated`. See [[gma-api Module - Identity]].
 
 **Why:** invitees who used "forgot password" became Active with no NRIC, birthday or contact number, and could never supply them because activation requires `Invited`.
 
@@ -212,7 +212,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-11-06 - Availability and Venue modules removed; events lose rooms
 
-**Decision:** every `/availability/*` and `/venues*` endpoint is gone, with their ports. Events no longer have a `venueId`; free-text `location` is the only place field and there is no double-booking check. The team board moved to `GET /dashboard/team-board`; `GET /users` lost `availability`. Mobile removed the Venues page and room picker the same day. See [[GMA Module - Events]].
+**Decision:** every `/availability/*` and `/venues*` endpoint is gone, with their ports. Events no longer have a `venueId`; free-text `location` is the only place field and there is no double-booking check. The team board moved to `GET /dashboard/team-board`; `GET /users` lost `availability`. Mobile removed the Venues page and room picker the same day. See [[gma-api Module - Events]].
 
 **Why:** the dashboard team board replaced the Availability board, and room booking was retired. Both modules had been created only on 2026-08-18.
 
@@ -232,7 +232,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-11-03 - Meetings and Events unified on the Apple Calendar model; Reminders added
 
-**Decision:** the Meetings module's design (invitees, RSVP, recurrence with per-occurrence edits, notes, attachments, free/busy) moved under the Event name, route `/api/v1/events` and schema `event`. Public sign-up events were removed; every event is invite-only and an event with no invitees is personal. A new Reminders module provides personal to-dos. See [[GMA Module - Events]] and [[GMA Module - Reminders]].
+**Decision:** the Meetings module's design (invitees, RSVP, recurrence with per-occurrence edits, notes, attachments, free/busy) moved under the Event name, route `/api/v1/events` and schema `event`. Public sign-up events were removed; every event is invite-only and an event with no invitees is personal. A new Reminders module provides personal to-dos. See [[gma-api Module - Events]] and [[gma-api Module - Reminders]].
 
 **Why:** two overlapping calendar concepts became one, modelled on a familiar calendar app.
 
@@ -252,7 +252,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-10-22 - Chat push suppression follows foreground presence
 
-**Decision:** a `chat.message` push is skipped only for a device actively viewing that conversation, tracked per platform with about a 45-second TTL through `POST /api/v1/chat/presence`. It replaced "the user has any SSE socket open". See [[GMA Module - Chat]].
+**Decision:** a `chat.message` push is skipped only for a device actively viewing that conversation, tracked per platform with about a 45-second TTL through `POST /api/v1/chat/presence`. It replaced "the user has any SSE socket open". See [[gma-api Module - Chat]].
 
 **Why:** the old test silenced a backgrounded phone whose socket the OS had not closed yet, and let an open web tab silence the phone. The 2026-10-21 suppression audit rows made this measurable.
 
@@ -282,7 +282,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-09-15 - Chat E2EE: one active device per platform bucket
 
-**Decision:** many devices may be registered per bucket (`Primary` = phones, `Companion` = web), but only one per bucket is active. A new device auto-activates only into an empty bucket; otherwise it lands dormant. `POST /chat/devices/{deviceId}/activate` switches the live device; activating a phone hard-revokes all web companions. `ReplacePrimary` and `Chat.PrimaryExists` were removed. Dormant devices drop out of group rosters. See [[GMA Module - Chat]].
+**Decision:** many devices may be registered per bucket (`Primary` = phones, `Companion` = web), but only one per bucket is active. A new device auto-activates only into an empty bucket; otherwise it lands dormant. `POST /chat/devices/{deviceId}/activate` switches the live device; activating a phone hard-revokes all web companions. `ReplacePrimary` and `Chat.PrimaryExists` were removed. Dormant devices drop out of group rosters. See [[gma-api Module - Chat]].
 
 **Why:** the earlier "one active primary, reject a second" rule (with the 2026-09-14 hole where a revoked phone silently reactivated) was brittle. Treating dormant devices as removed makes clients rotate Sender Keys, giving each device's history the intended isolation.
 
@@ -352,7 +352,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-08-19 - Personal identifiers and leave types are not company-readable
 
-**Decision:** `GET /users` returns `nricNumber`, `tinNumber`, `epfNumber` and `birthday` only to Admin and Super-Admin. Everywhere a colleague's leave appears (calendar, timeline, board), its type reads "On leave" for anyone but the owner; half-day portion stays visible. See [[GMA Module - Identity]] and [[GMA Module - Leave]].
+**Decision:** `GET /users` returns `nricNumber`, `tinNumber`, `epfNumber` and `birthday` only to Admin and Super-Admin. Everywhere a colleague's leave appears (calendar, timeline, board), its type reads "On leave" for anyone but the owner; half-day portion stays visible. See [[gma-api Module - Identity]] and [[gma-api Module - Leave]].
 
 **Why:** leave type reveals medical or maternity absence, which Malaysia's PDPA 2010 treats as sensitive personal data. Masking is uniform on purpose: hiding only sensitive types would make the blank label itself a disclosure.
 
@@ -392,7 +392,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-08-08 - Public holidays get their own attendance type and pay rule
 
-**Decision:** `AttendanceType` gains `Holiday` (ordinal 4, not 3), priced by its own pay rule and capped by the schedule's `holidayRequiredHours`. Non-working days can declare `requiredHours`, and payroll pays at most that many hours per day. See [[GMA Module - Attendance]] and [[GMA Module - Payroll]].
+**Decision:** `AttendanceType` gains `Holiday` (ordinal 4, not 3), priced by its own pay rule and capped by the schedule's `holidayRequiredHours`. Non-working days can declare `requiredHours`, and payroll pays at most that many hours per day. See [[gma-api Module - Attendance]] and [[gma-api Module - Payroll]].
 
 **Why:** a worked holiday was priced by the rest-day rule, so payslips could not tell them apart. Ordinal 3 belonged to the retired `OnCall`, and the API accepts enum integers, so reusing it could let an old client's `3` mean something new.
 
@@ -402,7 +402,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-08-06 - Attendance is classified per session at clock-in
 
-**Decision:** each `AttendanceSession` gets its type (`Normal`, `Overtime`, `RestDay`, later `Holiday`) once, at its clock-in, and it is never revised. The day no longer stores type or status. On-call became an `IsOnCall` flag with no effect on pay. Schedules gained a work-time mode (fixed window or required hours, for flexi staff) and a break mode. A weekday missing from a schedule now classifies as `Overtime`. See [[GMA Module - Attendance]] and [[GMA Module - Work Schedule]].
+**Decision:** each `AttendanceSession` gets its type (`Normal`, `Overtime`, `RestDay`, later `Holiday`) once, at its clock-in, and it is never revised. The day no longer stores type or status. On-call became an `IsOnCall` flag with no effect on pay. Schedules gained a work-time mode (fixed window or required hours, for flexi staff) and a break mode. A weekday missing from a schedule now classifies as `Overtime`. See [[gma-api Module - Attendance]] and [[gma-api Module - Work Schedule]].
 
 **Why:** one date can legitimately hold a normal morning and an overtime evening, which a day-level type could not express. Payroll can then simply sum minutes per session type.
 
@@ -412,7 +412,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-07-31 - Chat is end-to-end encrypted; the server is a blind relay
 
-**Decision:** chat uses the Signal Protocol: X3DH to set up pairwise sessions, Double Ratchet for forward secrecy, and Sender Keys for groups. Every 1:1 chat is a two-member group, so all content is encrypted once with a group Sender Key; pairwise sessions only ship Sender Keys to devices. The server stores public keys and opaque ciphertext and never sees text, attachment bytes, previews or private keys. Mobile (2026-08-12) scopes keys and the crypto database per user so people sharing a phone get separate identities. See [[GMA Module - Chat]].
+**Decision:** chat uses the Signal Protocol: X3DH to set up pairwise sessions, Double Ratchet for forward secrecy, and Sender Keys for groups. Every 1:1 chat is a two-member group, so all content is encrypted once with a group Sender Key; pairwise sessions only ship Sender Keys to devices. The server stores public keys and opaque ciphertext and never sees text, attachment bytes, previews or private keys. Mobile (2026-08-12) scopes keys and the crypto database per user so people sharing a phone get separate identities. See [[gma-api Module - Chat]].
 
 **Why:** the goal was a WhatsApp-level guarantee that the server, DBAs, hosting and admins can never read messages.
 
@@ -422,7 +422,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-07-29 - Geofence gates clock-in; office network is the fallback
 
-**Decision:** a clock-in counts as on-site when the GPS fix is inside any active office geofence, or the device is on an office network (CIDR). Outside both, the clock-in still works but needs a reason (`Attendance.OffsiteReasonRequired`, with distance and radius in the error). With no office configured, no reason is needed. See [[GMA Module - Office Location]].
+**Decision:** a clock-in counts as on-site when the GPS fix is inside any active office geofence, or the device is on an office network (CIDR). Outside both, the clock-in still works but needs a reason (`Attendance.OffsiteReasonRequired`, with distance and radius in the error). With no office configured, no reason is needed. See [[gma-api Module - Office Location]].
 
 **Why:** the office network alone was the only gate and GPS was recorded but ignored.
 
@@ -442,7 +442,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-07-24 - Short-notice leave is recorded as Emergency
 
-**Decision:** a new leave request whose earliest day is within 3 days of submission is stored as `Emergency` instead of the type picked. A same-day request is auto-approved. On 2026-11-06 `POST /leave/emergency` gained the same 3-day rule (auto-approve within 3 days, otherwise Super-Admins approve). See [[GMA Module - Leave]].
+**Decision:** a new leave request whose earliest day is within 3 days of submission is stored as `Emergency` instead of the type picked. A same-day request is auto-approved. On 2026-11-06 `POST /leave/emergency` gained the same 3-day rule (auto-approve within 3 days, otherwise Super-Admins approve). See [[gma-api Module - Leave]].
 
 **Why:** short-notice absences need to be visible as such; the 3-day constant is shared (`LeaveDateRules.EmergencyNoticeDays`).
 
@@ -452,7 +452,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-07-23 - Grace is an overtime concept, never a lateness tolerance
 
-**Decision:** any clock-in after the scheduled start is `Late` and any clock-out before the scheduled end is `LeftEarly`, regardless of grace. Grace only widens the window outward so slightly early arrivals and slightly late departures do not count as overtime. From 2026-08-06, a clock-in exactly on the start is also `Late`. See [[GMA Module - Work Schedule]].
+**Decision:** any clock-in after the scheduled start is `Late` and any clock-out before the scheduled end is `LeftEarly`, regardless of grace. Grace only widens the window outward so slightly early arrivals and slightly late departures do not count as overtime. From 2026-08-06, a clock-in exactly on the start is also `Late`. See [[gma-api Module - Work Schedule]].
 
 **Why:** the 2026-07 introduction of grace had made it double as a lateness tolerance, which was wrong.
 
@@ -462,7 +462,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-07 - Push is data-only and notifications are actionable
 
-**Decision:** FCM messages are sent without an OS `notification` block on every platform; the app builds the notification itself in all states. Notifications carry action buttons, media preview, a typed `deepLink`, priority and a subject. When the action completes, the owning module calls `ResolveAsync`, which clears the buttons across all recipients and devices. See [[GMA Module - Notifications]].
+**Decision:** FCM messages are sent without an OS `notification` block on every platform; the app builds the notification itself in all states. Notifications carry action buttons, media preview, a typed `deepLink`, priority and a subject. When the action completes, the owning module calls `ResolveAsync`, which clears the buttons across all recipients and devices. See [[gma-api Module - Notifications]].
 
 **Why:** data-only push is what allows action buttons and custom design in every app state.
 

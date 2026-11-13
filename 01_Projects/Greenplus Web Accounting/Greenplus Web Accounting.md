@@ -19,12 +19,6 @@ tags: [project]
 
 **Local folder**: `../Greenplus Web Accounting`, relative to the vault (not in git)
 
-## What is in the source folder
-
-- `Greenplus_Backend`
-- `Greenplus_Frontend`
-- `Greenplus_Mobile`
-
 ## Objectives
 
 - [ ]

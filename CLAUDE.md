@@ -1,7 +1,7 @@
 # Second Brain - Vault Guidelines
 
 Generated on: November 11, 2026
-Last updated: November 11, 2026
+Last updated: November 13, 2026
 Based on your preferences for: work project notes, learning and knowledge base,
 daily notes, research and writing
 
@@ -21,14 +21,16 @@ the setup wizard any time by asking to "re-run the setup wizard".
 
 ### Active projects (`01_Projects/`)
 
-Backend-Template, Cloud Verification, Despatch, Exhibition, Flutter Template,
-Greenplus Web Accounting, Greenstem Management, MIAPEX2026, Marketplace,
-React Bedrock, Salesman, Spareparts Management, TUHU Requirements,
-Warehouse app, Workshop App, chowxingshao, token-dashboard.
+Cloud Verification, Despatch, Greenplus Web Accounting, Greenstem Management,
+Warehouse app, Workshop App, chowxingshao, flutter-bedrock, modulith-backend,
+react-bedrock.
 
-React Bedrock's checkout is `../Frontend-Template/react-bedrock`. The
-`Frontend-Template` folder has no project note of its own, and its other
-content, `canvas-base`, is not in the vault.
+Local container folders that are not projects: `Frontend-Template` holds
+`react-bedrock` (and `canvas-base`, not in the vault), `Flutter Template` holds
+`flutter-bedrock`, `Backend-Template` holds `modulith-backend`.
+
+Not wanted in the vault, do not re-add: Spareparts Management, TUHU
+Requirements, Salesman, MIAPEX2026, Marketplace, token-dashboard, Exhibition.
 
 ### Areas (`02_Areas/`)
 
@@ -117,8 +119,25 @@ second-brain/
   `06_Metadata/Templates/Project Template.md`. Naming the note after the
   project makes `[[Despatch]]` link to it; areas and resource topics follow the
   same pattern.
+- **Folder naming follows the repos:**
+  - One repo: the project folder is named after the repo
+    (`01_Projects/react-bedrock/react-bedrock.md`).
+  - Several repos that form one app: the project folder is named after the app
+    (`01_Projects/Greenstem Management/`) and holds one subfolder per repo,
+    named after the repo (`gma-api/`, `gma-mobile/`, `gma-web/`).
+  - A repo folder holds notes about that repo only, starting with a note named
+    after the repo (`gma-api/gma-api.md`). Never mix two repos in one note.
+  - Notes that span repos (decisions, glossary, release coordination) stay in
+    the project folder.
+  - Repo notes are named `<repo> - <Topic>` (`gma-api - Architecture`); one
+    note per backend module or mobile feature goes in `Modules/` or
+    `Features/` (`gma-api Module - Leave`, `gma-mobile Feature - Leave`).
+    Shared notes are named `<APP> - <Topic>` (`GMA - Decisions`).
+- **Only repositories go into the vault.** A local project folder also holds
+  loose files beside the repos (store artwork, screenshots, exports, slides).
+  Ignore them: do not list them, describe them or create notes for them.
 - The vault holds notes about a project, never its source code. Read the code
-  from the project's source folder when a note needs it.
+  from the local checkout when a note needs it.
 - Subfolders, created only when needed:
   - `Research/` - requirements, source material, references
   - `Chats/` - useful AI conversations worth keeping
@@ -175,8 +194,9 @@ focus.
 - Obsidian-flavoured Markdown with `[[WikiLinks]]` for internal references.
 - YAML frontmatter on organised notes: `created`, `tags`, `status` where
   relevant.
-- Keep the folder tree shallow (3 levels at most). Create a subfolder only
-  once there are 7 or more related notes.
+- Keep the folder tree shallow (3 levels at most; a repo folder inside a
+  multi-repo project may add one, such as `gma-api/Modules/`). Create a
+  subfolder only once there are 7 or more related notes.
 
 ### Moving files
 

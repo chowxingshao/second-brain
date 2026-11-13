@@ -14,10 +14,6 @@ tags: [project]
 **Repository**: none. The files exist only in the local folder
 **Local folder**: `../Workshop App`, relative to the vault (not in git)
 
-## What is in the source folder
-
-- _(source folder is empty)_
-
 ## Objectives
 
 - [ ]

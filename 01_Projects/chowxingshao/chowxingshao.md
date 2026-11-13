@@ -18,12 +18,6 @@ tags: [project]
 
 **Local folder**: `../chowxingshao`, relative to the vault (not in git)
 
-## What is in the source folder
-
-- `one23balloon`
-- `one23balloon-export`
-- `tteducationplus`
-
 ## Objectives
 
 - [ ]

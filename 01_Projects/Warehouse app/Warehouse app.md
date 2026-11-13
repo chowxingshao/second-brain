@@ -18,11 +18,6 @@ tags: [project]
 
 **Local folder**: `../Warehouse app`, relative to the vault (not in git)
 
-## What is in the source folder
-
-- `Warehouse-Application-Backend`
-- `warehouse_application`
-
 ## Objectives
 
 - [ ]

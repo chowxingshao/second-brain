@@ -18,13 +18,6 @@ tags: [project]
 
 **Local folder**: `../Despatch`, relative to the vault (not in git)
 
-## What is in the source folder
-
-- `Despatch App Screenshots`
-- `Despatch_Backend`
-- `Despatch_Frontend`
-- `Despatch_Mobile`
-
 ## Objectives
 
 - [ ]

@@ -31,23 +31,16 @@
     "firecrawl": false
   },
   "projects": [
-    "Backend-Template",
     "Cloud Verification",
     "Despatch",
-    "Exhibition",
-    "Flutter Template",
     "Greenplus Web Accounting",
     "Greenstem Management",
-    "MIAPEX2026",
-    "Marketplace",
-    "React Bedrock",
-    "Salesman",
-    "Spareparts Management",
-    "TUHU Requirements",
     "Warehouse app",
     "Workshop App",
     "chowxingshao",
-    "token-dashboard"
+    "flutter-bedrock",
+    "modulith-backend",
+    "react-bedrock"
   ],
   "areas": ["Work", "Career", "Finance", "Family"],
   "resources": [
