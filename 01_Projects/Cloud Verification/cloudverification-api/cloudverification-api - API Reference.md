@@ -5,7 +5,7 @@ tags: [cloud-verification, cloudverification-api, api, reference]
 
 # cloudverification-api - API Reference
 
-Every route in `cloudverification-api`, grouped by controller, with who can call it. 188 endpoints across 23 controllers. Swagger UI at `/swagger` is the live version of this list.
+Every route in `cloudverification-api`, grouped by controller, with who can call it. 186 endpoints across 22 controllers. Swagger UI at `/swagger` is the live version of this list.
 
 Related: [[Cloud Verification]] · [[cloudverification-api]] · [[cloudverification-api - Architecture]] · [[cloudverification-api - Auth and Access Control]] · [[cloudverification-api - Mobile Login Flow]] · [[cloudverification-api - Supporting Services]]
 
@@ -17,7 +17,7 @@ Last checked against source: 2026-11-13, from the route attributes in `Controlle
 - Every response uses the envelope in [[cloudverification-api - Architecture#BaseController and the response envelope]].
 - **Access** column:
   - **Anonymous** - no token needed.
-  - **Any token** - `[Authorize]` with no role. A token from any of the four login surfaces is accepted.
+  - **Any token** - `[Authorize]` with no role. A token from any of the three login surfaces is accepted.
   - **Admin** - `[Authorize(Roles = "Admin")]`, a staff token.
 - A mobile `User` token and a `Company` token also pass the live check in [[cloudverification-api - Auth and Access Control#Per-request access check]] before reaching any route.
 
@@ -50,14 +50,7 @@ Most entity controllers share this set. Where a table below says "standard CRUD"
 | POST | `logout` | Anonymous (refresh token in body) | Revoke the session |
 | POST | `vb6-hashing` | Any token | Compute the tenant validation hash. Parameters `CompanyCode`, `SecurityKey`, `DDNS` in the query string |
 
-### `/api/salesmanApp/auth` - SalesmanAppAuthenticationController
-
-| Method | Route | Access | Purpose |
-| --- | --- | --- | --- |
-| POST | `Salesman-login` | Anonymous | Issue a 360-day token |
-| POST | `Salesman-check-status` | Salesman token | `true` or `false`: may this user, company, app and device still work |
-
-Both groups above bypass `AuthenticationMiddleware`. Detail: [[cloudverification-api - Mobile Login Flow]].
+This group bypasses `AuthenticationMiddleware`. Detail: [[cloudverification-api - Mobile Login Flow]].
 
 ### `/api/staff/auth` and `/api/website/auth`
 
@@ -144,7 +137,7 @@ Access: any token.
 | POST | `` | Create a membership |
 | PUT | `{code}` | Update; force logout if the status left `Active` |
 | PUT | `{code}/status` | Change status only; 400 if unchanged |
-| PUT | `{code}/isOffline` | Toggle the salesman offline flag |
+| PUT | `{code}/isOffline` | Toggle the offline flag |
 | DELETE | `{code}` | Delete |
 
 ### `/api/UserSubscription` - UserSubscriptionController
@@ -242,7 +235,7 @@ All under `/api/bluetooth-printer`. **Access: anonymous** on all six controllers
 
 | Access | Controllers |
 | --- | --- |
-| Anonymous by design | The four login controllers, `/api/auth` |
+| Anonymous by design | The three login controllers, `/api/auth` |
 | Anonymous, probably not by design | `NotificationController`, the six Bluetooth printer controllers |
 | Any token | `Application` (except `paged`), `Company`, `CompanySubscription`, `Device`, `Report`, `Staff`, `User`, `UserActivity`, `UserCompany`, `UserSession`, `UserSubscription`, and `vb6-hashing` |
 | Admin only | `GET /api/Application/paged` |

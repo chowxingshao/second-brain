@@ -5,7 +5,7 @@ tags: [cloud-verification, cloudverification-api, api, auth, security]
 
 # cloudverification-api - Auth and Access Control
 
-How `cloudverification-api` authenticates callers and decides, on every request, whether they may continue: the four login surfaces, tokens and claims, the live access check, sessions, force logout, password handling, the encryption of tenant credentials, and the reviewer account.
+How `cloudverification-api` authenticates callers and decides, on every request, whether they may continue: the three login surfaces, tokens and claims, the live access check, sessions, force logout, password handling, the encryption of tenant credentials, and the reviewer account.
 
 Related: [[Cloud Verification]] · [[cloudverification-api]] · [[cloudverification-api - Mobile Login Flow]] · [[cloudverification-api - Data Model]] · [[cloudverification-api - Architecture]] · [[cloudverification-api - API Reference]]
 
@@ -14,7 +14,7 @@ Last checked against source: 2026-11-13
 ## Model at a glance
 
 - **Self-issued JWT.** The API signs its own tokens with one symmetric key (`Jwt:Key`, HS256). No external identity provider.
-- **Four login surfaces**, one per kind of caller, each with its own controller and service.
+- **Three login surfaces**, one per kind of caller, each with its own controller and service.
 - **Authentication is not the gate.** A valid token is only the start: a custom middleware re-checks live status in the database on every request.
 - **Authorization by role is almost absent.** One endpoint checks a role. See [[#Authorization gaps]].
 - Claims are read through `IPrincipalClaimsService`, never from `HttpContext` directly.
@@ -24,7 +24,6 @@ Last checked against source: 2026-11-13
 | Surface | Route | Identity table | Password checked | Token lifetime | Role claim | Refresh token |
 | --- | --- | --- | --- | --- | --- | --- |
 | Mobile | `POST /api/mobile/auth/login` | `User` | yes | 10 minutes | `User` | yes, 1 day |
-| Salesman app | `POST /api/salesmanApp/auth/Salesman-login` | `User` | **no** | 360 days | none | no |
 | Staff | `POST /api/staff/auth/login` | `Staff` | yes | 8 hours | `Admin` | no |
 | Website | `POST /api/website/auth/login` | `Company` | yes | 8 hours | `Company` | no |
 
@@ -52,9 +51,9 @@ Response: `StaffCode`, `StaffName`, `StaffEmail`, `RoleCode`, `Token`. `RoleCode
 
 Response: the company, the token, and the **decrypted tenant database credentials** including the password.
 
-### Mobile and salesman login
+### Mobile login
 
-Long enough to have their own note: [[cloudverification-api - Mobile Login Flow]].
+Long enough to have its own note: [[cloudverification-api - Mobile Login Flow]].
 
 ## Tokens
 
@@ -74,18 +73,18 @@ Refresh tokens are stored hashed. The plain value is returned once, at login. Co
 
 Defined in `Models/JwtClaims.cs`.
 
-| Claim | Mobile | Salesman | Staff | Website |
-| --- | --- | --- | --- | --- |
-| Email (`ClaimTypes.Email`) | yes | yes | yes | yes |
-| Role (`ClaimTypes.Role`) | `User` | - | `Admin` | `Company` |
-| Name (`ClaimTypes.Name`) | - | - | yes | yes |
-| `UserCode` | yes | yes | - | - |
-| `CompanyCode` | yes | yes | - | yes |
-| `ApplicationCode` | yes | yes | - | - |
-| `UserSessionCode` | yes | - | - | - |
-| `DeviceCode` | yes | yes | - | - |
-| `StaffCode` | - | - | yes | - |
-| `GoogleMapsApiKey`, `GoogleMapsMapId` | yes | - | - | - |
+| Claim | Mobile | Staff | Website |
+| --- | --- | --- | --- |
+| Email (`ClaimTypes.Email`) | yes | yes | yes |
+| Role (`ClaimTypes.Role`) | `User` | `Admin` | `Company` |
+| Name (`ClaimTypes.Name`) | - | yes | yes |
+| `UserCode` | yes | - | - |
+| `CompanyCode` | yes | - | yes |
+| `ApplicationCode` | yes | - | - |
+| `UserSessionCode` | yes | - | - |
+| `DeviceCode` | yes | - | - |
+| `StaffCode` | - | yes | - |
+| `GoogleMapsApiKey`, `GoogleMapsMapId` | yes | - | - |
 
 - `DeviceCode` holds the device **id** the app sent, not the `DLK-` code.
 - The Google Maps key and map id of the company travel inside the mobile token, readable by anyone who decodes it.
@@ -99,7 +98,7 @@ The mobile access token is also what the apps present to the other Greenstem bac
 
 ```
 request
-  ├─ path starts with /api/mobile/auth or /api/salesmanApp/auth ──> skip, continue
+  ├─ path starts with /api/mobile/auth ──> skip, continue
   ├─ no "Authorization: Bearer" header ──> continue ([Authorize] decides later)
   └─ bearer token present
        ├─ invalid or expired ──> 401 "Invalid token." / "Token expired."
@@ -139,13 +138,13 @@ Consequences:
 - Access ends on the next request after any status change. No token blacklist is needed.
 - The check does **not** look at refresh-token expiry. An access token minted just before expiry works until it expires itself, ten minutes later.
 
-The same chain, from step 6 on, is reused with explicit arguments by the refresh endpoint and by the salesman status check.
+The same chain, from step 6 on, is reused with explicit arguments by the refresh endpoint.
 
 ### What skips the check
 
-- Everything under `/api/mobile/auth` and `/api/salesmanApp/auth`, so login is reachable without a session.
+- Everything under `/api/mobile/auth`, so login is reachable without a session.
 - Staff tokens (`Admin`): no check that the staff row still exists.
-- Tokens with no role claim, which is every salesman token. The comment in the code says this is so staff tokens are not broken, but staff tokens do carry a role.
+- Tokens with no role claim. The comment in the code says this is so staff tokens are not broken, but staff tokens do carry a role.
 
 ## Sessions
 
@@ -249,9 +248,8 @@ The service also has passphrase-based constructors (PBKDF2, SHA-512, 600,000 ite
 
 A fixed demo account for app-store review, configured under `ReviewerAccount`.
 
-- Checked **first** in mobile and salesman login, before any database lookup. It matches when the email equals the configured one and the password verifies against the configured hash and salt.
+- Checked **first** in mobile login, before any database lookup. It matches when the email equals the configured one and the password verifies against the configured hash and salt.
 - Mobile: creates a real session, issues a 1-hour token with role `User`, and returns the configured user profile, company, database credentials and a canned module list (seven `WMA-` modules).
-- Salesman: issues a 10-minute token. `Salesman-check-status` returns true for this email without checking anything.
 - No device approval, no company or subscription lookup, no tenant validation.
 
 Unless a real `User` row exists with the reviewer's email, the reviewer token fails the per-request check on this API ("User not found") and its refresh fails the same way. Whether such a row exists is a data question the repo cannot answer.

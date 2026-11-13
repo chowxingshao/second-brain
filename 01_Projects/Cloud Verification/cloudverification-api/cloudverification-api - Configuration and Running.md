@@ -68,7 +68,7 @@ One file: `Mobile_Cloud_Verification/appsettings.json`. There is no `appsettings
 | `SmtpSettings` | `EmailService` | `Host`, `Port`, `Username`, `Password`, `EnableSsl`, `FromEmail`, `FromName` |
 | `Firebase:ServiceAccountPath` | `FirebaseInitializer` | Path to the service-account key, relative to the working directory |
 | `ImageUploadSettings` | `ImageUploadService` | `DirectoryPath` (`wwwroot/uploads/images`), `AllowedExtensions`, `MaxFileSizeBytes` (5 MB) |
-| `ReviewerAccount` | `MobileAuthHelperService`, salesman controller | The app-store review account: email, password hash and salt, profile, company, database credentials, Google Maps values, module list |
+| `ReviewerAccount` | `MobileAuthHelperService` | The app-store review account: email, password hash and salt, profile, company, database credentials, Google Maps values, module list |
 | `AuditLog:Projects` | `UserActivityController` | List of `{ Name, Path }` log locations to read. Fallback: `AuditLog:Path` |
 | `AppSettings:BaseUrl` | nothing found | Present, unused |
 | `Logging:LogLevel` | ASP.NET Core | Includes levels for EF Core and its SQL command logging |
@@ -117,7 +117,7 @@ What fixing this takes, in order:
 2. Move them to environment variables or user-secrets and leave placeholders in `appsettings.json`.
 3. `git rm --cached` the Firebase key and supply it at deploy time.
 4. Rotating `SecureKey` needs a one-off job that decrypts every company's four database fields with the old key and re-encrypts with the new one.
-5. Rotating `Jwt:Key` logs everyone out and invalidates every 360-day salesman token. Other backends that validate these tokens need the new key at the same time.
+5. Rotating `Jwt:Key` logs everyone out. Other backends that validate these tokens need the new key at the same time.
 6. Decide whether to rewrite git history. It is only worth it once everything is rotated.
 
 No values are recorded in this vault.

@@ -47,7 +47,7 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 
 - **Problem it solves**: each customer runs its own on-premise database. The mobile apps need one place that knows which customer a user belongs to, whether that customer has paid for the app, whether this phone is approved, and where the customer's database is.
 - **Licensing model**: a company buys subscriptions to applications. Users are assigned subscriptions. Devices are registered per subscription and approved by Greenstem staff.
-- **Callers**: the mobile apps (warehouse modules and others), the salesman app, Greenstem staff through the admin app, customers through the web portal.
+- **Callers**: the mobile apps (warehouse modules and others), Greenstem staff through the admin app, customers through the web portal.
 - **Other backends**: the warehouse and spare-parts backends appear in the API's configuration as sources of request logs, which the admin app browses as an audit trail.
 
 ## Success Criteria
@@ -62,12 +62,17 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 
 ## Progress Log
 
+### 2026-11-13 - Salesman app removed from the notes
+
+- The salesman app no longer exists, so its login, endpoints, token details and the two issues about it were removed from the `cloudverification-api` notes.
+- The source at commit `57e3864` still contains `SalesmanAppAuthenticationController` (2 endpoints). The counts in the notes (186 endpoints, 22 controllers, 3 login surfaces, 19 issues) leave it out.
+
 ### 2026-11-13 - cloudverification-api documented
 
 - Created per-repo folders `cloudverification-api/`, `cloudverification-admin/` and `cloudverification-web/`, following the vault rule for multi-repo apps.
 - Wrote eight notes for `cloudverification-api` from its source at commit `57e3864`. Nothing was built or run.
 - Added stub notes for the admin app and the web portal.
-- Recorded 21 possible issues in [[cloudverification-api#Possible issues]]. The most serious: live secrets committed to the repository, almost no role checks on the API, and a salesman login that does not check the password.
+- Recorded 19 possible issues in [[cloudverification-api#Possible issues]]. The most serious: live secrets committed to the repository and almost no role checks on the API.
 
 ### 2026-11-11 - Added to vault
 
@@ -76,7 +81,7 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 ## Open Questions
 
 - The questions about the API are listed in [[cloudverification-api#Open questions]].
-- Which mobile apps use this service today, beyond the warehouse and salesman apps named in the code?
+- Which mobile apps use this service today, beyond the warehouse app named in the code?
 
 ## Next Actions
 

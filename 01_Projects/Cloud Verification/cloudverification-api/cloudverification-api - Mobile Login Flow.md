@@ -5,7 +5,7 @@ tags: [cloud-verification, cloudverification-api, api, auth, mobile]
 
 # cloudverification-api - Mobile Login Flow
 
-What happens when a mobile app logs in to `cloudverification-api`: the single `login` call and its step flags, device registration and approval, the one-session rule, validation against the customer's own database, then refresh, company switching, logout and the salesman app's variant.
+What happens when a mobile app logs in to `cloudverification-api`: the single `login` call and its step flags, device registration and approval, the one-session rule, validation against the customer's own database, then refresh, company switching and logout.
 
 Related: [[Cloud Verification]] · [[cloudverification-api]] · [[cloudverification-api - Auth and Access Control]] · [[cloudverification-api - Data Model]] · [[cloudverification-api - API Reference]]
 
@@ -170,31 +170,6 @@ Here the device approval check runs before the session policy, the reverse of lo
 - Then sets the device's `CurrentUseBy` to the user who just logged out. If no device row has that `DeviceId`, the call returns 401 even though the session was revoked.
 
 Logout needs only the refresh token, not the access token.
-
-## Salesman app variant
-
-`POST /api/salesmanApp/auth/Salesman-login`, handled by `MobileAuthenticationService.SalesmanAppAuth`. Request: `CompanyCode`, `ApplicationCode` (default `SMA`), `DeviceId`, `UserEmail`, `Password`.
-
-Differences from mobile login:
-
-| Aspect | Mobile | Salesman |
-| --- | --- | --- |
-| Password | verified | **not verified**; only used to detect the reviewer account |
-| Company | may be chosen later | `CompanyCode` must be sent; an unset code with several companies fails |
-| Device remarks | asked from the user | the user's email is used as the remarks |
-| Step flags | four | none; pending device is a 401 |
-| Session policy | one session per user | none; no `UserSession` is created |
-| Tenant validation | required, failure is 401 | skipped with a warning when the membership has no key or the check cannot run |
-| Token | 10 minutes, role `User` | **360 days**, no role claim |
-| Response | full profile and database details | `SalesmanJWTToken` and `isOffline` |
-
-Because the token is long-lived and skips the per-request check, the app is expected to poll:
-
-`POST /api/salesmanApp/auth/Salesman-check-status` (no body, bearer token). It reads email, company, application and device from the token and returns `true` or `false` from the same user, company, membership, subscription and device chain. The reviewer email always gets `true`.
-
-`isOffline` comes from the membership row and is toggled by `PUT /api/UserCompany/{code}/isOffline`.
-
-Whether skipping the password is intended is an open question recorded in [[cloudverification-api#Open questions]].
 
 ## Messages a user can see
 

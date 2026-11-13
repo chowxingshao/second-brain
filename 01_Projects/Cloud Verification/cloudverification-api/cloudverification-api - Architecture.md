@@ -18,7 +18,7 @@ One project, `Mobile_Cloud_Verification/`, referenced by `Mobile_Cloud_Verificat
 ```
 Mobile_Cloud_Verification/
 ├── Program.cs            # all DI registration and the middleware pipeline
-├── Controllers/          # 23 controllers, all extend BaseController
+├── Controllers/          # 22 controllers, all extend BaseController
 │   ├── AuthenticationController/    # 5 auth controllers
 │   └── BluetoothPrinterController/  # 6 printer-template controllers
 ├── Services/             # business logic, one folder per service

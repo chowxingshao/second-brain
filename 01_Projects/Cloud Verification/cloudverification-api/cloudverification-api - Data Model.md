@@ -48,7 +48,7 @@ No navigation properties exist except `UserSession.ReplacedByUserSession`. Joins
 
 ### Application
 
-An app that can be subscribed to. Key: `ApplicationCode`, supplied by the client (for example `WMA`, `SMA`).
+An app that can be subscribed to. Key: `ApplicationCode`, supplied by the client (for example `WMA`).
 
 - `ApplicationName`, `ApplicationDescription`, `ApplicationIcon` (URL, up to 1000 characters)
 - `ParentApplicationCode` - set on a **module** to point at its parent app. The warehouse app `WMA` has modules such as `WMA-SC` (Stock Check), `WMA-SP` (Stock Picking) and `WMA-SM` (Stock Movement).
@@ -96,7 +96,7 @@ Membership of a user in a company. Key: `UserCompanyCode` (`USER-COMP-<n>`).
 
 - `UserCode`, `CompanyCode`, `Status`
 - `DatabaseValidation` - a salt used in tenant validation. Set at onboarding to the first 10 bytes of the company's password salt, base64-encoded.
-- `isOffline` - returned by the salesman login so the app knows whether this member may work offline
+- `isOffline` - whether this member may work offline; toggled by `PUT /api/UserCompany/{code}/isOffline`
 
 ### UserSubscription
 
@@ -182,7 +182,7 @@ How it works:
 
 **Why**: the earlier `CodeGeneratorService` read every code and added one in application code, which can hand the same number to two concurrent inserts. A sequence cannot.
 
-`Application.ApplicationCode` is excluded on purpose. It stays client-supplied because the code is meaningful (`WMA`, `SMA`).
+`Application.ApplicationCode` is excluded on purpose. It stays client-supplied because the code is meaningful (`WMA`).
 
 Sequences are created `NO CACHE`, so numbers do not jump after a restart. Gaps still appear when an insert fails.
 
