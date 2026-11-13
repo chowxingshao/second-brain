@@ -22,12 +22,13 @@ the setup wizard any time by asking to "re-run the setup wizard".
 ### Active projects (`01_Projects/`)
 
 Cloud Verification, Despatch, Greenplus Web Accounting, Greenstem Management,
-Warehouse app, Workshop App, chowxingshao, flutter-bedrock, modulith-backend,
-react-bedrock.
+Warehouse app, Workshop App, flutter-bedrock, modulith-backend, one23balloon,
+react-bedrock, tteducationplus.
 
 Local container folders that are not projects: `Frontend-Template` holds
 `react-bedrock` (and `canvas-base`, not in the vault), `Flutter Template` holds
-`flutter-bedrock`, `Backend-Template` holds `modulith-backend`.
+`flutter-bedrock`, `Backend-Template` holds `modulith-backend`, `chowxingshao`
+holds `one23balloon` and `tteducationplus`.
 
 Not wanted in the vault, do not re-add: Spareparts Management, TUHU
 Requirements, Salesman, MIAPEX2026, Marketplace, token-dashboard, Exhibition.

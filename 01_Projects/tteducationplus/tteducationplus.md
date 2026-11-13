@@ -4,19 +4,15 @@ status: active
 tags: [project]
 ---
 
-# chowxingshao
+# tteducationplus
 
 ## Project Overview
 
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Repositories**:
-
-- `one23balloon` - https://github.com/chowxingshao/one23balloon
-- `tteducationplus` - https://github.com/chowxingshao/tteducationplus
-
-**Local folder**: `../chowxingshao`, relative to the vault (not in git)
+**Repository**: https://github.com/chowxingshao/tteducationplus
+**Local folder**: `../chowxingshao/tteducationplus`, relative to the vault (not in git)
 
 ## Objectives
 
@@ -39,6 +35,12 @@ tags: [project]
 ### 2026-11-11 - Added to vault
 
 - Project note created by the setup wizard
+
+### 2026-11-13 - Split out of `chowxingshao`
+
+- Decision: this repo is its own project. Reason: `chowxingshao` is only a
+  local folder holding two unrelated repos, and a single-repo project is
+  named after its repo.
 
 ## Open Questions
 
