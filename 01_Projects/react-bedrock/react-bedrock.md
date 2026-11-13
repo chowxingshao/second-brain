@@ -202,14 +202,55 @@ only in `useGsap`, and ad-hoc `@keyframes` now failing the token guard.
 
 - Decision: a single-repo project folder is named after its repo. Reason: one
   naming rule for every project, so a note is found by the repo it describes.
+- Added 15 topic notes. They are written from the repo's own docs, with the
+  facts that matter checked against the code: env variables, routes,
+  permissions, lint zones, workflows, guard tests, Docker and pnpm settings.
+- Nothing was run. No build, no tests, no container.
+
+## Possible issues found while writing the notes
+
+Found by reading code and docs, not by running anything. Confirm before
+acting.
+
+- **Release-age delay is documented but not configured.** `docs/security.md`
+  says pnpm waits a day before installing a new release
+  (`minimumReleaseAge`). `pnpm-workspace.yaml` does not set it. See
+  [[react-bedrock - Auth and Security]].
+- **Design System v2 has no version tag.** Six phases merged by 2026-10-16
+  with five "Action needed" changes, all still under "Unreleased". A project
+  on `v0.1.0` has nothing to merge to.
+- **`docs/design-system.md` is behind the code.** Its token table still says
+  the density tokens have no utilities "yet" and that no component uses the
+  type scale, although Phase 2 shipped sizes on the density tokens. See
+  [[react-bedrock - Design System]].
+- **An unconfigured deployment serves the mock API** and accepts the demo
+  accounts. By design, but the only visible sign is the login page. See
+  [[react-bedrock - Docker and Deployment]].
+- **The shipped workflows rebuild per environment**, against the "one build,
+  every environment" principle. Promotion must be wired by hand.
+- **Three manual lists have no guard test**: the store reset list in
+  `src/test/setup.ts`, `BUILD_ENV` in `playwright.config.ts`, and the
+  variable table in `docs/docker.md`. See [[react-bedrock - Testing]].
+- **Four Dependabot branches are open**, one a major bump of
+  `@hookform/resolvers` to 6.0.0.
+- **`AGENTS.md` is untracked** in the local checkout: a copy of `CLAUDE.md`
+  with only the heading changed.
 
 ## Open Questions
 
 - Should `canvas-base` get its own project note?
 - When does the Design System v2 work get a version tag?
+- Which Greenstem project is built on the template first? Its backend decides
+  whether the cookie session, the `/api` proxy and the error shape fit. See
+  [[react-bedrock - Starting a New Project]].
+- Should Malay and Chinese ship in the template beside English and Spanish?
+- The template only ships a Linux nginx image. Is an IIS recipe needed for
+  on-prem Windows servers?
 
 ## Next Actions
 
 - [ ] Fill in Objectives, Success Criteria and Target Completion
 - [ ] Tag the Design System v2 work as a release
+- [ ] Triage the possible issues above
+- [ ] Review the open Dependabot pull requests
 - [ ] Decide whether `AGENTS.md` should be committed
