@@ -7,7 +7,7 @@ tags: [gma, gma-mobile, release]
 
 How `gma_mobile` is built, signed and released to the stores: flavors, the toolchain contract, CI, the release pipeline, versioning, iOS signing, secrets and the manual runbook. The API deployment is in [[gma-api - Deployment]]. Ordering a backend deploy against a store release is in [[GMA - Deployment and Release]].
 
-Related: [[Greenstem Management]] · [[gma-mobile]] · [[GMA - Deployment and Release]] · [[gma-api - Deployment]] · [[gma-mobile - Architecture]]
+Related: [[Greenstem Management]] · [[gma-mobile]] · [[GMA - Deployment and Release]] · [[gma-api - Deployment]] · [[gma-mobile - Architecture]] · [[Mobile Release]] (the general store process, for any app)
 
 Last checked against source: 2026-11-12
 

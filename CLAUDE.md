@@ -39,7 +39,7 @@ Work, Career, Finance, Family.
 
 ### Resource topics (`03_Resources/`)
 
-Flutter, Backend, React, Frontend, Full Stack, Design, Figma.
+Flutter, Backend, React, Frontend, Full Stack, Design, Figma, Mobile Release.
 
 Keep these three lists current when folders are added, archived or renamed.
 
