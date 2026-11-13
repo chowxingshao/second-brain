@@ -62,11 +62,6 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 
 ## Progress Log
 
-### 2026-11-13 - Salesman app removed from the notes
-
-- The salesman app no longer exists, so its login, endpoints, token details and the two issues about it were removed from the `cloudverification-api` notes.
-- The source at commit `57e3864` still contains `SalesmanAppAuthenticationController` (2 endpoints). The counts in the notes (186 endpoints, 22 controllers, 3 login surfaces, 19 issues) leave it out.
-
 ### 2026-11-13 - cloudverification-api documented
 
 - Created per-repo folders `cloudverification-api/`, `cloudverification-admin/` and `cloudverification-web/`, following the vault rule for multi-repo apps.
