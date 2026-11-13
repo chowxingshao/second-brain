@@ -42,7 +42,7 @@ Last checked against source: 2026-11-13
 
 ### The send endpoint
 
-`POST /api/Notification/send` lets another system push to users of one company and application. It is what the other Greenstem backends use to notify mobile users about documents (the `document_no` tagging above points at that use).
+`POST /api/Notification/send` lets another system push to users of one company and application. It looks built for the other Greenstem backends to notify mobile users about documents: the `document_no` tagging above points at that use. No caller is visible from this repo, so that is an inference.
 
 Request: `CompanyCode`, `ApplicationCode`, `Title`, `Body` (all required), `Email` (one address or a comma-separated list) and/or `Emails` (a list), optional `Data`.
 
