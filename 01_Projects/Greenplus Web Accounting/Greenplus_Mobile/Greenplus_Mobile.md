@@ -15,7 +15,9 @@ tags: [project, greenplus, flutter, workshop]
 
 - [[Greenplus_Mobile - Architecture]] - Flutter layers, startup, routing, DI and state.
 - [[Greenplus_Mobile - Workshop Features]] - maintenance masters and workshop documents.
+- [[Greenplus_Mobile - Document Transfers]] - implemented handoffs between workshop records.
 - [[Greenplus_Mobile - Auth and Company Switching]] - login, token refresh, roles and tenant changes.
+- [[Greenplus_Mobile - Storage and State]] - persisted session, preferences and provider reset.
 - [[Greenplus_Mobile - Backend Contract]] - Greenplus response, save and multipart conventions.
 - [[Greenplus_Mobile - API and Networking]] - endpoint registry, interceptors and reports host.
 - [[Greenplus_Mobile - Configuration and Release]] - flavors, tests, CI and release path.
