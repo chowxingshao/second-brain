@@ -21,3 +21,12 @@ The [CI workflow](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873
 The [release workflow](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873/.github/workflows/release.yml) is tag-driven. It checks release readiness, builds platform artifacts and creates a GitHub Release; store upload requires explicit repository configuration. See [CI/CD guide](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873/docs/16-ci-cd.md) for the exact jobs and signing conditions.
 
 No build, test suite or release was run while writing this note.
+
+## Change and release checklist
+
+1. Pick the intended flavor entry point and its API/report hosts; the default main entry is development.
+2. For a changed DTO or multipart request, check the matching backend controller and the [workshop field audit](https://github.com/greenstem-web/Greenplus_Mobile/tree/a9d3873/docs/workshop_field_audit). A successful build cannot detect a server-side field wipe.
+3. Run code generation, formatting, analysis and relevant feature tests as CI does. Native dependency and icon guards are also part of the pipeline.
+4. Confirm Android/iOS signing and store-specific settings in the deployment guide before making a release tag. The tag workflow creates artifacts and a GitHub Release; actual store upload depends on explicit configuration.
+
+Push notification bootstrap is guarded so the app can start without Firebase configuration, but this should not be interpreted as proof that backend device-token registration or delivered push notifications work end to end. The repository guide describes that registration as unwired.

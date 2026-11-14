@@ -23,3 +23,9 @@ Source: [core code at `a9d3873`](https://github.com/greenstem-web/Greenplus_Mobi
 Sign-in, company switching and sign-out increment `sessionEpoch`. [SessionEpochScope](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873/lib/app/session_epoch_scope.dart) keys a `ProviderScope` to that number, rebuilding Riverpod providers after a session or tenant change. This matters because document lists and other providers can outlive their screens; keeping the previous company's provider data would show stale tenant data. The company switch also replaces the token set, where the active company context lives.
 
 For a new feature, use secure storage for secrets, preferences for small nonsecret settings, and a feature-specific persistence design if true offline records are required. Registering a Drift table alone does not make a repository offline capable.
+
+## What a restart or switch changes
+
+On process restart, the session manager reads tokens, the preference store restores display/settings values, and the first protected request may refresh the access token. `CacheEntries` exists but does not repopulate workshop document providers, so list/form data should be treated as server-backed. On company switch, a new token pair and session epoch discard old provider state. On sign-out, token/identity cleanup and provider rebuild prevent a previous user's records remaining in view.
+
+Remembered credentials are a deliberate separate path from session restoration. They sit in secure storage, not SharedPreferences, and only support the login experience. The preference-store company label should never be used as a request authority or substituted for the token's company scope.

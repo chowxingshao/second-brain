@@ -10,6 +10,8 @@ Greenplus combines the accounting backend, web application and **Gplus Workshop*
 
 [[Greenplus Web Accounting - Mobile and Web]] maps the shared workshop features and API relationship. Detailed repository notes currently cover `Greenplus_Mobile`.
 
+The mobile notes now cover the seven workshop document flows, 16 maintenance areas, UI, API contract, authentication, persistence and release. The shared note traces where Mobile, Backend and Frontend meet. Backend and Frontend still need their own repository-specific deep notes before this project has the same coverage across all three repositories.
+
 ## Project Overview
 
 **Added to vault**: 2026-11-11

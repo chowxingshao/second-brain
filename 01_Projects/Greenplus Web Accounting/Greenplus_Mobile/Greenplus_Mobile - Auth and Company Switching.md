@@ -23,3 +23,13 @@ Secure storage keeps tokens and remembered credentials. Profile data supplies th
 The repository's [security guide](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873/docs/06-security-and-auth.md) still calls the interactive picker a placeholder. The current source implements it; follow the sheet and company-list data source rather than that older description.
 
 This is Greenplus's own OAuth/session flow through [[Greenplus Web Accounting]]'s backend. It is different from [[Despatch - Cloud Verification Integration]], where Despatch proxies login through Cloud Verification.
+
+## Session lifecycle
+
+At startup, stored access or refresh token is enough for the session manager to attempt restoration. Requests use the in-memory bearer token; a true 401 triggers the one-time single-flight refresh. The refresh request uses a separate Dio instance to avoid recursively invoking the interceptor. A successful sign-in or refresh replaces the token pair. Sign-out clears session tokens and cached identity; the remembered-login setting is handled separately by `CredentialStore`.
+
+The duplicate-session 409 response is part of the login workflow. The screen asks whether to continue and resubmits only after the user's choice. Treating it as a normal network error would prevent this business flow. Password recovery has separate forgot, verify-code and reset endpoints in the registry.
+
+## Tenant boundary
+
+The company selector is an implemented UI, despite the older security guide calling it a placeholder. The new company selection returns new tokens, then the session epoch rebuilds all Riverpod providers and navigation returns to the dashboard. The stored company label is for display; the company in the new token controls the backend scope. A feature that caches company records outside this epoch needs its own invalidation rule.

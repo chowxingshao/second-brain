@@ -15,6 +15,8 @@ tags: [project, greenplus, flutter, workshop]
 
 - [[Greenplus_Mobile - Architecture]] - Flutter layers, startup, routing, DI and state.
 - [[Greenplus_Mobile - Workshop Features]] - maintenance masters and workshop documents.
+- [[Greenplus_Mobile - Maintenance Masters]] - the 16 setup areas and their save patterns.
+- [[Greenplus_Mobile - UI and Theme]] - visual tokens, form and list components.
 - [[Greenplus_Mobile - Document Transfers]] - implemented handoffs between workshop records.
 - [[Greenplus_Mobile - Auth and Company Switching]] - login, token refresh, roles and tenant changes.
 - [[Greenplus_Mobile - Storage and State]] - persisted session, preferences and provider reset.
@@ -34,6 +36,12 @@ tags: [project, greenplus, flutter, workshop]
 The app lets workshop staff run automotive service work on a phone. Its 16 current maintenance feature folders support workshop setup; seven workshop document areas cover the service and sales workflow. It calls the Greenplus backend's actual API, including login, customer and vehicle records, workshop documents, VIN lookup and report generation. The separate web app works with many of the same workshop concepts.
 
 The mobile code is organized into feature slices with data, domain and presentation layers. Riverpod owns UI state, GetIt wires long-lived services, and Dio `BaseApi` handles requests. See [[Greenplus_Mobile - Architecture]] and [[Greenplus_Mobile - Backend Contract]] before changing a feature.
+
+## Working map
+
+An appointment can begin with an unregistered vehicle, then lead to registration and a job order. Inspections, job orders and quotations supply different transfer paths into later documents. A job sheet records execution; an invoice adds payment and stock movement. These are separate records with different save bodies and edit locks. The individual notes are [[Greenplus_Mobile Feature - Appointment]], [[Greenplus_Mobile Feature - Registration]], [[Greenplus_Mobile Feature - Vehicle Inspection]], [[Greenplus_Mobile Feature - Job Order]], [[Greenplus_Mobile Feature - Quotation]], [[Greenplus_Mobile Feature - Job Sheet]] and [[Greenplus_Mobile Feature - Invoice]].
+
+The backend contract is unusually important here: a successful HTTP status can still carry `status:false`; document saves use different JSON and multipart shapes; edits must round-trip fields created by the web app. Read [[Greenplus_Mobile - Backend Contract]] before simplifying a DTO. The code review did not establish live deployment behavior.
 
 ## Progress Log
 
