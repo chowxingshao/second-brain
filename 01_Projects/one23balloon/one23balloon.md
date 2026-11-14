@@ -13,6 +13,12 @@ A bilingual landing page for a Kuala Lumpur balloon decoration studio. It presen
 
 Related: [[Frontend]] · [[Design]] · [[Figma]]
 
+## Note map
+
+- [[one23balloon - Site Architecture]] explains the Astro build, content loading, routes, enquiry links and progressive enhancement.
+- [[one23balloon - Content and Design]] records the chapters, photo provenance, visual system and motion rules.
+- [[one23balloon - Launch Readiness]] separates client approval from code and published-site checks.
+
 ## Objectives
 
 - Present the studio as a premium event-styling service for Kuala Lumpur and Selangor.
@@ -72,3 +78,10 @@ The [brief's pending-confirmation list](https://github.com/chowxingshao/one23bal
 - [ ] Resolve the client confirmations in [[one23balloon - Launch Readiness]].
 - [ ] Replace or edit photos that the client does not approve, then update the photo ledger and captions.
 - [ ] Check both published language routes, WhatsApp messages and motion/accessibility behaviour after deployment.
+
+## Decisions that shape future work
+
+- The brief omits prices, client logos, testimonials and invented performance claims. Adding any of these requires client approval.
+- Service enquiries carry the occasion in the WhatsApp message. Preserve this context when changing a card or CTA.
+- The hero's 3D scene enhances an art-directed poster; all information and enquiry links are server-rendered.
+- Photo provenance and customer permission are separate. The source ledger identifies origins but does not approve printed names or faces.
