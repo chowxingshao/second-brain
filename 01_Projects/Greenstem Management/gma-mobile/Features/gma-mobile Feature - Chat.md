@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Chat
 
-The `gma_mobile` side of the Chat module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Chat]].
+The `gma-mobile` side of the Chat module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Chat]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Chat]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[GMA - Chat End-to-End Encryption]]
 
@@ -45,7 +45,7 @@ Implemented on API and mobile; web is a companion client (out of scope for this 
   device events.
 - `E2EE_IMPLEMENTATION.md` still describes `LastMessagePreviewCipher` (removed 2026-08-20) and a stored
   `SenderName` (removed 2026-09-09). Cross-links are broken both ways: it points to
-  `docs/e2ee/README.md` and `gma_mobile/docs/12-chat-e2ee.md` (neither exists), and the mobile doc
+  `docs/e2ee/README.md` and `docs/12-chat-e2ee.md` (neither exists), and the mobile doc
   points to `gma-api/docs/e2ee/E2EE_IMPLEMENTATION.md` (the file is one folder up).
 - Mobile `chat.md` says push suppression uses `IsConnected(recipientId)`; the server switched to
   foreground presence on 2026-10-22 (mobile does call `/chat/presence`). It also calls chat "the one
@@ -59,5 +59,5 @@ Implemented on API and mobile; web is a companion client (out of scope for this 
 
 ## Source docs
 
-- `gma_mobile/docs/features/chat.md` — mobile slice
-- `gma_mobile/docs/features/chat-e2ee.md` — client cryptography, storage, weaknesses
+- [docs/features/chat.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/chat.md) — mobile slice
+- [docs/features/chat-e2ee.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/chat-e2ee.md) — client cryptography, storage, weaknesses

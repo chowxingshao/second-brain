@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Department
 
-The `gma_mobile` side of the Department module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Department]].
+The `gma-mobile` side of the Department module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Department]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Department]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -24,8 +24,8 @@ Slice `lib/features/department/`.
 
 ## Open questions
 
-- `04-modules.md` (Identity section) and `05-api-reference.md` still say departments are managed in Identity, stored in `identity.departments`, under policy `Identity.ManageDepartments`. Source has a separate module, table `department.departments` and policy `Department.Manage`. `gma_mobile/docs/features/department.md` repeats the old policy name and says the feature mirrors the Identity module.
+- `04-modules.md` (Identity section) and `05-api-reference.md` still say departments are managed in Identity, stored in `identity.departments`, under policy `Identity.ManageDepartments`. Source has a separate module, table `department.departments` and policy `Department.Manage`. [docs/features/department.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/department.md) repeats the old policy name and says the feature mirrors the Identity module.
 
 ## Source docs
 
-- `gma_mobile/docs/features/department.md` — mobile department slice
+- [docs/features/department.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/department.md) — mobile department slice

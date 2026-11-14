@@ -11,7 +11,6 @@ The backend API of [[Cloud Verification]]: an ASP.NET Core Web API that decides 
 Related: [[Cloud Verification]] · [[cloudverification-admin]] · [[cloudverification-web]] · [[Backend]]
 
 **Repository**: https://github.com/greenstem-web/cloudverification-api
-**Local folder**: `../Cloud Verification/cloudverification-api`, relative to the vault (not in git)
 
 Last checked against source: 2026-11-13, at commit `57e3864` on `main` (2026-10-09). Written from the code. Nothing was built or run.
 

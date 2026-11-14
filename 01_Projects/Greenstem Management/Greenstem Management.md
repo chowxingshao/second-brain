@@ -15,16 +15,15 @@ Related: [[Work]] · [[Backend]] · [[Flutter]]
 ## Project Overview
 
 **Added to vault**: 2026-11-11
-**Started**: 2026-06-24 (first commit in both `gma-api` and `gma_mobile`)
+**Started**: 2026-06-24 (first commit in both `gma-api` and `gma-mobile`)
 **Target Completion**:
 **Status**: Active, with commits landing daily as of 2026-11-11
 **Repositories**:
 
 - `gma-api` - https://github.com/greenstem-web/gma-api
-- `gma-mobile` - https://github.com/greenstem-web/gma-mobile (local checkout folder: `gma_mobile`)
+- `gma-mobile` - https://github.com/greenstem-web/gma-mobile
 - `gma-web` - https://github.com/greenstem-web/gma-web
 
-**Local folder**: `../Greenstem Management`, relative to the vault (not in git)
 **Scope of the notes**: `gma-api` and `gma-mobile`. `gma-web` is not covered yet.
 
 ## Notes in this project
@@ -84,7 +83,7 @@ From the git history of both repos, 2026-11-10 to 2026-11-11:
 
 ### 2026-11-11 - Note drafted from source
 
-- Drafted from the READMEs, docs and git history of `gma-api` and `gma_mobile`.
+- Drafted from the READMEs, docs and git history of `gma-api` and `gma-mobile`.
 - `gma-web` left out for now.
 
 ### 2026-11-12 - Full note set written

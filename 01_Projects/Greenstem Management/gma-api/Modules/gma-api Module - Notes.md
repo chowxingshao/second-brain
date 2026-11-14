@@ -71,7 +71,7 @@ Schema `note` (renamed from `notes` on 2026-08-29).
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Notes]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Notes]].
 
 ## Status and gaps
 

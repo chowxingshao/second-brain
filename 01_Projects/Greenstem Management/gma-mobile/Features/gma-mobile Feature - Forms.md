@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Forms
 
-The `gma_mobile` side of the Forms module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Forms]].
+The `gma-mobile` side of the Forms module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Forms]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Forms]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -38,4 +38,4 @@ Slice `lib/features/form`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/form.md` — mobile slice
+- [docs/features/form.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/form.md) — mobile slice

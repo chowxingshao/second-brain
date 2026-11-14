@@ -13,7 +13,7 @@ Last checked against source: 2026-11-12
 
 ## At a glance
 
-| | `gma-api` | `gma_mobile` |
+| | `gma-api` | `gma-mobile` |
 | --- | --- | --- |
 | CI platform | GitHub Actions | GitHub Actions |
 | Release trigger | Push to the `Production` branch (or manual run) | Push of a `v*` git tag |

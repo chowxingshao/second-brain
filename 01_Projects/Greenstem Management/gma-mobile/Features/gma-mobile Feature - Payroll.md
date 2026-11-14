@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Payroll
 
-The `gma_mobile` side of the Payroll module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Payroll]].
+The `gma-mobile` side of the Payroll module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Payroll]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Payroll]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -33,4 +33,4 @@ Feature slice `lib/features/payroll`. Super-Admin only (`Role.canManageAttendanc
 
 ## Source docs
 
-- `gma_mobile/docs/features/payroll.md` — mobile slice, three-level breakdown, missing-rule warning
+- [docs/features/payroll.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/payroll.md) — mobile slice, three-level breakdown, missing-rule warning

@@ -315,7 +315,7 @@ The repo currently has `tests/GMA.Api.Tests` and `tests/GMA.ArchitectureTests`. 
 
 ## Client integration (Flutter)
 
-The Flutter app (`gma_mobile`) talks to the API over REST with Dio. React and the web portal (`gma-web`) are out of scope for this note for now.
+The Flutter app (`gma-mobile`) talks to the API over REST with Dio. React and the web portal (`gma-web`) are out of scope for this note for now.
 
 ### Base and headers
 
@@ -390,7 +390,7 @@ Platform limits: Android renders in all states. iOS renders in foreground and ba
 - **Where is the Dashboard module?** It is described as a Tier-2 aggregator with its own schema, but there is no `GMA.Modules.Dashboard` project under `src/Modules/`. Where does it live?
 - **Blob storage and CDN**: the architecture diagram shows media in blob storage behind a CDN, but the deployment doc stores uploads on-prem in `wwwroot/uploads`. Is blob/CDN a future plan?
 - **LocalDB or a shared SQL Server for dev?** The developer guide says LocalDB with a database named `GMA`; `local-setup.md` points the local connection string at a SQL Server with a different database name.
-- **Mobile access token storage**: `09` says memory, `07` says secure storage for mobile. Which does `gma_mobile` actually do?
+- **Mobile access token storage**: `09` says memory, `07` says secure storage for mobile. Which does `gma-mobile` actually do?
 
 ## Source docs
 

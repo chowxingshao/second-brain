@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Tickets
 
-The `gma_mobile` side of the Tickets module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Tickets]].
+The `gma-mobile` side of the Tickets module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Tickets]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Tickets]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -36,4 +36,4 @@ Slice `lib/features/ticket`, deliberately **read-only**.
 
 ## Source docs
 
-- `gma_mobile/docs/features/ticket.md` — mobile slice
+- [docs/features/ticket.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/ticket.md) — mobile slice

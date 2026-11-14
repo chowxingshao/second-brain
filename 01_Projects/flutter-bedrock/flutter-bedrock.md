@@ -12,7 +12,6 @@ tags: [project]
 **Target Completion**:
 **Status**: Active
 **Repository**: https://github.com/chowxingshao/flutter-bedrock
-**Local folder**: `../Flutter Template/flutter-bedrock`, relative to the vault (not in git). A second checkout of the same repo sits in `app_template`
 
 ## Objectives
 

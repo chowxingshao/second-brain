@@ -154,7 +154,7 @@ Schema `attendance` (`AttendanceDbContext`).
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Attendance]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Attendance]].
 
 ## Status and gaps
 

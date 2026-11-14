@@ -16,7 +16,6 @@ tags: [project]
 - `Despatch_Backend` - https://github.com/greenstem-web/Despatch_Backend
 - `Despatch_Frontend` - https://github.com/greenstem-web/Despatch_Frontend
 
-**Local folder**: `../Despatch`, relative to the vault (not in git)
 
 ## Objectives
 

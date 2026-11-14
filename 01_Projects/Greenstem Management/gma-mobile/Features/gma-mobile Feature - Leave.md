@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Leave
 
-The `gma_mobile` side of the Leave module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Leave]].
+The `gma-mobile` side of the Leave module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Leave]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Leave]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -38,9 +38,9 @@ Slice `lib/features/leave/`.
 
 ## Open questions
 
-- `05-api-reference.md` documents `POST /leave` with `startDate` and `endDate` fields. Source binds a `days` JSON array of `{ date, portion }`. The reference is stale; so is the Leave example in `gma_mobile/docs/04-networking-and-api.md`.
+- `05-api-reference.md` documents `POST /leave` with `startDate` and `endDate` fields. Source binds a `days` JSON array of `{ date, portion }`. The reference is stale; so is the Leave example in [docs/04-networking-and-api.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/04-networking-and-api.md).
 
 ## Source docs
 
-- `gma_mobile/docs/features/leave.md` — mobile leave slice
-- `gma_mobile/docs/06-security-and-auth.md` — `canApproveLeave` vs `canViewAllLeave`
+- [docs/features/leave.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/leave.md) — mobile leave slice
+- [docs/06-security-and-auth.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/06-security-and-auth.md) — `canApproveLeave` vs `canViewAllLeave`

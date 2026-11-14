@@ -12,7 +12,6 @@ tags: [project]
 **Target Completion**:
 **Status**: Active
 **Repository**: https://github.com/jackyjiale-oss/modulith-backend
-**Local folder**: `../Backend-Template/modulith-backend`, relative to the vault (not in git)
 
 ## Objectives
 

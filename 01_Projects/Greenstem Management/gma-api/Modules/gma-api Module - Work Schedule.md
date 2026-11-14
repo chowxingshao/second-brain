@@ -94,7 +94,7 @@ Schema `workschedule` (`WorkScheduleDbContext`).
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Work Schedule]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Work Schedule]].
 
 ## Status and gaps
 

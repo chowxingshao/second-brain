@@ -91,7 +91,7 @@ File bytes live in the Media module, never in this schema.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Handbook]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Handbook]].
 
 ## Status and gaps
 

@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Attendance
 
-The `gma_mobile` side of the Attendance module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Attendance]].
+The `gma-mobile` side of the Attendance module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Attendance]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Attendance]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -38,5 +38,5 @@ Feature slice `lib/features/attendance`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/attendance.md` — mobile slice, clock action, map pin, auto-clock-out chip
-- `gma_mobile/lib/core/network/api_endpoints.dart` — the routes the app calls
+- [docs/features/attendance.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/attendance.md) — mobile slice, clock action, map pin, auto-clock-out chip
+- [lib/core/network/api_endpoints.dart](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/lib/core/network/api_endpoints.dart) — the routes the app calls

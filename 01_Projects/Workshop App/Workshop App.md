@@ -11,8 +11,7 @@ tags: [project]
 **Added to vault**: 2026-11-11
 **Target Completion**:
 **Status**: Active
-**Repository**: none. The files exist only in the local folder
-**Local folder**: `../Workshop App`, relative to the vault (not in git)
+**Repository**: URL not recorded; add the Git URL when available
 
 ## Objectives
 

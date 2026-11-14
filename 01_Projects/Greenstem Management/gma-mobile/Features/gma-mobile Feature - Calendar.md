@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Calendar
 
-The `gma_mobile` side of the Calendar module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Calendar]].
+The `gma-mobile` side of the Calendar module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Calendar]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Calendar]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -36,9 +36,9 @@ Slice `lib/features/calendar/`, fully implemented (26 hand-written files per its
 
 ## Open questions
 
-- `gma_mobile/docs/features/calendar.md` says Calendar was "mis-documented elsewhere as a `/ping` scaffold" and that this is being corrected. `04-modules.md` now marks Calendar implemented; check whether any other doc still says scaffolded.
+- [docs/features/calendar.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/calendar.md) says Calendar was "mis-documented elsewhere as a `/ping` scaffold" and that this is being corrected. `04-modules.md` now marks Calendar implemented; check whether any other doc still says scaffolded.
 - The mobile palette still reserves a `meeting` colour (`chart5`). Meetings were merged into Events on 2026-11-03, so the backend should no longer emit a `meeting` source. Is the mobile entry dead?
 
 ## Source docs
 
-- `gma_mobile/docs/features/calendar.md` — mobile calendar slice
+- [docs/features/calendar.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/calendar.md) — mobile calendar slice

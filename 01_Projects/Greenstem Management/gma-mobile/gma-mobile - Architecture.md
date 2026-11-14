@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, mobile, flutter]
 
 # gma-mobile - Architecture
 
-How the `gma_mobile` Flutter app is put together below the UI: feature slices,
+How the `gma-mobile` Flutter app is put together below the UI: feature slices,
 state and DI, startup, routing, networking, storage, session handling, config
 and testing. The design system and screen rules are in
 [[gma-mobile - UI and Theme]].
@@ -539,8 +539,7 @@ flutter test       # everything, or pass a folder or file
   return only an access token and to adjust if the contract differs.
   `06-security-and-auth.md` describes a rotated token pair. The 04 note looks
   stale.
-- `07-features.md` says 24 existing features. `02-architecture.md` and
-  `CLAUDE.md` say 23.
+- `07-features.md` says 24 existing features. `02-architecture.md` says 23.
 - `02-architecture.md` says feature repositories get registered in GetIt.
   `08-testing.md` says every repository is an overridable Riverpod provider and
   the template composes in a provider. Which is the convention for new
@@ -550,20 +549,18 @@ flutter test       # everything, or pass a folder or file
   looks stale.
 - `12-developer-guide.md` suggests copying `.env.example` to `.env.local` for
   local secrets and overrides. No doc says `Env.load` reads that file.
-- `README.md` warns that `flutter test` fails when the project path has an
-  apostrophe. `CLAUDE.md` says tests run with no workaround. The repo path no
-  longer has an apostrophe, so the README caveat looks stale.
+- `README.md` warns that `flutter test` fails when a project path has an
+  apostrophe. Confirm whether this still applies to the current toolchain.
 - `README.md` lists `policies` as an implemented feature and links to a
   `docs/09-theming-and-ui.md` that does not exist.
-- `06-security-and-auth.md` flags that `CLAUDE.md` names a "Head-Department"
-  role. The current `CLAUDE.md` names no roles, so that warning is stale.
+- `06-security-and-auth.md` mentions a "Head-Department" role, while the current API has only User, Admin and Super-Admin. The doc needs checking.
 - `Role` still has `canManagePolicies` although the Policies module was
   removed from the backend.
 - `PrefKeys` includes `apiBaseUrl`. No doc explains whether the base URL can be
   overridden at runtime. `themeColor` is also still listed although the colour
   picker was removed.
 - The shared-kernel type list differs between the folder-map comment (three
-  types), the table in `02-architecture.md` (five) and `CLAUDE.md` (four).
+  types) and the table in `02-architecture.md` (five).
 - `03-core-infrastructure.md` points to docs 05, 06 and 07 for networking,
   persistence and auth. The real numbers are 04, 05 and 06.
 - Is the Drift cache meant to become a real offline mode, or should the
@@ -571,20 +568,19 @@ flutter test       # everything, or pass a folder or file
 
 ## Source docs
 
-- `gma_mobile/docs/02-architecture.md` — layers, folder map, shared kernel, DI
+- [docs/02-architecture.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/02-architecture.md) — layers, folder map, shared kernel, DI
   boundary, startup, navigation and swipe back
-- `gma_mobile/docs/03-core-infrastructure.md` — `Result<T>`, `AppException`,
+- [docs/03-core-infrastructure.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/03-core-infrastructure.md) — `Result<T>`, `AppException`,
   env and flavors, logging, locale, DI files, loading overlay
-- `gma_mobile/docs/04-networking-and-api.md` — Dio client, interceptors,
+- [docs/04-networking-and-api.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/04-networking-and-api.md) — Dio client, interceptors,
   `BaseApi`, refresh flow, version guard, uploads, media URLs
-- `gma_mobile/docs/05-local-persistence.md` — the three stores and the unused
+- [docs/05-local-persistence.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/05-local-persistence.md) — the three stores and the unused
   Drift cache
-- `gma_mobile/docs/06-security-and-auth.md` — `SessionManager`, token model,
+- [docs/06-security-and-auth.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/06-security-and-auth.md) — `SessionManager`, token model,
   roles, route guards, biometric re-login, logout
-- `gma_mobile/docs/07-features.md` — slice anatomy, module mirroring,
+- [docs/07-features.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/07-features.md) — slice anatomy, module mirroring,
   `_template`, steps to add a feature
-- `gma_mobile/docs/08-testing.md` — screen-test harness, patterns and gotchas
-- `gma_mobile/docs/12-developer-guide.md` — setup, flavors, codegen, dev tools,
+- [docs/08-testing.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/08-testing.md) — screen-test harness, patterns and gotchas
+- [docs/12-developer-guide.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/12-developer-guide.md) — setup, flavors, codegen, dev tools,
   conventions, dependency pins
-- `gma_mobile/README.md` and `gma_mobile/CLAUDE.md` — stack summary and the
-  non-negotiable rules
+- [README.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/README.md) — stack summary

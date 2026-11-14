@@ -174,7 +174,7 @@ over up to 8000 characters, the stated scaling limit.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Tickets]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Tickets]].
 
 ## Status and gaps
 

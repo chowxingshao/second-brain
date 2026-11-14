@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, mobile, flutter]
 
 # gma-mobile - UI and Theme
 
-How the `gma_mobile` Flutter app looks and how its screens are built: the
+How the `gma-mobile` Flutter app looks and how its screens are built: the
 theme and design tokens, light and dark mode, motion, the shared widget
 catalogue, the rules for composing a screen, and skeleton loading. The layers
 underneath are in [[gma-mobile - Architecture]].
@@ -528,10 +528,9 @@ Don't:
 
 ## Open questions
 
-- **Buttons**: `09-theme-system.md` says raw `FilledButton`, `TextButton` and
-  `OutlinedButton` are fine because the theme styles them. `gma_mobile/CLAUDE.md`
-  says never use a bare Material button, always `AppButton`. This note follows
-  `CLAUDE.md` as the newer rule; doc 09 needs updating if so.
+- **Buttons**: [docs/09-theme-system.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/09-theme-system.md) says raw `FilledButton`, `TextButton` and
+  `OutlinedButton` are fine because the theme styles them. The widget catalogue
+  also defines `AppButton`. Which should new screens use?
 - **Bottom sheets**: `11-ui-conventions.md` says to use stock
   `showModalBottomSheet` with specific call-site settings and an inline header.
   `10-widget-catalog.md` says `showAppBottomSheet` is the standard and raw call
@@ -559,13 +558,12 @@ Don't:
 
 ## Source docs
 
-- `gma_mobile/docs/09-theme-system.md` — theme layers, colour and type tokens,
+- [docs/09-theme-system.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/09-theme-system.md) — theme layers, colour and type tokens,
   sizing tokens, `AppTone`, light and dark, component themes, motion, haptics
-- `gma_mobile/docs/10-widget-catalog.md` — every shared widget by group, filter
+- [docs/10-widget-catalog.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/10-widget-catalog.md) — every shared widget by group, filter
   rules
-- `gma_mobile/docs/11-ui-conventions.md` — screen composition, shared widget
+- [docs/11-ui-conventions.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/11-ui-conventions.md) — screen composition, shared widget
   folder rules, dialog and sheet rules, do and don't
-- `gma_mobile/docs/14-skeleton-loading.md` — skeleton rule, three patterns,
+- [docs/14-skeleton-loading.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/14-skeleton-loading.md) — skeleton rule, three patterns,
   sample data rules
-- `gma_mobile/CLAUDE.md` and `gma_mobile/README.md` — the non-negotiable UI
-  rules and the short UI conventions summary
+- [README.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/README.md) — short UI conventions summary

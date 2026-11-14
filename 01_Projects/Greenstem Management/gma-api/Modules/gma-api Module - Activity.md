@@ -113,7 +113,7 @@ Schema `activity` (`ActivityDbContext`, migration `InitialActivity`, 2026-08-26)
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Activity]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Activity]].
 
 ## Status and gaps
 

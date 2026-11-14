@@ -37,7 +37,7 @@ Login, refresh, logout, activation, password reset and email change are in [[gma
 - `UserRole`: `User`, `Admin`, `SuperAdmin`. In claims and policies they become `User`, `Admin`, `Super-Admin` (`ToClaim`). The API returns the enum form (`SuperAdmin`) on the users list and the claim form (`Super-Admin`) on `/auth/me`; clients must accept both.
 - `UserStatus`: `Invited` → `Active` → `Disabled`, and an admin can re-enable. A user cannot sign in while `Invited` or `Disabled`.
 - Only activation moves an account out of `Invited` (since 2026-11-10; see [[gma-api Module - Auth]]).
-- There is no "Head of Department" role. Older notes and the mobile `CLAUDE.md` mention one; the code has only the three roles above.
+- There is no "Head of Department" role. Older notes mention one; the code has only the three roles above.
 
 ### Admin guards
 
@@ -125,7 +125,7 @@ Department and office are references by id only. Departments live in the `depart
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Identity]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Identity]].
 
 ## Status and gaps
 

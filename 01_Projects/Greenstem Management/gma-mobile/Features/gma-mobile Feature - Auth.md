@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Auth
 
-The `gma_mobile` side of the Auth module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Auth]].
+The `gma-mobile` side of the Auth module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Auth]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Auth]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -40,5 +40,5 @@ Slice `lib/features/auth/`, the sanctioned cross-cutting identity slice.
 
 ## Source docs
 
-- `gma_mobile/docs/features/auth.md` — mobile auth slice
-- `gma_mobile/docs/06-security-and-auth.md` — mobile token storage, RBAC, biometrics, logout
+- [docs/features/auth.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/auth.md) — mobile auth slice
+- [docs/06-security-and-auth.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/06-security-and-auth.md) — mobile token storage, RBAC, biometrics, logout

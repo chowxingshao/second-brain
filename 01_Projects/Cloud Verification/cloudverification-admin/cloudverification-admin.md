@@ -11,7 +11,6 @@ The admin web app of [[Cloud Verification]], used by Greenstem staff. Not docume
 Related: [[Cloud Verification]] · [[cloudverification-api]] · [[cloudverification-web]]
 
 **Repository**: https://github.com/greenstem-web/cloudverification-admin
-**Local folder**: `../Cloud Verification/cloudverification-admin`, relative to the vault (not in git)
 
 ## Known from the API side
 

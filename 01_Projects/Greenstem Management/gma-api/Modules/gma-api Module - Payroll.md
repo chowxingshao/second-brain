@@ -131,7 +131,7 @@ Payroll stores no attendance data. Every run recomputes from the ledger, so re-r
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Payroll]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Payroll]].
 
 ## Status and gaps
 

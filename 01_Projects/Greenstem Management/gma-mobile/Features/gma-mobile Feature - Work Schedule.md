@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Work Schedule
 
-The `gma_mobile` side of the Work Schedule module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Work Schedule]].
+The `gma-mobile` side of the Work Schedule module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Work Schedule]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Work Schedule]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -29,4 +29,4 @@ Feature slice `lib/features/work_schedule`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/work_schedule.md` — mobile slice, screens, request-building gotchas
+- [docs/features/work_schedule.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/work_schedule.md) — mobile slice, screens, request-building gotchas

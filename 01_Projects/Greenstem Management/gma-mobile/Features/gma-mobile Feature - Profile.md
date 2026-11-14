@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Profile
 
-Profile is a mobile-only screen in `gma_mobile` that combines the signed-in employee's identity card with account links and app settings (language, theme, version, sign out). It has **no backend module of its own** and no data or domain layer: it shows data owned by [[gma-mobile Feature - Auth]], routes into screens owned by [[gma-mobile Feature - Identity]], and changes settings held in shared app controllers. Every signed-in user sees it.
+Profile is a mobile-only screen in `gma-mobile` that combines the signed-in employee's identity card with account links and app settings (language, theme, version, sign out). It has **no backend module of its own** and no data or domain layer: it shows data owned by [[gma-mobile Feature - Auth]], routes into screens owned by [[gma-mobile Feature - Identity]], and changes settings held in shared app controllers. Every signed-in user sees it.
 
 Related: [[Greenstem Management]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[gma-mobile Feature - Auth]] · [[gma-mobile Feature - Identity]] · [[gma-mobile Feature - Notifications]] · [[gma-mobile Feature - Media]] · [[gma-mobile]]
 
@@ -49,7 +49,7 @@ The backend also stores a synced UI-preferences blob (`GET/PUT /auth/me/preferen
 ## Data
 
 - No database schema and no server-side entity. The user data shown belongs to `identity.users`.
-- Locally, the language and theme choices are persisted by their shared controllers through `KeyValueStore` (`shared_preferences`) under `PrefKeys.localeCode` and `PrefKeys.themeMode` (per `gma_mobile/docs/05-local-persistence.md` and `09-theme-system.md`). Theme defaults to System.
+- Locally, the language and theme choices are persisted by their shared controllers through `KeyValueStore` (`shared_preferences`) under `PrefKeys.localeCode` and `PrefKeys.themeMode` (per [docs/05-local-persistence.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/05-local-persistence.md) and `09-theme-system.md`). Theme defaults to System.
 
 ## Implementation
 
@@ -80,13 +80,13 @@ Slice `lib/features/profile/`, presentation layer only.
 ## Open questions
 
 - Does the mobile app use the backend's synced preferences (`/auth/me/preferences`) at all, or are language and theme device-only? The profile doc names only local controllers; the backend says the web app owns the preference schema.
-- `gma_mobile/docs/07-features.md` names `dashboard` and `profile` as the presentation-only aggregators but also says there are 24 features, while the hub note counts 23 slices. The exact count was not reconciled.
+- [docs/07-features.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/07-features.md) names `dashboard` and `profile` as the presentation-only aggregators but also says there are 24 features, while the hub note counts 23 slices. The exact count was not reconciled.
 
 ## Source docs
 
-- `gma_mobile/docs/features/profile.md` — the profile slice: screen layout, header card, settings rows
-- `gma_mobile/docs/features/identity.md` — the edit, change-email and change-password screens Profile routes into
-- `gma_mobile/docs/features/auth.md` — `currentUserProvider` and logout
-- `gma_mobile/docs/07-features.md` — the presentation-only aggregator exception
-- `gma_mobile/docs/05-local-persistence.md`, `09-theme-system.md` — where locale and theme are stored
+- [docs/features/profile.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/profile.md) — the profile slice: screen layout, header card, settings rows
+- [docs/features/identity.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/identity.md) — the edit, change-email and change-password screens Profile routes into
+- [docs/features/auth.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/auth.md) — `currentUserProvider` and logout
+- [docs/07-features.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/07-features.md) — the presentation-only aggregator exception
+- [docs/05-local-persistence.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/05-local-persistence.md), `09-theme-system.md` — where locale and theme are stored
 - `gma-api/src/Modules/GMA.Modules.Identity/Features/UserPreferences.cs` — the unused-by-Profile preferences endpoint

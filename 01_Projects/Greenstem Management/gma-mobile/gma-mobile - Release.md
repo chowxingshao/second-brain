@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, release]
 
 # gma-mobile - Release
 
-How `gma_mobile` is built, signed and released to the stores: flavors, the toolchain contract, CI, the release pipeline, versioning, iOS signing, secrets and the manual runbook. The API deployment is in [[gma-api - Deployment]]. Ordering a backend deploy against a store release is in [[GMA - Deployment and Release]].
+How `gma-mobile` is built, signed and released to the stores: flavors, the toolchain contract, CI, the release pipeline, versioning, iOS signing, secrets and the manual runbook. The API deployment is in [[gma-api - Deployment]]. Ordering a backend deploy against a store release is in [[GMA - Deployment and Release]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[GMA - Deployment and Release]] · [[gma-api - Deployment]] · [[gma-mobile - Architecture]] · [[Mobile Release]] (the general store process, for any app)
 
@@ -174,6 +174,6 @@ The two-profile iOS signing was built on Windows and never exercised on real mac
 
 ## Source docs
 
-- `gma_mobile/docs/13-deployment.md` — manual Android and iOS release builds, signing setup, iOS build fixes
-- `gma_mobile/docs/15-ci-cd.md` — CI jobs, release pipeline, two-bundle iOS signing, secrets, local checks, dry run
-- `gma_mobile/CHANGELOG.md` — 2026-09-24 CI/CD and secrets entries
+- [docs/13-deployment.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/13-deployment.md) — manual Android and iOS release builds, signing setup, iOS build fixes
+- [docs/15-ci-cd.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/15-ci-cd.md) — CI jobs, release pipeline, two-bundle iOS signing, secrets, local checks, dry run
+- [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md) — 2026-09-24 CI/CD and secrets entries

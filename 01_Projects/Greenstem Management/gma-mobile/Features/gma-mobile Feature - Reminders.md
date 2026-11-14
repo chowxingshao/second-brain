@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Reminders
 
-The `gma_mobile` side of the Reminders module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Reminders]].
+The `gma-mobile` side of the Reminders module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Reminders]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Reminders]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -37,4 +37,4 @@ Slice `lib/features/reminder`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/reminder.md` — mobile slice
+- [docs/features/reminder.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/reminder.md) — mobile slice

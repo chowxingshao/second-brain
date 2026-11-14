@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Notes
 
-The `gma_mobile` side of the Notes module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Notes]].
+The `gma-mobile` side of the Notes module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Notes]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Notes]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -42,5 +42,5 @@ Slice `lib/features/note`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/note.md` — mobile slice
-- `gma_mobile/docs/07-features.md` — module-to-slice naming rule, Notes split from Moments
+- [docs/features/note.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/note.md) — mobile slice
+- [docs/07-features.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/07-features.md) — module-to-slice naming rule, Notes split from Moments

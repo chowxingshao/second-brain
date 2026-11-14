@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Dashboard
 
-The `gma_mobile` side of the Dashboard module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Dashboard]].
+The `gma-mobile` side of the Dashboard module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Dashboard]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Dashboard]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -42,6 +42,6 @@ Behaviour:
 
 ## Source docs
 
-- `gma_mobile/docs/features/dashboard.md` — Home tab layout, controllers, command handling, header image
-- `gma_mobile/docs/04-networking-and-api.md` — mobile version guard (426) section
-- `gma_mobile/docs/07-features.md` — the dashboard feature summary
+- [docs/features/dashboard.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/dashboard.md) — Home tab layout, controllers, command handling, header image
+- [docs/04-networking-and-api.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/04-networking-and-api.md) — mobile version guard (426) section
+- [docs/07-features.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/07-features.md) — the dashboard feature summary

@@ -16,18 +16,14 @@ Related: [[Work]] · [[React]] · [[Frontend]] · [[Design]] · [[Full Stack]]
 
 ## Project Overview
 
-**Added to vault**: 2026-11-11 (as `Frontend-Template`; renamed after the repo
-on 2026-11-13)
+**Added to vault**: 2026-11-11
 **Started**: 2026-09-30 (first commit)
 **Target Completion**:
 **Status**: Active. `v0.1.0` tagged 2026-10-13; Design System v2 is merged but
 unreleased
 **Repository**: https://github.com/chowxingshao/react-bedrock
-**Local folder**: `../Frontend-Template/react-bedrock`, relative to the vault
-(not in git)
 **Scope of this note set**: `react-bedrock` only. `canvas-base`, the Astro
-static-site starter in the same local folder
-(https://github.com/chowxingshao/canvas-base), is not covered.
+static-site starter (https://github.com/chowxingshao/canvas-base), is not covered.
 
 ## Notes in this project
 
@@ -168,8 +164,6 @@ only in `useGsap`, and ad-hoc `@keyframes` now failing the token guard.
 - Docs: `docs/` has 19 topic pages, 4 rulebook pages in `docs/rules/`, and
   `docs/superpowers/` with the build spec, the rulings and the phase plans the
   template was built from.
-- Local checkout on 2026-11-12: an untracked `AGENTS.md`, a copy of
-  `CLAUDE.md` with only the heading changed.
 - Open Dependabot branches on the remote, including a major bump of
   `@hookform/resolvers` to 6.0.0.
 
@@ -187,16 +181,12 @@ only in `useGsap`, and ad-hoc `@keyframes` now failing the token guard.
 
 ### 2026-11-11 - Added to vault
 
-- Project note created by the setup wizard as `Frontend-Template`.
+- Project note created by the setup wizard.
 
 ### 2026-11-12 - Hub note written
 
-- Decision: the vault project is the repo, not `Frontend-Template`. Reason:
-  `Frontend-Template` is only a local folder holding two unrelated repos, and
-  the project I work on is `react-bedrock`.
-- Decision: project notes record the GitHub URL and a vault-relative local
-  folder, never an absolute path. Reason: the vault is pulled on other
-  computers where the absolute path is wrong.
+- Decision: the vault project is the `react-bedrock` repository. Reason: it has its own source and release history.
+- Decision: project notes record GitHub URLs. Reason: they work across computers.
 
 ### 2026-11-13 - Folder renamed to `react-bedrock`
 
@@ -233,8 +223,6 @@ acting.
   variable table in `docs/docker.md`. See [[react-bedrock - Testing]].
 - **Four Dependabot branches are open**, one a major bump of
   `@hookform/resolvers` to 6.0.0.
-- **`AGENTS.md` is untracked** in the local checkout: a copy of `CLAUDE.md`
-  with only the heading changed.
 
 ## Open Questions
 

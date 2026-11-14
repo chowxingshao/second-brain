@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Activity
 
-The `gma_mobile` side of the Activity module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Activity]].
+The `gma-mobile` side of the Activity module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Activity]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Activity]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -37,5 +37,5 @@ Implemented on both backend and mobile.
 
 ## Source docs
 
-- `gma_mobile/docs/features/activity.md` — mobile slice, screens, RBAC tiers
-- `gma_mobile/lib/core/network/api_endpoints.dart` — `/activities` routes used by the app
+- [docs/features/activity.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/activity.md) — mobile slice, screens, RBAC tiers
+- [lib/core/network/api_endpoints.dart](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/lib/core/network/api_endpoints.dart) — `/activities` routes used by the app

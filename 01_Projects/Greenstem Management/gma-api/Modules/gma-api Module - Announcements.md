@@ -80,7 +80,7 @@ one API instance.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Announcements]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Announcements]].
 
 ## Status and gaps
 

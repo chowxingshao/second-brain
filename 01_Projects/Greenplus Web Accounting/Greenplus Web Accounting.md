@@ -17,7 +17,6 @@ tags: [project]
 - `Greenplus_Frontend` - https://github.com/greenstem-web/Greenplus_Frontend
 - `Greenplus_Mobile` - https://github.com/greenstem-web/Greenplus_Mobile
 
-**Local folder**: `../Greenplus Web Accounting`, relative to the vault (not in git)
 
 ## Objectives
 

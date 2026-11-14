@@ -5,7 +5,7 @@ tags: [gma]
 
 # GMA - Decisions
 
-A log of the significant design decisions, breaking changes and module removals in `gma-api` and `gma_mobile`, with the reason and the cost of each. Standing architectural decisions come first (undated); dated decisions follow, newest first.
+A log of the significant design decisions, breaking changes and module removals in `gma-api` and `gma-mobile`, with the reason and the cost of each. Standing architectural decisions come first (undated); dated decisions follow, newest first.
 
 Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api - Database and Migrations]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[GMA - Deployment and Release]] · [[GMA - Glossary]]
 
@@ -69,7 +69,7 @@ How to read this note:
 
 **Trade-off / consequence:** every caller must handle the `Result`; no exception crosses a layer boundary on mobile, and nothing reaches a raw red screen.
 
-**Source:** `gma-api/docs/02-architecture.md`, `gma_mobile/docs/02-architecture.md`
+**Source:** `gma-api/docs/02-architecture.md`, [docs/02-architecture.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/02-architecture.md)
 
 ### Undated - Rich domain modelling only where it earns it; no generic repository
 
@@ -123,13 +123,13 @@ How to read this note:
 
 ### Undated - Mobile: feature-first slices with lite Clean Architecture
 
-**Decision:** `gma_mobile` organises code by feature (`lib/features/<name>/`), one slice per backend module, each with `data`, `domain` and `presentation` layers. Dependencies point inward: presentation → domain ← data. Cross-cutting infrastructure lives in `core/`, the design system in `shared/`. New features copy `lib/features/_template/`.
+**Decision:** `gma-mobile` organises code by feature (`lib/features/<name>/`), one slice per backend module, each with `data`, `domain` and `presentation` layers. Dependencies point inward: presentation → domain ← data. Cross-cutting infrastructure lives in `core/`, the design system in `shared/`. New features copy `lib/features/_template/`.
 
 **Why:** one consistent pattern for every feature keeps the app easy to maintain, test and onboard into.
 
 **Trade-off / consequence:** adding a feature never touches `core/`; swapping an implementation happens behind a repository interface. Some boilerplate per slice. See [[gma-mobile - Architecture]].
 
-**Source:** `gma_mobile/docs/02-architecture.md`, `01-overview.md`
+**Source:** [docs/02-architecture.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/02-architecture.md), `01-overview.md`
 
 ### Undated - Mobile: GetIt owns services, Riverpod owns state
 
@@ -139,7 +139,7 @@ How to read this note:
 
 **Trade-off / consequence:** two DI systems with a clear rule; UI is overridable in tests with `ProviderScope(overrides: ...)`.
 
-**Source:** `gma_mobile/docs/02-architecture.md`
+**Source:** [docs/02-architecture.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/02-architecture.md)
 
 ### Undated - Mobile: a small shared kernel, added to on the second consumer
 
@@ -149,7 +149,7 @@ How to read this note:
 
 **Trade-off / consequence:** the kernel must stay small; a type joins only on its second consumer, never speculatively. `Role` stays in `features/auth`.
 
-**Source:** `gma_mobile/docs/02-architecture.md`
+**Source:** [docs/02-architecture.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/02-architecture.md)
 
 ### Undated - Mobile: generated code is committed and checked for drift
 
@@ -159,7 +159,7 @@ How to read this note:
 
 **Trade-off / consequence:** bigger diffs in PRs; every developer must run `build_runner` and `gen-l10n` before pushing.
 
-**Source:** `gma_mobile/docs/15-ci-cd.md`
+**Source:** [docs/15-ci-cd.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/15-ci-cd.md)
 
 ### Undated - Deliberately avoided
 
@@ -218,7 +218,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 **Trade-off / consequence:** breaking for clients using those routes or fields. The old `venue` schema stays in the database until someone drops it with `scripts/Drop-ModuleSchema.sql`.
 
-**Source:** `gma-api/docs/CHANGELOG.md`, `gma_mobile/CHANGELOG.md`
+**Source:** `gma-api/docs/CHANGELOG.md`, [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md)
 
 ### 2026-11-05 - Dashboard contract v2: ranked feed and semantic actions
 
@@ -228,7 +228,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 **Trade-off / consequence:** breaking change to the summary envelope (`contractVersion: 2`). No server cache, on purpose: a stale count right after the user approves something looks broken. The new team board shows every colleague's leave type (see Open questions).
 
-**Source:** `gma-api/docs/CHANGELOG.md`, `04-modules.md`, `gma_mobile/CHANGELOG.md`
+**Source:** `gma-api/docs/CHANGELOG.md`, `04-modules.md`, [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md)
 
 ### 2026-11-03 - Meetings and Events unified on the Apple Calendar model; Reminders added
 
@@ -238,7 +238,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 **Trade-off / consequence:** breaking: every `/meetings*` route, `meeting.*` notification type and deep link changed. **Approved data wipe:** existing meetings and sign-up events were dropped with no migration. A follow-up fix on 2026-11-10 made the wipe run in production through `--migrate`.
 
-**Source:** `gma-api/docs/CHANGELOG.md`, `gma_mobile/CHANGELOG.md`
+**Source:** `gma-api/docs/CHANGELOG.md`, [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md)
 
 ### 2026-10-29 - Push goes through a durable outbox, at-least-once
 
@@ -272,13 +272,13 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 ### 2026-09-24 - Mobile CI/CD: checks on every PR, signed builds only from tags
 
-**Decision:** `gma_mobile` gained `ci.yml` (verify, guards, changelog, android, ios, web) and `release.yml` (tag `v*` → signed AAB/APK/IPA → GitHub Release). Store upload jobs exist but stay off unless `ENABLE_STORE_UPLOAD` is `true`, and Play uploads go only to the internal track. The iOS PR job builds unsigned.
+**Decision:** `gma-mobile` gained `ci.yml` (verify, guards, changelog, android, ios, web) and `release.yml` (tag `v*` → signed AAB/APK/IPA → GitHub Release). Store upload jobs exist but stay off unless `ENABLE_STORE_UPLOAD` is `true`, and Play uploads go only to the internal track. The iOS PR job builds unsigned.
 
 **Why:** replaces a fully manual build/sign/upload process and catches mistakes before `main`. Signing two iOS bundle ids on every PR would burn macOS minutes for no correctness gain. Uploading only to the internal track means a tag never reaches real users automatically.
 
 **Trade-off / consequence:** promotion to wider tracks stays manual in Play Console. Actions are pinned by commit SHA. The secrets runbook folder was committed with real values before its ignore rule worked, so those credentials must be treated as compromised.
 
-**Source:** `gma_mobile/docs/15-ci-cd.md`, `gma_mobile/CHANGELOG.md`
+**Source:** [docs/15-ci-cd.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/15-ci-cd.md), [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md)
 
 ### 2026-09-15 - Chat E2EE: one active device per platform bucket
 
@@ -348,7 +348,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 **Trade-off / consequence:** breaking only for generated API clients (Swagger tags changed) and for clients reading error codes of five modules (for example `Moments.NotFound` → `Moment.NotFound`). A `SchemaTransfer.RenameSchemaAsync` helper moves tables to the new schema on first startup; back up the database before that deploy.
 
-**Source:** `gma-api/docs/CHANGELOG.md`, `gma_mobile/CHANGELOG.md`
+**Source:** `gma-api/docs/CHANGELOG.md`, [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md)
 
 ### 2026-08-19 - Personal identifiers and leave types are not company-readable
 
@@ -418,7 +418,7 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 
 **Trade-off / consequence:** breaking wire format; existing plaintext messages were not migrated. Server-side message search was removed; search is now client-side over decrypted local messages. Push carries no content; an iOS Notification Service Extension decrypts previews. The server still sees metadata (who talks to whom, when, sizes, reactions, plaintext group names). Identity-key verification is not enforced by the client, so an actively malicious server could insert a "ghost device". Downgrading the migration or restoring a pre-E2EE backup brings back plaintext storage.
 
-**Source:** `gma-api/docs/E2EE_IMPLEMENTATION.md`, `gma-api/docs/CHANGELOG.md`, `gma_mobile/CHANGELOG.md`
+**Source:** `gma-api/docs/E2EE_IMPLEMENTATION.md`, `gma-api/docs/CHANGELOG.md`, [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md)
 
 ### 2026-07-29 - Geofence gates clock-in; office network is the fallback
 
@@ -498,14 +498,14 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 - **Leave notifications vs approvers.** Since 2026-07, leave submission and cancellation notifications go only to Super-Admins, but `Leave.CanApprove` also lets Admins approve. Are approvals delegated to Admins in practice?
 - **Emergency relabel refund gap.** A request relabelled `Emergency` deducts the type the employee picked, but refunds credit Annual. Known and unfixed as of 2026-11-06.
 - **Leave entitlements have no year.** `leave_entitlements` holds one running row per user, so past-year balances in the annual matrix show today's balance (flagged `entitlementIsCurrentBalance`). Is a year dimension planned?
-- **Stale module lists in docs.** `01-overview.md`, `04-modules.md` and `07-security-and-auth.md` still describe Auth as a separate module (merged 2026-09-10) and Engagement as scaffolded (removed 2026-10-22). `07-security-and-auth.md` still lists the link-based `POST /forgot-password` removed on 2026-08-18. `gma_mobile/docs/01-overview.md` lists Policies as implemented and Requests/Training as stubs.
+- **Stale module lists in docs.** `01-overview.md`, `04-modules.md` and `07-security-and-auth.md` still describe Auth as a separate module (merged 2026-09-10) and Engagement as scaffolded (removed 2026-10-22). `07-security-and-auth.md` still lists the link-based `POST /forgot-password` removed on 2026-08-18. [docs/01-overview.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/01-overview.md) lists Policies as implemented and Requests/Training as stubs.
 - **Moments author name.** `04-modules.md` says Moments denormalizes `AuthorName`; the changelog says that column was dropped on 2026-07-22.
 - **Geofence wording.** `04-modules.md` says GPS is advisory and never blocks; the 2026-07-29 changelog says the geofence gates clock-in (with a reason as the way through). Which wording reflects current code?
 - **Departments.** `04-modules.md` says departments live in the Identity module (`identity.departments`), while its own status table lists a separate Department module with a `department` schema.
 - **Unknown modules.** The tier table in `02-architecture.md` lists `Gif` and `Walkthrough` feature modules and a Tier 0 `Reporting` module that no other doc describes.
 - **QR migration after 2026-09-15.** `HYBRID_MULTI_DEVICE_PLAN.md` still describes the new phone taking over with `replacePrimary` after hitting `Chat.PrimaryExists`; both were removed on 2026-09-15. How does the QR flow promote the new phone now: register dormant, then `activate`?
 - **E2EE hardening.** Client-side identity-key verification is not enforced, and `GET /keybundle` has no visible rate limiting (pre-key drain). Rate limiting on `ApproveDeviceLink` was left optional. Are these planned?
-- **Broken cross-reference.** `E2EE_IMPLEMENTATION.md` points to `gma_mobile/docs/12-chat-e2ee.md`, which does not exist; the client doc is now `gma_mobile/docs/features/chat-e2ee.md`.
+- **Broken cross-reference.** `E2EE_IMPLEMENTATION.md` points to `docs/12-chat-e2ee.md`, which does not exist; the client doc is now [docs/features/chat-e2ee.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/chat-e2ee.md).
 - **Changelog ordering.** The API changelog is mostly newest first but has out-of-order blocks (2026-08-05 entries after 2026-07-22, month-only `2026-07` entries) and a duplicated 2026-09-05 CI/CD entry. Dates in this note follow each entry's own heading.
 
 ## Source docs
@@ -516,6 +516,6 @@ Source: `gma-api/docs/02-architecture.md`, `ci-cd-architecture.md`
 - `gma-api/docs/e2ee/HYBRID_MULTI_DEVICE_PLAN.md` — device roles, QR phone migration, companion linking
 - `gma-api/docs/e2ee/WEB_E2EE_HANDOFF.md` — web companion rules (outline only)
 - `gma-api/docs/ci-cd-architecture.md` — CI/CD design choices
-- `gma_mobile/docs/02-architecture.md` — mobile layering, DI split, error model, shared kernel
-- `gma_mobile/CHANGELOG.md` — mobile-side changes matching backend decisions
-- `gma_mobile/docs/15-ci-cd.md` — mobile pipeline design choices
+- [docs/02-architecture.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/02-architecture.md) — mobile layering, DI split, error model, shared kernel
+- [CHANGELOG.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/CHANGELOG.md) — mobile-side changes matching backend decisions
+- [docs/15-ci-cd.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/15-ci-cd.md) — mobile pipeline design choices

@@ -61,7 +61,7 @@ Real network ranges are configuration data and are deliberately not recorded in 
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Office Location]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Office Location]].
 
 ## Status and gaps
 

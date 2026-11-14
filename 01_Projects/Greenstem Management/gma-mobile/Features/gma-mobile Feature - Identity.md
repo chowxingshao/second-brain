@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Identity
 
-The `gma_mobile` side of the Identity module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Identity]].
+The `gma-mobile` side of the Identity module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Identity]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Identity]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -34,5 +34,5 @@ Slice `lib/features/identity/`. It owns user and profile **mutations**; reading 
 
 ## Source docs
 
-- `gma_mobile/docs/features/identity.md` — mobile identity slice
-- `gma_mobile/docs/06-security-and-auth.md` — RBAC and the auth/identity/profile split
+- [docs/features/identity.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/identity.md) — mobile identity slice
+- [docs/06-security-and-auth.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/06-security-and-auth.md) — RBAC and the auth/identity/profile split

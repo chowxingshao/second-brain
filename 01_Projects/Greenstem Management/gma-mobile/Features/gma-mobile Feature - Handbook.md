@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Handbook
 
-The `gma_mobile` side of the Handbook module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Handbook]].
+The `gma-mobile` side of the Handbook module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Handbook]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Handbook]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -45,4 +45,4 @@ Slice `lib/features/handbook`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/handbook.md` — mobile slice
+- [docs/features/handbook.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/handbook.md) — mobile slice

@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Moments
 
-The `gma_mobile` side of the Moments module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Moments]].
+The `gma-mobile` side of the Moments module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Moments]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Moments]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -41,4 +41,4 @@ Slice `lib/features/moment`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/moment.md` — mobile slice
+- [docs/features/moment.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/moment.md) — mobile slice

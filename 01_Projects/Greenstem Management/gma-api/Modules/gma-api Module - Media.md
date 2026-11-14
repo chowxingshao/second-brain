@@ -95,7 +95,7 @@ Most uploads do not use `POST /media`. They go through a feature endpoint that a
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Media]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Media]].
 
 ## Status and gaps
 
@@ -113,7 +113,7 @@ The `gma_mobile` side of this module is in [[gma-mobile Feature - Media]].
 - `04-modules.md` names the entity `MediaObject` and says limits come from config `Media`, but does not mention per-category policies. `05-api-reference.md` does not document the `category` form field on `POST /media` or the `download` query on `/content`.
 - Effective size limits depend on the global `Media` options in configuration, which were not read. With code defaults the 200 MB category caps apply only to video.
 - `EncryptedChatAttachment` has no entry in `MediaCategoryPolicies`; it is handled as a special case before the policy lookup. Intentional per source comments, but the policy table alone looks incomplete.
-- `gma_mobile/docs/04-networking-and-api.md` lists only "Leave submit and Moments create" as multipart callers, and its Leave example posts `type`, `startDate`, `endDate`. The current Leave API takes a `days` JSON array and the mobile app uses `POST /leave/batch`. The networking doc example is stale.
+- [docs/04-networking-and-api.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/04-networking-and-api.md) lists only "Leave submit and Moments create" as multipart callers, and its Leave example posts `type`, `startDate`, `endDate`. The current Leave API takes a `days` JSON array and the mobile app uses `POST /leave/batch`. The networking doc example is stale.
 - Orphan cleanup: when a feature deletes its own record, whether it always deletes the linked media objects was not checked for every module.
 
 ## Source docs

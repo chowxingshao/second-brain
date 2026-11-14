@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Announcements
 
-The `gma_mobile` side of the Announcements module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Announcements]].
+The `gma-mobile` side of the Announcements module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Announcements]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Announcements]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -34,9 +34,9 @@ Slice `lib/features/announcement`.
 ## Open questions
 
 - The mobile doc says announcements were "mis-documented elsewhere as a `/ping` scaffold" and that
-  `chat` is described as the only SSE consumer; `gma_mobile/docs/features/chat.md` still claims chat
+  `chat` is described as the only SSE consumer; [docs/features/chat.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/chat.md) still claims chat
   is "the one feature" using SSE.
 
 ## Source docs
 
-- `gma_mobile/docs/features/announcement.md` — mobile slice
+- [docs/features/announcement.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/announcement.md) — mobile slice

@@ -11,7 +11,6 @@ The backend API of [[Greenstem Management]]: an ASP.NET Core modular monolith th
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-web]] · [[Backend]]
 
 **Repository**: https://github.com/greenstem-web/gma-api
-**Local folder**: `../Greenstem Management/gma-api`, relative to the vault (not in git)
 
 ## Notes
 

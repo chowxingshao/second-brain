@@ -1,7 +1,7 @@
 # Second Brain - Vault Guidelines
 
 Generated on: November 11, 2026
-Last updated: November 13, 2026
+Last updated: November 14, 2026
 Based on your preferences for: work project notes, learning and knowledge base,
 daily notes, research and writing
 
@@ -12,10 +12,9 @@ the setup wizard any time by asking to "re-run the setup wizard".
 
 - **Name**: Chow Xing Shao
 - **Work**: full-stack developer. Source code for my projects lives on GitHub;
-  each project note in `01_Projects/` records its repository URLs. Local
-  checkouts sit beside the vault at `../<Project>`. Never write an absolute
-  path into a note: it breaks on another computer. If a checkout is missing,
-  clone it from the URL in the project note.
+  each project note in `01_Projects/` records its repository URLs. Reference
+  source through Git URLs only. Do not record checkout folders or machine-specific
+  paths in notes. If a checkout is missing, clone it from the project note's URL.
 - **Topics I study**: Flutter, backend, React, frontend, full stack, design,
   Figma.
 
@@ -24,11 +23,6 @@ the setup wizard any time by asking to "re-run the setup wizard".
 Cloud Verification, Despatch, Greenplus Web Accounting, Greenstem Management,
 Warehouse app, Workshop App, flutter-bedrock, modulith-backend, one23balloon,
 react-bedrock, tteducationplus.
-
-Local container folders that are not projects: `Frontend-Template` holds
-`react-bedrock` (and `canvas-base`, not in the vault), `Flutter Template` holds
-`flutter-bedrock`, `Backend-Template` holds `modulith-backend`, `chowxingshao`
-holds `one23balloon` and `tteducationplus`.
 
 Not wanted in the vault, do not re-add: Spareparts Management, TUHU
 Requirements, Salesman, MIAPEX2026, Marketplace, token-dashboard, Exhibition.
@@ -138,7 +132,7 @@ second-brain/
   loose files beside the repos (store artwork, screenshots, exports, slides).
   Ignore them: do not list them, describe them or create notes for them.
 - The vault holds notes about a project, never its source code. Read the code
-  from the local checkout when a note needs it.
+  from the repository when a note needs it, and cite the Git URL.
 - Subfolders, created only when needed:
   - `Research/` - requirements, source material, references
   - `Chats/` - useful AI conversations worth keeping

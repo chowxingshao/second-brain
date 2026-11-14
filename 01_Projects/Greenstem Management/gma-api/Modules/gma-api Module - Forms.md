@@ -132,7 +132,7 @@ template edits).
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Forms]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Forms]].
 
 ## Status and gaps
 

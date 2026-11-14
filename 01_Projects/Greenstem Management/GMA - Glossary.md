@@ -5,13 +5,13 @@ tags: [gma]
 
 # GMA - Glossary
 
-Plain-language definitions of the HR domain terms and technical terms used across `gma-api` and `gma_mobile`, alphabetical, with links to the module note where one applies.
+Plain-language definitions of the HR domain terms and technical terms used across `gma-api` and `gma-mobile`, alphabetical, with links to the module note where one applies.
 
 Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api - Database and Migrations]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[GMA - Deployment and Release]] · [[GMA - Decisions]]
 
 Last checked against source: 2026-11-12
 
-Exact code names are in backticks. "API" means `gma-api`, "mobile" means `gma_mobile`.
+Exact code names are in backticks. "API" means `gma-api`, "mobile" means `gma-mobile`.
 
 ## A
 
@@ -171,7 +171,7 @@ Exact code names are in backticks. "API" means `gma-api`, "mobile" means `gma_mo
 
 - **Engagement.** The API overview lists Engagement (leaderboards) as scaffolded, but the changelog says it was removed on 2026-10-22. The term is left out of this glossary; [[gma-api Module - Engagement]] may not need a note.
 - **Auth vs Identity.** Docs describe Auth as its own module, but it was merged into the Identity project on 2026-09-10 (separate `auth` schema kept). Links here still point at [[gma-api Module - Auth]] for login and session terms.
-- **Dashboard and Profile on mobile.** `gma_mobile/docs/01-overview.md` says only `profile` is a presentation-only slice, while `docs/features/README.md` says both `dashboard` and `profile` have no data or domain layer. Which is current?
+- **Dashboard and Profile on mobile.** [docs/01-overview.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/01-overview.md) says only `profile` is a presentation-only slice, while `docs/features/README.md` says both `dashboard` and `profile` have no data or domain layer. Which is current?
 - **Geofence role.** `04-modules.md` calls GPS advisory ("never blocks"); the changelog says the geofence gates clock-in since 2026-07-29. The definition above follows the changelog.
 - **OT-eligible threshold.** `04-modules.md` mentions an "RM4,000 rule" without explaining it. Is eligibility set manually on the pay profile, or derived from the wage?
 - **Day types.** The changelog uses `OffDay` and `RestDay` as distinct schedule day types (replacement holidays trigger only on `OffDay`), but no doc defines the difference between the two.
@@ -187,6 +187,6 @@ Exact code names are in backticks. "API" means `gma-api`, "mobile" means `gma_mo
 - `gma-api/docs/E2EE_IMPLEMENTATION.md` and `docs/e2ee/HYBRID_MULTI_DEVICE_PLAN.md` — chat encryption terms
 - `gma-api/docs/CHANGELOG.md` — newer terms (replacement holiday, mandatory event, version guard, outbox)
 - `gma-api/docs/05-api-reference.md` — pay profile and pay rule fields (checked for those terms only)
-- `gma_mobile/docs/01-overview.md` — mobile glossary (flavor, slice, BaseApi, Result)
-- `gma_mobile/docs/features/README.md` — one-line description of each mobile feature
-- `gma_mobile/docs/features/payroll.md` — pay method and pay profile wording
+- [docs/01-overview.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/01-overview.md) — mobile glossary (flavor, slice, BaseApi, Result)
+- [docs/features/README.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/README.md) — one-line description of each mobile feature
+- [docs/features/payroll.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/payroll.md) — pay method and pay profile wording

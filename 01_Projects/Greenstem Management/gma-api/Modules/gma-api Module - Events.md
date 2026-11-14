@@ -113,7 +113,7 @@ also used by Reminders.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Events]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Events]].
 
 ## Status and gaps
 

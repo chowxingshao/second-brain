@@ -6,12 +6,11 @@ tags: [gma, gma-mobile, flutter, mobile]
 
 # gma-mobile
 
-The Flutter staff app of [[Greenstem Management]]. The GitHub repo is `gma-mobile`; the local checkout folder and the paths inside these notes are `gma_mobile`. Notes in this folder are about this repo only.
+The Flutter staff app of [[Greenstem Management]]. Notes in this folder are about the `gma-mobile` repository only.
 
 Related: [[Greenstem Management]] · [[gma-api]] · [[gma-web]] · [[Flutter]]
 
 **Repository**: https://github.com/greenstem-web/gma-mobile
-**Local folder**: `../Greenstem Management/gma_mobile`, relative to the vault (not in git)
 
 ## Notes
 
@@ -71,4 +70,4 @@ start from `lib/features/_template/`.
 ## Repo facts
 
 - Working branch `main`, 604 commits, 3 authors.
-- Docs in `gma_mobile/docs/`, numbered 01 to 15.
+- Docs in [docs/](https://github.com/greenstem-web/gma-mobile/tree/11dc7e18/docs), numbered 01 to 15.

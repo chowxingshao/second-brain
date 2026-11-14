@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Office Location
 
-The `gma_mobile` side of the Office Location module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Office Location]].
+The `gma-mobile` side of the Office Location module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Office Location]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Office Location]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -31,4 +31,4 @@ Feature slice `lib/features/office_location`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/office_location.md` — mobile slice and screens
+- [docs/features/office_location.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/office_location.md) — mobile slice and screens

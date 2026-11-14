@@ -43,7 +43,7 @@ None. The docs reserved a schema name, `engagement`, but the module never had a 
 
 ## Mobile
 
-None. `gma_mobile` has no engagement feature folder and no feature doc. Its 23 feature slices do not include one.
+None. `gma-mobile` has no engagement feature folder and no feature doc. Its 23 feature slices do not include one.
 
 ## Status and gaps
 

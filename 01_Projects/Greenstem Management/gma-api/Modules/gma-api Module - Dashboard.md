@@ -137,7 +137,7 @@ Schema `dashboard` (`DashboardDbContext`, migration `InitialDashboard`, 2026-11-
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Dashboard]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Dashboard]].
 
 ## Status and gaps
 

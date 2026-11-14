@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Events
 
-The `gma_mobile` side of the Events module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Events]].
+The `gma-mobile` side of the Events module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Events]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Events]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -35,4 +35,4 @@ Slice `lib/features/event` (absorbed the old `features/meeting`).
 
 ## Source docs
 
-- `gma_mobile/docs/features/event.md` — mobile slice
+- [docs/features/event.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/event.md) — mobile slice

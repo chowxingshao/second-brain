@@ -92,7 +92,7 @@ Migrations: `InitReminders` (2026-11-03), `ShareAndAutoCompleteReminders` (2026-
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Reminders]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Reminders]].
 
 ## Status and gaps
 

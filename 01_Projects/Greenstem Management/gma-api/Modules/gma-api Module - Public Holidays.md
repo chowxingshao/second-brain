@@ -87,7 +87,7 @@ Schema `publicholiday` (`PublicHolidayDbContext`; the schema was renamed from pl
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Public Holidays]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Public Holidays]].
 
 ## Status and gaps
 

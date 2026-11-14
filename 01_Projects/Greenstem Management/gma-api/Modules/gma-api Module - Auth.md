@@ -149,7 +149,7 @@ The SSE endpoints (any path ending in `/stream`, such as `/notifications/stream`
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Auth]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Auth]].
 
 ## Status and gaps
 

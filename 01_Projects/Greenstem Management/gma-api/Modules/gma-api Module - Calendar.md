@@ -73,7 +73,7 @@ None. Calendar has no `DbContext` and no schema. Every item is read live from th
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Calendar]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Calendar]].
 
 ## Status and gaps
 
@@ -92,7 +92,7 @@ The `gma_mobile` side of this module is in [[gma-mobile Feature - Calendar]].
 ## Open questions
 
 - `04-modules.md` documents the route as `GET /?from=&to=&sources=` without `q`, and calls Leave the "first contributor" with holidays and training as future work. The `ICalendarEventSource` doc comment and the `GetCalendar` summary ("Leave today; more later") are equally stale; five sources are live.
-- `gma_mobile/docs/features/calendar.md` says Calendar was "mis-documented elsewhere as a `/ping` scaffold" and that this is being corrected. `04-modules.md` now marks Calendar implemented; check whether any other doc still says scaffolded.
+- [docs/features/calendar.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/calendar.md) says Calendar was "mis-documented elsewhere as a `/ping` scaffold" and that this is being corrected. `04-modules.md` now marks Calendar implemented; check whether any other doc still says scaffolded.
 - The mobile palette still reserves a `meeting` colour (`chart5`). Meetings were merged into Events on 2026-11-03, so the backend should no longer emit a `meeting` source. Is the mobile entry dead?
 - `05-api-reference.md` says a calendar failure is a `500` (no degrade) only indirectly, through the Dashboard team-board text. Whether this is a deliberate choice for Calendar is not stated.
 - The 2026-08-19 changelog says birthday greetings come from "the Calendar module's own source"; since 2026-10-30 that source lives in Identity.

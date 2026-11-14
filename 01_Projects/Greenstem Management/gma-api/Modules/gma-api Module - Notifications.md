@@ -154,7 +154,7 @@ Migrations mentioned in the changelog: `AddRichNotificationFields`, `AddPushDeli
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Notifications]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Notifications]].
 
 ## Status and gaps
 
@@ -177,7 +177,7 @@ The `gma_mobile` side of this module is in [[gma-mobile Feature - Notifications]
 - `04-modules.md` says FCM is "data-only on every platform". The 2026-07-28 changelog says iOS visible pushes are APNs alerts. Which matches `FirebasePushSender` today was not confirmed in source; the module doc is probably stale.
 - `05-api-reference.md` names the admin policy `Notifications.Manage`; source uses `Notification.Manage` (renamed 2026-08-29).
 - `05-api-reference.md` does not document `scope` on the feed and unread count, or the deliveries, receipts and timeline endpoints.
-- `gma_mobile/docs/features/notification.md` says there is "no `/notifications/stream` endpoint at all". The backend has one; the mobile app just does not call it. The doc wording is misleading.
+- [docs/features/notification.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/notification.md) says there is "no `/notifications/stream` endpoint at all". The backend has one; the mobile app just does not call it. The doc wording is misleading.
 - Whether the mobile app uses `payload.collapseKey` as its local notification id, as the backend recommends, is not stated in the mobile docs.
 
 ## Source docs

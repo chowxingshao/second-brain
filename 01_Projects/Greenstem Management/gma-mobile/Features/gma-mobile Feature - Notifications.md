@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Notifications
 
-The `gma_mobile` side of the Notifications module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Notifications]].
+The `gma-mobile` side of the Notifications module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Notifications]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Notifications]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -26,10 +26,10 @@ Slice `lib/features/notification/` plus the push machinery in `lib/core/notifica
 
 ## Open questions
 
-- `gma_mobile/docs/features/notification.md` says there is "no `/notifications/stream` endpoint at all". The backend has one; the mobile app just does not call it. The doc wording is misleading.
+- [docs/features/notification.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/notification.md) says there is "no `/notifications/stream` endpoint at all". The backend has one; the mobile app just does not call it. The doc wording is misleading.
 - The mobile doc refers to "meeting RSVP" actions. Meetings merged into Events on 2026-11-03, so the catalog entries may be stale.
 - Whether the mobile app uses `payload.collapseKey` as its local notification id, as the backend recommends, is not stated in the mobile docs.
 
 ## Source docs
 
-- `gma_mobile/docs/features/notification.md` — mobile notification slice
+- [docs/features/notification.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/notification.md) — mobile notification slice

@@ -16,7 +16,6 @@ tags: [project]
 - `Warehouse-Application-Backend` - https://github.com/LaiGreenstem/Warehouse-Application-Backend
 - `warehouse_application` - https://github.com/WeiYuanGreenStem/warehouse_application
 
-**Local folder**: `../Warehouse app`, relative to the vault (not in git)
 
 ## Objectives
 

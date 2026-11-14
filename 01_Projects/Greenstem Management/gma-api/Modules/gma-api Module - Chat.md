@@ -195,7 +195,7 @@ for a single API instance only. Redis pub/sub is the documented scale-out path.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Chat]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Chat]].
 
 ## Status and gaps
 
@@ -218,7 +218,7 @@ multi-instance realtime.
   device events.
 - `E2EE_IMPLEMENTATION.md` still describes `LastMessagePreviewCipher` (removed 2026-08-20) and a stored
   `SenderName` (removed 2026-09-09). Cross-links are broken both ways: it points to
-  `docs/e2ee/README.md` and `gma_mobile/docs/12-chat-e2ee.md` (neither exists), and the mobile doc
+  `docs/e2ee/README.md` and `docs/12-chat-e2ee.md` (neither exists), and the mobile doc
   points to `gma-api/docs/e2ee/E2EE_IMPLEMENTATION.md` (the file is one folder up).
 - `HYBRID_MULTI_DEVICE_PLAN.md` and the QR flow describe `replacePrimary` and `Chat.PrimaryExists`,
   both removed on 2026-09-15. The plan marks itself partly superseded but its QR steps were not

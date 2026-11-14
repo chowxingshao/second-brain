@@ -85,7 +85,7 @@ Files live in the Media module under `moments/{momentId}`.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Moments]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Moments]].
 
 ## Status and gaps
 

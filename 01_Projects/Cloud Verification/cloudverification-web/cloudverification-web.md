@@ -11,7 +11,6 @@ The customer-facing web portal of [[Cloud Verification]], used by customer compa
 Related: [[Cloud Verification]] · [[cloudverification-api]] · [[cloudverification-admin]]
 
 **Repository**: https://github.com/greenstem-web/cloudverification-web
-**Local folder**: `../Cloud Verification/cloudverification-web`, relative to the vault (not in git)
 
 ## Known from the API side
 

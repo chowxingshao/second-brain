@@ -5,7 +5,7 @@ tags: [gma, gma-mobile, feature]
 
 # gma-mobile Feature - Public Holidays
 
-The `gma_mobile` side of the Public Holidays module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Public Holidays]].
+The `gma-mobile` side of the Public Holidays module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Public Holidays]].
 
 Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Public Holidays]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
 
@@ -29,4 +29,4 @@ Feature slice `lib/features/public_holiday`.
 
 ## Source docs
 
-- `gma_mobile/docs/features/public_holiday.md` — mobile slice, replacement chip and snackbar
+- [docs/features/public_holiday.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/public_holiday.md) — mobile slice, replacement chip and snackbar

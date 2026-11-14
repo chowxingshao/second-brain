@@ -22,7 +22,6 @@ Related: [[Work]] · [[Backend]]
 - `cloudverification-api` - https://github.com/greenstem-web/cloudverification-api
 - `cloudverification-web` - https://github.com/greenstem-web/cloudverification-web
 
-**Local folder**: `../Cloud Verification`, relative to the vault (not in git)
 **Scope of the notes**: `cloudverification-api` only. The admin app and the web portal are not covered yet.
 
 ## Notes in this project

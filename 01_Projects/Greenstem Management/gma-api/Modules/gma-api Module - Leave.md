@@ -184,7 +184,7 @@ No foreign keys to `identity.users`; employee names come from `IUserDirectory`.
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Leave]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Leave]].
 
 ## Status and gaps
 
@@ -206,7 +206,7 @@ The `gma_mobile` side of this module is in [[gma-mobile Feature - Leave]].
 
 ## Open questions
 
-- `05-api-reference.md` documents `POST /leave` with `startDate` and `endDate` fields. Source binds a `days` JSON array of `{ date, portion }`. The reference is stale; so is the Leave example in `gma_mobile/docs/04-networking-and-api.md`.
+- `05-api-reference.md` documents `POST /leave` with `startDate` and `endDate` fields. Source binds a `days` JSON array of `{ date, portion }`. The reference is stale; so is the Leave example in [docs/04-networking-and-api.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/04-networking-and-api.md).
 - `04-modules.md` says approve/reject is for "Head-Dept / Super-Admin" and `07-security-and-auth.md` says Admins approve "within their department". Source has only the three roles, `Leave.CanApprove` = Admin or Super-Admin, and no department filter. Is department scoping intended but missing?
 - `04-modules.md` describes the persistence as table `leave_requests` with indexes on `EmployeeId` and `Status`. Source has composite indexes and three more tables.
 - `05-api-reference.md` does not list `/leave/batch`, `/approve-batch`, `/reject-batch`, `/approve-all`, `/reject-all`, the by-user routes, `GET /leave/entitlements`, `POST /leave/users/{userId}` or `PUT /leave/{id}`. They exist in source and the changelog.

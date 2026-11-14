@@ -232,9 +232,6 @@ pass.
 - E2E runs in Chromium only. No Firefox or WebKit project.
 - The store reset list in `setup.ts` is manual. A guard test over
   `src/stores/` would close the gap.
-- The local checkout has an untracked scratch file,
-  `playwright.local.config.mjs`, that runs the suite through Microsoft Edge
-  on another port. It is not part of the template.
 
 ## Source docs
 

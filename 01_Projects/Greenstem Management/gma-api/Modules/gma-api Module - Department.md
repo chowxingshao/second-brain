@@ -54,7 +54,7 @@ Assigning a user to a department is an Identity route: `PUT /users/{id}/departme
 
 ## Mobile app
 
-The `gma_mobile` side of this module is in [[gma-mobile Feature - Department]].
+The `gma-mobile` side of this module is in [[gma-mobile Feature - Department]].
 
 ## Status and gaps
 
@@ -64,7 +64,7 @@ The `gma_mobile` side of this module is in [[gma-mobile Feature - Department]].
 
 ## Open questions
 
-- `04-modules.md` (Identity section) and `05-api-reference.md` still say departments are managed in Identity, stored in `identity.departments`, under policy `Identity.ManageDepartments`. Source has a separate module, table `department.departments` and policy `Department.Manage`. `gma_mobile/docs/features/department.md` repeats the old policy name and says the feature mirrors the Identity module.
+- `04-modules.md` (Identity section) and `05-api-reference.md` still say departments are managed in Identity, stored in `identity.departments`, under policy `Identity.ManageDepartments`. Source has a separate module, table `department.departments` and policy `Department.Manage`. [docs/features/department.md](https://github.com/greenstem-web/gma-mobile/blob/11dc7e18/docs/features/department.md) repeats the old policy name and says the feature mirrors the Identity module.
 - The `search` query parameter on `GET /departments` exists in source but is not documented in `05-api-reference.md`.
 - When the module was split out of Identity, and whether the old `identity.departments` table was migrated or dropped, could not be confirmed from the docs read.
 - `07-security-and-auth.md` says an `Admin` approves "within their department". No department scoping for Admins was found in Leave; see [[gma-api Module - Leave]].
