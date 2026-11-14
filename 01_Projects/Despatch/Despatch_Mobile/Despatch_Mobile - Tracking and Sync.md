@@ -16,3 +16,23 @@ The [active jobs provider](https://github.com/greenstem-web/Despatch_Mobile/blob
 [[Despatch_Frontend|Despatch Web]] reads saved breadcrumbs from [[Despatch_Backend]] for the actual driven path, and subscribes to MQTT for a live marker. Google route polylines are the *planned* path; breadcrumbs are what the dispatcher actually drove. See [[Despatch_Frontend - Live Tracking]].
 
 The [tracking configuration](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/core/tracking/tracking_config.dart) controls sampling and sync thresholds. [LocationSource](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/core/tracking/location_source.dart) owns platform GPS access.
+
+## Lifecycle and failure recovery
+
+`TrackingController` has idle, starting, active, blocked and stopping states. It listens to active OnTheWay jobs, not to whether a tracking screen is open. It checks service and permission readiness, starts the GPS stream, Drift sync worker and MQTT connection, and shows a blocked state when location cannot run. A watchdog restarts a silent stream after three requested intervals. On app resume, it rechecks permission/readiness and flushes queued rows. Stopping an active job closes the stream and MQTT connection but triggers an immediate backlog flush. Logout stops tracking.
+
+## Durable queue protocol
+
+[BreadcrumbStore](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/core/tracking/breadcrumb_store.dart) enqueues capture-time UTC fixes with client IDs, claims a batch as in-flight, marks accepted IDs synced, releases unresolved IDs, resets stale in-flight rows and purges old synced rows. [BreadcrumbSyncWorker](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/core/tracking/breadcrumb_sync_worker.dart) flushes on a timer, connectivity recovery and backlog threshold. It gzip-encodes JSON, posts to `/Tracking/breadcrumbs/batch`, reads per-ID acknowledgements and backs off from 5 seconds up to 300 seconds after failures. The backend treats duplicate IDs as accepted, making retry safe.
+
+## Live position protocol
+
+[LiveLocationPublisher](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/core/mqtt/live_location_publisher.dart) sends `{dispatcherCode, userProfileImage, lat, lng, timestamp}` to `greenstem/{companyCode}/{dispatcherCode}/location`. If MQTT disconnects, it keeps only the newest pending fix and publishes that on reconnect; it does not replay stale locations. The stored breadcrumb queue remains independent. This is why Web can show a recent trail without a live dot, or a dot before a batch reaches the API.
+
+## Diagnostic order
+
+1. Confirm an OnTheWay job is returned for the signed-in dispatcher.
+2. Check location service, runtime permissions and the blocked state in Dispatch.
+3. Check whether fixes enter the local queue; then inspect batch acknowledgements and retry backlog.
+4. Check MQTT connection/topic and company/dispatcher identity separately from HTTP.
+5. Compare Web's selected dispatcher, time window and breadcrumb filters with the uploaded capture times.

@@ -30,3 +30,11 @@ Consignment statuses in the [model](https://github.com/greenstem-web/Despatch_Ba
 Route re-optimization creates a new route version and supersedes the old one. A route stop does not store its own delivery status; readers derive that from the referenced consignment. Breadcrumbs are append-only, and their client-generated key allows retrying a batch after a lost acknowledgement.
 
 See [[Despatch_Backend - Consignment and Route Flow]] for the operations that change these records.
+
+## Relationships and lifecycle
+
+The [tenant XPO models](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Models) are selected by the Despatch session, not by a company code in each data request. A consignment has two dispatcher relationships with different meanings: `ReservedBy` means temporary claim; `DispatcherCode` means collected/assigned work. The service rejects reservation by another dispatcher and starting work before collection. Return flags and reason fields coexist with the status enum, so a return-specific UI must read both.
+
+The [route header](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Models/DispatchRoute.cs) stores dispatcher, company, version, status, origin, overall encoded polyline, totals and creation time. [Route stops](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Models/DispatchRouteStop.cs) store order, consignment, customer/coordinate snapshot, leg geometry and cumulative ETA. Stop delivery status is looked up from the consignment when an active route is read; it is not a frozen field in the stop row.
+
+The [breadcrumb model](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Models/Breadcrumb.cs) keeps both `CapturedAt` (device UTC time) and `CreatedAt` (server receipt), plus dispatcher, company, consignment, device and optional GPS quality fields. Its primary key is the client's breadcrumb ID. This lets the mobile queue resend after a lost HTTP acknowledgement without duplicating the trail. The record is append-only in the application. See [[Despatch_Backend - Tracking and Persistence]].

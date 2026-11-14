@@ -34,6 +34,23 @@ The web app is also called **Despatch_Web**; its Git repository is `Despatch_Fro
 
 [[Despatch - Maps and Route Planning]] maps the Google APIs, web map, mobile navigation and tracking data.
 
+## How the three repositories cooperate
+
+1. Cloud Verification authenticates a dispatcher or operations user and selects the company. Despatch Backend retains the company's database credential behind a Despatch session ID.
+2. The web dashboard creates or assigns delivery work against that tenant database. Backend asks Cloud Verification to send an assignment notification to the mobile dispatcher.
+3. Mobile reserves, collects, optimizes, starts and completes consignments through Backend. Backend enforces transitions and uses Google routing services; Mobile opens installed navigation apps.
+4. During an active delivery, Mobile sends buffered GPS history to Backend and publishes the latest fix over MQTT. Web combines that live fix with stored breadcrumbs and planned Google routes.
+
+The product boundary matters: Cloud Verification supplies identity, company, device/session policy and notification transport. Despatch owns consignments, routes, dispatchers, maps and tracking. These paths are mapped in [[Despatch - Cloud Verification Integration]] and [[Despatch - Maps and Route Planning]].
+
+## Note map
+
+| Repository | Start | Deeper notes |
+| --- | --- | --- |
+| API | [[Despatch_Backend]] | Architecture, auth/sessions, data model, consignment/route flow, API reference, tracking/persistence |
+| Dispatcher app | [[Despatch_Mobile]] | Architecture, auth, feature guide, delivery workflow, tracking/sync, UI/theme, release |
+| Operations web | [[Despatch_Frontend]] | Architecture, auth/customer access, operations screens, live tracking, UI/components |
+
 
 ## Progress Log
 

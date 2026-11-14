@@ -15,6 +15,7 @@ tags: [despatch, react, web, cloud-verification]
 - [[Despatch_Frontend - Operations Screens]] - dispatcher, consignment, assignment, return and report views.
 - [[Despatch_Frontend - Live Tracking]] - Google map, planned route, MQTT position and breadcrumbs.
 - [[Despatch_Frontend - Auth and Customer Access]] - Cloud Verification website login and customer tracking link.
+- [[Despatch_Frontend - UI and Components]] - React page composition, shared controls and operational state.
 
 The app shows consignments, dispatcher assignments, returns, reports and a live location map. It reads operational data from [[Despatch_Backend]] and subscribes to location messages published by [[Despatch_Mobile]].
 
@@ -31,3 +32,14 @@ Cloud Verification therefore determines the company context for the dashboard, w
 - [App routes](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/App.js) include dispatcher, consignment, return, report, assignment and location pages.
 - The [location page](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) combines live dispatcher fixes, planned routes, actual breadcrumbs and delivery markers. The [MQTT service](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/useMqttService.js) subscribes to company-scoped dispatcher location topics published by Mobile.
 - Consignment and route changes go through Despatch Backend. When an assignment is made, the backend asks Cloud Verification to notify the assigned dispatcher.
+
+## Reading the dashboard
+
+The signed-in operations routes share a sidebar/top navigation shell. Consignment and Return pages use tables and filters; Report uses cards and charts; Location is the Google map and route comparison view. A customer tracking page is mounted separately from the operations shell and depends on a consignment token in its URL. The map shows three distinct things: the planned Google route, the driver's current MQTT position and the stored breadcrumb path.
+
+## Known integration questions
+
+- The customer page is public in React Router, yet backend custom middleware appears to require an operations session for its token lookup. This source-level gap needs an end-to-end check.
+- The sign-in screen's Remember Me saves the plaintext password in browser localStorage. This is a concrete security concern to address before relying on that convenience feature.
+- The MQTT hook includes broker credentials in browser-side source. Broker permissions must assume that browser users can inspect them.
+- Manual assignment is for returns. The backend rejects `assign` on ordinary consignments.

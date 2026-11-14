@@ -15,6 +15,8 @@ Repository: [Despatch_Mobile](https://github.com/greenstem-web/Despatch_Mobile).
 - [[Despatch_Mobile - Delivery Workflow]] - collect, route, navigate and complete.
 - [[Despatch_Mobile - Tracking and Sync]] - durable breadcrumbs and live MQTT fixes.
 - [[Despatch_Mobile - Configuration and Release]] - flavors, startup and release workflow.
+- [[Despatch_Mobile - Feature Guide]] - screens and actions for onboarding, dashboard, collection, dispatch, history and profile.
+- [[Despatch_Mobile - UI and Theme]] - themes, shared widgets, list states and navigation composition.
 
 Flutter app for the dispatcher. It collects consignments, optimizes and confirms delivery routes, navigates to customers, records delivery proof, and shares live location with [[Despatch_Frontend|Despatch Web]]. The repository's [engineering docs](https://github.com/greenstem-web/Despatch_Mobile/tree/5bff3be/docs) cover architecture and deployment.
 
@@ -35,3 +37,15 @@ On success, Mobile stores the access token, refresh token, Despatch session ID a
 ## Documentation drift
 
 - The repository [README](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/README.md) says the default Flutter entry point is obsolete, while current [main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/main.dart) boots the dev flavor. Its [architecture doc](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/docs/02-architecture.md) places consignment code under `core`, while current source places it under `features/consignment`. See [[Despatch_Mobile - Architecture]].
+
+## Product boundaries
+
+This app has one signed-in role: dispatcher. It does not implement an operations admin role or an embedded route-planning map. [[Cloud Verification]] determines whether the user, company, device and session may log in; Despatch Backend returns business data and performs Google route requests. Mobile owns the driver's interaction flow and GPS capture/queue. Web consumes the resulting route and location data.
+
+## Maintenance priorities
+
+1. Preserve the multi-step Cloud Verification login protocol and Despatch session headers.
+2. Keep `canRetry` confirm-and-retry behavior on reserve and collect actions; do not convert a confirmable warning to a generic error.
+3. Treat live MQTT position and stored HTTP breadcrumbs separately. A driver should still leave an eventual trail after broker disruption.
+4. Test map-app launch with valid and missing delivery coordinates. Backend route geometry and installed turn-by-turn navigation are separate paths.
+5. Cross-check source against repository guides before moving code: the guides still mention the former `core/consignment` location.

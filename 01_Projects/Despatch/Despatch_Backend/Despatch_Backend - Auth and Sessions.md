@@ -25,3 +25,15 @@ On full success, the backend takes Cloud Verification's tenant database credenti
 [AuthenticationMiddleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/AuthenticationMiddleware.cs) validates the Despatch session and token signature, then routes by role. [UserMiddleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/UserMiddleware.cs) refreshes expired mobile access tokens using Cloud Verification. The new access token is returned in `X-New-Access-Token` with HTTP 409 so Mobile can retry. [BaseController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) retrieves the tenant credential from the session when opening a unit of work.
 
 The session store is in memory with an eight-hour idle timeout. A still-valid Cloud Verification token alone cannot recover a missing Despatch session after a process restart.
+
+## Mobile handshake in detail
+
+[AuthController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) returns a Cloud Verification response unchanged while any company/device/force-login step remains. Only a final response with a tenant credential creates a Despatch session and returns the Mobile login shape. A missing database credential on a completed response is an error. Dispatcher creation is attempted using that tenant connection and is deliberately nonfatal.
+
+`mobile-auto-login` reads `X-Refresh-Token` and `X-Session-Id`. It validates the refresh token with Cloud Verification, then validates the local Despatch session. A failed central refresh removes the local session and returns 401; unavailable refresh service returns 502. A successful refresh can replace the refresh token and returns the same session ID. `mobile-logout` forwards central logout and removes the local session.
+
+## Request middleware and client response
+
+[AuthenticationMiddleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/AuthenticationMiddleware.cs) checks the session before extracting token claims; it can validate a token signature while ignoring its lifetime so role routing can still occur. [UserMiddleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/UserMiddleware.cs) handles expiry and can return HTTP 409 with `X-New-Access-Token` for the mobile interceptor to save and replay once. This 409 is a token-refresh signal; it is unrelated to `canRetry` business confirmations.
+
+Website login uses `website/auth/login` and creates a tenant session only when no company selection remains, a token exists and the tenant credential is present. Web saves both token and session ID. Neither client receives the tenant database password.

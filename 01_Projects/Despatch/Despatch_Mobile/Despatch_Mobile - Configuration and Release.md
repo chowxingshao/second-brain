@@ -21,3 +21,19 @@ The repository pins Flutter through [`.flutter-version`](https://github.com/gree
 The [README](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/README.md) and [deployment docs](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/docs/13-deployment.md) disagree about the default Flutter entry point. The docs also mention an older version and an older `core/consignment` layout. For current code shape and version, check [main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/main.dart), [pubspec.yaml](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/pubspec.yaml) and [[Despatch_Mobile - Architecture]].
 
 No build or release was run while writing this note.
+
+## Release gates and current limits
+
+The [CI/CD guide](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/docs/15-ci-cd.md) describes a tag-triggered release workflow, with no PR-gate `ci.yml`. Its preparation job derives build name from a `v*` tag, extracts the latest dated changelog entry and runs strict readiness checks before Android/iOS builds. The native contract file is checked against Gradle and iOS project settings. Store uploads are opt-in and should not be inferred from a GitHub Release.
+
+The repo has prior Android version-code history. The guide says the `VERSION_CODE_OFFSET` repository variable must exceed the prior published code before the first new tagged release; otherwise the workflow's run-number-based build code can collide with an existing store build. Android signing is described as configured; iOS signing and store-upload setup are documented as incomplete in the guide. These are repository-documentation claims, not a verified current GitHub settings audit.
+
+## Maintenance checks
+
+| Change | Verify |
+| --- | --- |
+| Flavor or endpoint | Correct dev/prod entry point, environment file, API/MQTT hosts and no production values in the vault |
+| Firebase | Native config present for both platforms; mandatory initialization succeeds before app start |
+| Location permissions | Android foreground service/notification and iOS location declarations match tracking behavior |
+| Release | Version and changelog, native contract, strict readiness gate, signing, build number and tagged artifacts |
+| Store deployment | Explicit opt-in variable and actual upload job behavior; a created GitHub Release alone is not store publication |

@@ -15,6 +15,7 @@ Repository: [Despatch_Backend](https://github.com/greenstem-web/Despatch_Backend
 - [[Despatch_Backend - Auth and Sessions]] - Cloud Verification login bridge and request sessions.
 - [[Despatch_Backend - Consignment and Route Flow]] - delivery state changes, route generation and notifications.
 - [[Despatch_Backend - API Reference]] - grouped controller route map.
+- [[Despatch_Backend - Tracking and Persistence]] - tenant unit-of-work lifecycle, breadcrumb ingestion and reads.
 
 The ASP.NET Core API behind [[Despatch_Mobile]] and [[Despatch_Frontend|Despatch Web]]. It handles consignments, dispatchers, route confirmation and optimization, tracking breadcrumbs, reports and customer data. Its data layer uses DevExpress XPO against the selected customer's database.
 
@@ -32,7 +33,7 @@ See [[Despatch - Cloud Verification Integration]] for the full flow and [[cloudv
 
 ## Business API
 
-- [Consignments](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/ConsignmentController.cs): CRUD, reserve, collect, start, complete, optimize route and assign.
+- [Consignments](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/ConsignmentController.cs): CRUD, reserve, collect, start, complete, optimize route and assign eligible returns.
 - [Routes](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/RouteController.cs): confirm and fetch an active route.
 - [Tracking](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/TrackingController.cs): upload and read location breadcrumbs.
 - [Reports](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/ReportController.cs): dispatcher summary.

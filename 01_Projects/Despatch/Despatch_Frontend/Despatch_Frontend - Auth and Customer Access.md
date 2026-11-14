@@ -23,3 +23,13 @@ The [customer page](https://github.com/greenstem-web/Despatch_Frontend/blob/9222
 ## Security observation
 
 The [MQTT hook](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useMqtt.js) contains a broker credential in client-side source and logs connection options. A browser bundle cannot keep that credential secret. Review broker permissions and rotate the credential if it was intended to be private. No credential value is reproduced here.
+
+## Browser session details
+
+[useAuth](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useAuth.js) sends email/password and optional `companyCode`. A `requiresCompanySelection` response leads [SignInPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/SignInPage.js) to show the available companies and repeat login with the chosen code. On success the hook stores bearer token, session ID and company object. `ProtectedRoute` checks only that token and session ID exist; it does not validate token expiry. The company object also supplies Google Maps configuration to the map utility.
+
+The SignIn page's **Remember Me stores email and plaintext password in localStorage** after a successful login. This is independent of Cloud Verification's server-side device/session policy and exposes the password to scripts running in the browser origin. It should be replaced with a safer mechanism before calling the convenience feature production-ready.
+
+## Customer token boundary
+
+The customer URL uses a consignment token, not a normal operations login. [CustomerPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/CustomerPage.js) loads one consignment, status/progress, delivery and dispatcher details, live MQTT location and planned route. React allows `/customer` outside the protected shell. However Backend's custom middleware currently excludes only `/api/auth` and `/swagger`, while the detail controller's `AllowAnonymous` is applied later. A new browser with no operations token/session may therefore fail before its token lookup runs. Confirm this end to end and explicitly exempt or redesign the intended customer path in Backend.

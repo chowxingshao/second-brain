@@ -28,3 +28,18 @@ Open content and release work for [[tteducationplus]], based on the [client brie
 - [ ] Check the deployed site and confirm it serves the intended repository revision.
 
 The [latest decision record](https://github.com/chowxingshao/tteducationplus/blob/f273365/docs/decisions/0007-tteducationplus-client-refresh.md) reports passing code checks for that implementation. Those results do not settle the client content and live-site checks above.
+
+## Source status versus launch status
+
+The later brief confirms teaching formats and subject tiers, but the [site configuration](https://github.com/chowxingshao/tteducationplus/blob/f273365/site.config.ts) still contains a dummy WhatsApp number and Pages origin. [Gallery](https://github.com/chowxingshao/tteducationplus/blob/f273365/src/components/home/Gallery.astro) still draws six placeholders. [Testimonials](https://github.com/chowxingshao/tteducationplus/blob/f273365/src/components/home/Testimonials.astro) labels sample quotes. These are concrete content blockers, regardless of code checks.
+
+## Acceptance sequence
+
+1. Confirm booking number, tutor biography/qualifications, fee and schedule wording, approved photos and genuine testimonials with publication permission.
+2. Finalize English copy against the client brief. Remove placeholder labels only when real material replaces them.
+3. Have fluent reviewers approve Malay and Traditional Chinese dictionaries against the final English version. Check that trial wording and subjects mean the same thing across locales.
+4. Rebuild and inspect all public routes, dark/light theme, stored override, mobile header, language menu, keyboard focus and reduced-motion behavior.
+5. Test every trial CTA with the real WhatsApp number and encoded message. Verify Instagram and any chosen custom domain.
+6. Compare the deployed site with the intended commit and inspect metadata, images and links on the live address.
+
+The old door-to-door copy is intentionally superseded. Reusing it from an earlier decision record would reintroduce a factual error.

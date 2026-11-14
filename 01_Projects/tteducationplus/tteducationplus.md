@@ -13,6 +13,12 @@ A site for TT Education⁺, a Malaysian private tutoring centre founded in 2014.
 
 Related: [[Frontend]] · [[Design]]
 
+## Note map
+
+- [[tteducationplus - Site Architecture]] maps routes, content dictionaries, components and interaction boundaries.
+- [[tteducationplus - Content and Design]] records the teaching offer, visual system and placeholder state.
+- [[tteducationplus - Launch Readiness]] separates client content approval, translation and published-site checks.
+
 ## Objectives
 
 - Present one-to-one, small-group and online tuition for secondary students aged 13 and above.
@@ -74,3 +80,10 @@ The site has a real client brief and a working page structure, but the contact d
 - [ ] Replace the placeholder WhatsApp destination and test the trial-class message.
 - [ ] Collect client-approved content listed in [[tteducationplus - Launch Readiness]].
 - [ ] Check the published language routes and responsive interactions before launch.
+
+## Decisions that shape future work
+
+- The client's later brief replaces the early door-to-door framing with one-to-one, small-group and online formats. Do not restore obsolete claims from older copy.
+- The trial-class WhatsApp CTA is the conversion path; the configured number is still a placeholder. A functioning link is not yet a valid booking link.
+- Gallery tiles and testimonial quotes are explicitly samples. The launch gate is real, permissioned material, not a passing build.
+- English is the source copy. Malay and Traditional Chinese dictionaries remain draft until fluent review.
