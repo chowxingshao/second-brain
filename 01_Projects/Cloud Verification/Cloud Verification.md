@@ -8,7 +8,7 @@ tags: [project, greenstem, cloud-verification, dotnet]
 
 Greenstem's central licensing and login service for its mobile apps. It decides whether a user, on a device, under a customer company, may use an app, and hands the app the connection details of that customer's own database. It has a .NET backend API, an admin web app for Greenstem staff and a web portal for customers.
 
-Related: [[Work]] · [[Backend]]
+Related: [[Work]] · [[Backend]] · [[Despatch]]
 
 ## Project Overview
 
@@ -48,6 +48,7 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 - **Licensing model**: a company buys subscriptions to applications. Users are assigned subscriptions. Devices are registered per subscription and approved by Greenstem staff.
 - **Callers**: the mobile apps (warehouse modules and others), Greenstem staff through the admin app, customers through the web portal.
 - **Other backends**: the warehouse and spare-parts backends appear in the API's configuration as sources of request logs, which the admin app browses as an audit trail.
+- **Despatch integration**: [[Despatch_Backend]] calls this API for mobile and website login, mobile token refresh and logout, and dispatcher notifications. [[Despatch - Cloud Verification Integration]] traces how the mobile and web clients use that bridge.
 
 ## Success Criteria
 
@@ -60,6 +61,10 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 - [[cloudverification-api#Possible issues]] - findings from reading the code, none verified by running it
 
 ## Progress Log
+
+### 2026-11-14 - Despatch consumer confirmed
+
+- Traced the Despatch backend's direct calls to Cloud Verification and linked the three Despatch repositories through [[Despatch - Cloud Verification Integration]].
 
 ### 2026-11-13 - cloudverification-api documented
 
@@ -75,7 +80,7 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 ## Open Questions
 
 - The questions about the API are listed in [[cloudverification-api#Open questions]].
-- Which mobile apps use this service today, beyond the warehouse app named in the code?
+- Which other mobile apps use this service today, beyond the warehouse app and [[Despatch_Mobile]]?
 
 ## Next Actions
 
