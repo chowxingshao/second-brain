@@ -1,49 +1,31 @@
 ---
 created: 2026-11-11
 status: active
-tags: [project]
+tags: [project, greenplus]
 ---
 
 # Greenplus Web Accounting
 
+Greenplus combines the accounting backend, web application and **Gplus Workshop** mobile client. The mobile app's Git repository is `Greenplus_Mobile`; its notes are in [[Greenplus_Mobile]].
+
+[[Greenplus Web Accounting - Mobile and Web]] maps the shared workshop features and API relationship. Detailed repository notes currently cover `Greenplus_Mobile`.
+
 ## Project Overview
 
 **Added to vault**: 2026-11-11
-**Target Completion**:
 **Status**: Active
 **Repositories**:
 
-- `Greenplus_Backend` - https://github.com/greenstem-web/Greenplus_Backend
-- `Greenplus_Frontend` - https://github.com/greenstem-web/Greenplus_Frontend
-- `Greenplus_Mobile` - https://github.com/greenstem-web/Greenplus_Mobile
-
-
-## Objectives
-
-- [ ]
-
-## Context
-
-<!-- Why this project? What problem does it solve? -->
-
-## Success Criteria
-
-<!-- How will we know this is complete? -->
-
-## Key Resources
-
-<!-- Links to relevant notes, documents, people -->
+- [Greenplus_Backend](https://github.com/greenstem-web/Greenplus_Backend)
+- [Greenplus_Frontend](https://github.com/greenstem-web/Greenplus_Frontend)
+- [Greenplus_Mobile](https://github.com/greenstem-web/Greenplus_Mobile) - [[Greenplus_Mobile|Gplus Workshop notes]]
 
 ## Progress Log
 
+### 2026-11-14 - Workshop App consolidated
+
+- Moved the standalone Workshop App placeholder into this project as [[Greenplus_Mobile]] and documented the mobile repository, its backend contract and its relation to the web app.
+
 ### 2026-11-11 - Added to vault
 
-- Project note created by the setup wizard
-
-## Open Questions
-
--
-
-## Next Actions
-
-- [ ]
+- Project note created by the setup wizard.

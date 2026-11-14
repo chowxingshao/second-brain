@@ -21,7 +21,7 @@ the setup wizard any time by asking to "re-run the setup wizard".
 ### Active projects (`01_Projects/`)
 
 Cloud Verification, Despatch, Greenplus Web Accounting, Greenstem Management,
-Warehouse app, Workshop App, flutter-bedrock, modulith-backend, one23balloon,
+Warehouse app, flutter-bedrock, modulith-backend, one23balloon,
 react-bedrock, tteducationplus.
 
 Not wanted in the vault, do not re-add: Spareparts Management, TUHU
