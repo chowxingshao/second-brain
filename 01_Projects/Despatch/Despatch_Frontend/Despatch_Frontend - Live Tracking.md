@@ -10,6 +10,8 @@ Source: [location page at `92225eb`](https://github.com/greenstem-web/Despatch_F
 
 The dashboard combines two paths that answer different questions:
 
+The [map component](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/Map.js) uses Google Maps to render markers and route polylines. Backend calculates the planned route with Google's APIs; Web displays it beside actual movement. See [[Despatch - Maps and Route Planning]].
+
 | Data | Source | Used for |
 | --- | --- | --- |
 | Latest dispatcher position | [[Despatch_Mobile]] publishes to MQTT; [useMqttService](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/useMqttService.js) subscribes | Current marker and last-seen time |

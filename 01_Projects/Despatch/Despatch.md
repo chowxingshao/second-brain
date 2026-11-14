@@ -10,6 +10,8 @@ Despatch manages consignments from assignment through collection, routing, deliv
 
 Related: [[Cloud Verification]] · [[Despatch - Cloud Verification Integration]]
 
+**What makes Despatch distinct:** it uses Google's Distance Matrix and Routes APIs to plan deliveries, and Google Maps on the web to compare planned routes with live and recorded driver movement. Mobile opens an installed navigation app for directions. See [[Despatch - Maps and Route Planning]].
+
 ## Project Overview
 
 **Added to vault**: 2026-11-11
@@ -30,8 +32,15 @@ The web app is also called **Despatch_Web**; its Git repository is `Despatch_Fro
 
 [[Despatch - Cloud Verification Integration]] maps login, tenant selection, session handling and dispatcher notifications across these repositories.
 
+[[Despatch - Maps and Route Planning]] maps the Google APIs, web map, mobile navigation and tracking data.
+
 
 ## Progress Log
+
+### 2026-11-14 - Architecture and Google Maps notes added
+
+- Expanded Backend, Mobile and Web into architecture, auth, workflow, tracking and API notes.
+- Mapped Google's Distance Matrix and Routes calls, the web map, mobile navigation and the fallback estimates in [[Despatch - Maps and Route Planning]].
 
 ### 2026-11-14 - Repositories and Cloud Verification mapped
 

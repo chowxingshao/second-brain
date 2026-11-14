@@ -9,7 +9,16 @@ tags: [despatch, react, web, cloud-verification]
 
 **Despatch Web** is the React operations dashboard. Its repository is [Despatch_Frontend](https://github.com/greenstem-web/Despatch_Frontend); source reviewed at [`92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb) on 2026-11-14.
 
+## Notes
+
+- [[Despatch_Frontend - Architecture]] - React routes, hooks, services and data flow.
+- [[Despatch_Frontend - Operations Screens]] - dispatcher, consignment, assignment, return and report views.
+- [[Despatch_Frontend - Live Tracking]] - Google map, planned route, MQTT position and breadcrumbs.
+- [[Despatch_Frontend - Auth and Customer Access]] - Cloud Verification website login and customer tracking link.
+
 The app shows consignments, dispatcher assignments, returns, reports and a live location map. It reads operational data from [[Despatch_Backend]] and subscribes to location messages published by [[Despatch_Mobile]].
+
+The Google map is a defining screen: it displays planned route polylines beside live dispatcher markers and the recorded path. See [[Despatch - Maps and Route Planning]].
 
 ## Cloud Verification connection
 

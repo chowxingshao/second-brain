@@ -14,12 +14,12 @@ The [ASP.NET Core startup](https://github.com/greenstem-web/Despatch_Backend/blo
 
 The request path is **controller → service or repository → XPO UnitOfWork → selected customer database**. [BaseController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) gets the session ID from request context, retrieves its database credential and creates a unit of work. Its execution helpers dispose the unit of work and commit mutating operations. Controllers use DTOs and AutoMapper to avoid returning persistent XPO objects directly.
 
-| Layer | Main code | Job |
-| --- | --- | --- |
-| HTTP | [Controllers](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Controllers) | Routes, request binding and response handling |
-| Business logic | [Services](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Services) | Consignment state changes, routes, Cloud Verification calls |
-| Persistence | [Repositories](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Repositories), [Models](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Models) | XPO queries and tenant entities |
-| Wire contracts | [DTOs](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Dtos) | Requests and responses for Mobile and Web |
+| Layer          | Main code                                                                                                                                                                                            | Job                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| HTTP           | [Controllers](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Controllers)                                                                                                | Routes, request binding and response handling               |
+| Business logic | [Services](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Services)                                                                                                      | Consignment state changes, routes, Cloud Verification calls |
+| Persistence    | [Repositories](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Repositories), [Models](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Models) | XPO queries and tenant entities                             |
+| Wire contracts | [DTOs](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Dtos)                                                                                                              | Requests and responses for Mobile and Web                   |
 
 ## Request pipeline and tenant selection
 
@@ -30,7 +30,7 @@ The [connection-session service](https://github.com/greenstem-web/Despatch_Backe
 ## External systems
 
 - [[Cloud Verification]] handles mobile and website identity, subscriptions, device approval, token refresh and assignment notifications. See [[Despatch_Backend - Auth and Sessions]].
-- [Google Routes](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/RouteService/RouteService.cs) computes driving geometry and duration for individual and multi-stop routes; the multi-stop path has a Haversine fallback on API failure.
+- [Google Distance Matrix and Routes](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/RouteService/RouteService.cs) drive delivery ordering and route geometry; Haversine estimates are used if Google cannot supply them. See [[Despatch - Maps and Route Planning]].
 - Mobile uploads GPS breadcrumbs through the [tracking controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/TrackingController.cs). Live location also travels through MQTT from Mobile to Web.
 
 ## Configuration and verification

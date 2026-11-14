@@ -15,7 +15,7 @@ Source: [ConsignmentService at `ef73391`](https://github.com/greenstem-web/Despa
 3. The dispatcher confirms an ordered multi-stop route. The backend stores a [DispatchRoute](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Models/DispatchRoute.cs) header and [stops](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Models/DispatchRouteStop.cs). Re-optimization supersedes the previous active route rather than rewriting its history.
 4. Starting a consignment moves it into delivery and computes a route from the current position. Completion records remarks and uploaded proof images. The [consignment model](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Models/Consignment.cs) also carries return fields and final status.
 
-The [route service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/RouteService/RouteService.cs) calls Google Routes for road geometry and estimates. Its multi-stop path falls back to Haversine calculations if the route API fails; that fallback is an estimate rather than a road path.
+The [route service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/RouteService/RouteService.cs) calls Google Distance Matrix to rank destinations by distance from the origin, then Google Routes for road geometry and estimates. Its multi-stop path falls back to Haversine calculations if the route API fails; that fallback is an estimate rather than a road path. See [[Despatch - Maps and Route Planning]].
 
 ## Web assignment and notification
 
