@@ -25,7 +25,7 @@ sequenceDiagram
     Cloud->>Policy: Check credentials, company, subscription, device and session
     loop While Cloud asks us for another step
         alt We need a company choice, device step or force decision
-            Cloud-->>Backend: Step flag and optional company list; no tokens
+            Cloud-->>Backend: Step flag and optional company list with no tokens
             Backend-->>App: Return step result through product backend
             App->>Backend: Retry login with the requested input
             Backend->>Cloud: Forward the updated login request
