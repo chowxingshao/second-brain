@@ -33,7 +33,7 @@ See [[Warehouse app - Core Workflows]] for the cross-repo contract and [[Warehou
 | Workflow | Backend | Mobile |
 | --- | --- | --- |
 | Architecture and login | [[Warehouse-Application-Backend - Architecture]], [[Warehouse-Application-Backend - Authentication and Tenant Sessions]] | [[warehouse_application - Architecture]] |
-| Picking and returns | [[Warehouse-Application-Backend Module - Picking and Returns]] | [[warehouse_application Feature - Picking and Returns]] |
+| Picking and returns | [[Warehouse-Application-Backend Module - Picking]], [[Warehouse-Application-Backend Module - Picking Return]] | [[warehouse_application Feature - Picking and Returns]] |
 | Stock check | [[Warehouse-Application-Backend Module - Stock Check]] | [[warehouse_application Feature - Stock Check]] |
 | Verification | [[Warehouse-Application-Backend Module - Stock Verification]] | [[warehouse_application Feature - Stock Verification]] |
 | Movement | [[Warehouse-Application-Backend Module - Stock Movement]] | [[warehouse_application Feature - Stock Movement]] |

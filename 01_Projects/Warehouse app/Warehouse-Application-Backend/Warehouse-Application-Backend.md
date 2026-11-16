@@ -14,7 +14,7 @@ tags: [warehouse, backend, dotnet]
 | --- | --- |
 | How requests reach the tenant database | [[Warehouse-Application-Backend - Architecture]] |
 | How Cloud Verification and token refresh connect | [[Warehouse-Application-Backend - Authentication and Tenant Sessions]] |
-| How picking and returns differ | [[Warehouse-Application-Backend Module - Picking and Returns]] |
+| How picking and returns differ | [[Warehouse-Application-Backend Module - Picking]], [[Warehouse-Application-Backend Module - Picking Return]] |
 | How stock checks are claimed and completed | [[Warehouse-Application-Backend Module - Stock Check]] |
 | How packing comparisons are uploaded | [[Warehouse-Application-Backend Module - Stock Verification]] |
 | How movement entries are persisted | [[Warehouse-Application-Backend Module - Stock Movement]] |

@@ -37,3 +37,28 @@ The recurring pattern is **discover → claim or capture → work locally → up
 ## Authentication around every workflow
 
 The app sends `AccessToken` and `RefreshToken` headers. When the access token expires, backend middleware refreshes through Cloud Verification and returns `409` with new-token headers. The mobile base API service stores the rotated pair and retries that request once. A `409` without those headers is a business conflict. [Backend middleware](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/Middleware/Middleware.cs) · [Mobile API service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/services/base_api_service.dart)
+
+## What survives failure
+
+| Interruption | Expected source-backed state | What to inspect |
+| --- | --- | --- |
+| Network drops before a document claim | No local task should be treated as server-owned. | Server `take` result and local main/detail rows. |
+| Server claim succeeds, app closes before SQLite save | Server may still show the task assigned. Picking has a reconciliation path that re-downloads documents assigned to this operator. | `fetch-by-user` and `SPLocalProvider` reconciliation. |
+| Network drops while editing a downloaded task | Previously downloaded header/details remain in SQLite. New server searches and claim/release calls still need connectivity. | Local repository, not server history. |
+| Upload fails or returns business conflict | Keep local task or queue entry available for correction/retry. | API response and local delete condition. |
+| Upload succeeds | Server becomes the durable record; mobile deletes the accepted local working set. | History endpoint and local cleanup. |
+| App restarts with stock movement pending | The current provider-memory queue is lost. | `StockMovementProvider` rather than SQLite. |
+| Backend restarts after login | Its tenant credential dictionary is empty; a stored mobile token alone does not restore it. | Auth/session handshake. |
+
+[Picking reconciliation](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_pick/providers/sp_local_provider.dart) · [Backend sessions](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Movement queue](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/providers/sm_provider.dart)
+
+## Terms that should remain distinct
+
+- **Available task:** a server document not yet owned by this operator.
+- **Taken task:** a server claim exists; the app may have a local editable copy.
+- **Pending local work:** rows waiting for upload. Their existence does not prove a server commit.
+- **Uploaded document:** the server accepted an update or created a numbered record.
+- **History:** a server query over committed data; it is not the app's local queue.
+- **Progress stage:** a separate proposed server lock/state protocol. The checked backend does not implement its mobile routes.
+
+These terms are more stable than the names of tabs or buttons. [Backend controllers](https://github.com/LaiGreenstem/Warehouse-Application-Backend/tree/5a2600d/Controllers) · [Mobile feature code](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5/lib/features)
