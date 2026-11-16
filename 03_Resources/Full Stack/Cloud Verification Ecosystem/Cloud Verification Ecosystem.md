@@ -6,7 +6,9 @@ tags: [full-stack, cloud-verification, authentication, architecture]
 
 # Cloud Verification Ecosystem
 
-[[Cloud Verification]] is the shared identity, company, subscription and device authority used by [[Despatch]] and [[Warehouse app]]. Each product backend is the bridge: its client logs in to the product API, the product API asks Cloud Verification whether that user may enter the selected company and app, then the product API keeps the tenant database credential in its own session and returns a client-safe login result. This is a source-backed description of the checked repositories, not a claim about every deployed environment.
+We use [[Cloud Verification]] as the central authentication and authorization system for our products. **Every product app must call its own product backend for login. Every product backend must call Cloud Verification to authenticate the user and check access. We never make a product app call Cloud Verification directly.** This is the required architecture for existing and future products, not just a similarity between [[Despatch]] and [[Warehouse app]].
+
+We give each product its own backend because that backend owns the product API and the connection to its selected tenant database. We let Cloud Verification decide identity, company, subscription and device access. On a complete login, our product backend receives the tenant credential from Cloud Verification, creates its own tenant session and returns only the client data needed by its app. We can change a product's session implementation without changing this boundary.
 
 Related: [[Cloud Verification Ecosystem - Login Handoffs]] · [[Cloud Verification Ecosystem - Sessions and Refresh]] · [[Despatch - Cloud Verification Integration]] · [[Warehouse-Application-Backend - Authentication and Tenant Sessions]].
 
@@ -14,60 +16,63 @@ Related: [[Cloud Verification Ecosystem - Login Handoffs]] · [[Cloud Verificati
 
 ```mermaid
 flowchart LR
-    subgraph Frontends
-        DM[Despatch Mobile]
-        DW[Despatch Web]
-        WM[Warehouse Mobile]
+    subgraph Product_One[Product 1]
+        A1[Product 1 app]
+        B1[Product 1 backend]
+        T1[(Product 1 tenant data)]
+        A1 -->|MUST: login through own backend| B1
+        B1 -->|Product business API| T1
     end
-    subgraph Product_APIs[Product APIs]
-        DB[Despatch Backend]
-        WB[Warehouse Backend]
+    subgraph Product_Two[Product 2]
+        A2[Product 2 app]
+        B2[Product 2 backend]
+        T2[(Product 2 tenant data)]
+        A2 -->|MUST: login through own backend| B2
+        B2 -->|Product business API| T2
     end
-    subgraph Shared_Identity[Shared identity and access]
+    subgraph Every_Future_Product[Every future product]
+        AN[Product N app]
+        BN[Product N backend]
+        TN[(Product N tenant data)]
+        AN -->|MUST: login through own backend| BN
+        BN -->|Product business API| TN
+    end
+    subgraph Central_Auth[Centralized authentication and authorization]
         CV[Cloud Verification API]
         ID[(Users, companies, subscriptions, devices, central sessions)]
         CV --> ID
     end
-    subgraph Tenant_Data[Tenant databases]
-        DD[(Despatch tenant database)]
-        WD[(Warehouse tenant database)]
-    end
-    DM -->|login and business requests| DB
-    DW -->|website login and operations requests| DB
-    WM -->|login and warehouse requests| WB
-    DB -->|mobile and website auth| CV
-    CV -->|step outcome or tokens and tenant credential| DB
-    WB -->|mobile auth| CV
-    CV -->|step outcome or tokens and tenant credential| WB
-    DB -->|Despatch session selects tenant| DD
-    WB -->|Token-keyed session selects tenant| WD
-    CV -.->|Mobile login validates tenant setup| DD
-    CV -.->|Mobile login validates tenant setup| WD
+    B1 -->|MUST: send login and access request| CV
+    B2 -->|MUST: send login and access request| CV
+    BN -->|MUST: send login and access request| CV
+    CV -->|Step result or tokens and tenant credential| B1
+    CV -->|Step result or tokens and tenant credential| B2
+    CV -->|Step result or tokens and tenant credential| BN
 ```
 
-The solid client-to-product edges carry product login and business traffic. The product backends call Cloud Verification for authentication and refresh, then use their own tenant connections for business APIs. The dotted edges show Cloud Verification's mobile-login database validation; they do not make Cloud Verification the owner of Despatch consignments or warehouse stock. [Cloud mobile login](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs) · [Despatch auth controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Warehouse auth controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
+**How to read the required boundary:** we draw no app-to-Cloud edge because product apps must not authenticate with Cloud Verification directly. We create one backend per product, and every product backend calls the same Cloud Verification API. We return the Cloud result through that backend. Once login completes, we let the product backend use its tenant connection for business work. We verified this path in the current Despatch and Warehouse implementations; the requirement applies to every product we add. [Cloud mobile login](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs) · [Product backend example 1](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Product backend example 2](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
 
-## Who owns which decision
+## How we divide responsibility
 
-| Layer | Owns | Does not become the authority for |
-| --- | --- | --- |
-| Cloud Verification API | Credential check, eligible company, active application/module subscription, approved mobile device, central mobile session, access/refresh token issuance, tenant credential delivery. | Despatch or warehouse business records. |
-| Despatch Backend | Despatch tenant connection session, dispatcher bootstrap, role-specific API access, consignments and delivery data. | Cloud subscription/device approval. |
-| Warehouse Backend | Warehouse tenant connection session, warehouse user/bin-control lookup, warehouse documents and stock operations. | Cloud subscription/device approval. |
-| Despatch Mobile / Web, Warehouse Mobile | UI for staged login, storage of client tokens/session handle, calls to their own product backend. | A direct SQL tenant connection or Cloud Verification policy decisions. |
+| Layer | What we make it responsible for |
+| --- | --- |
+| Product app | We collect login input, show Cloud Verification's staged outcome through our backend, store the client token/session handle, and call only our own product backend. |
+| Product backend | We forward authentication to Cloud Verification, create a product tenant session after full success, return a safe frontend response, and run product business APIs against the selected tenant database. |
+| Cloud Verification API | We check credentials, eligible company, application/module subscription and mobile device policy; issue central sessions and tokens; and send tenant connection details to the product backend. |
+| Tenant database | We keep product business records here. The product backend selects the correct tenant using its own session. |
 
-Cloud Verification's mobile response includes a `DatabaseCredential`, `SessionCode`, tokens, identity and available modules after full success. Both product backends consume the database credential server-side and return a narrower response. Despatch returns its own `SessionId` to Mobile and Web. Warehouse returns the access/refresh pair and a warehouse-enriched user profile; its session dictionary is keyed by access token and does not expose a separate product session ID. Cloud Verification's `SessionCode` is a *third* concept and should not be confused with Despatch's `SessionId`. [Cloud response DTO](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Dtos/AuthenticationDtos/MobileAuthenticationDtos/MobileLoginResponseDto.cs) · [Despatch response DTO](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs) · [Warehouse response DTO](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs)
+We keep Cloud Verification's `SessionCode` separate from each product backend's tenant-session handle. We keep the tenant database credential on the server side of the product boundary. In our current examples, one backend returns a separate `SessionId`; another keys its tenant session by access token. Both follow the required app → own backend → Cloud Verification path. [Cloud response DTO](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Dtos/AuthenticationDtos/MobileAuthenticationDtos/MobileLoginResponseDto.cs) · [Despatch response DTO](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs) · [Warehouse response DTO](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs)
 
-## The shared pattern and its product-specific end
+## The login contract we repeat for every product
 
-1. **Identify the caller.** Mobile supplies email/password, device ID and optional company/device/force-login fields. Despatch Backend defaults the application code to `DPA`; Warehouse Backend defaults it to `WMA` because its mobile request omits the code. [Despatch request](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs) · [Warehouse request](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs) · [Warehouse mobile request](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/authentication/models/mobile_login_request_model.dart)
-2. **Resolve eligibility.** Cloud Verification checks credentials, company, active subscription, device status, session policy and mobile tenant database setup. Incomplete steps return flags to the product backend; it passes them to the client to collect the missing choice. [Cloud mobile service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs)
-3. **Create two levels of session on full success.** Cloud Verification creates a central `UserSession` and issues tokens. The product backend creates an in-memory tenant connection session from the returned credential. The client receives tokens, identity and the product-specific session handle, if any. [Cloud session helper](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthHelperService.cs) · [Despatch session service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Warehouse session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs)
-4. **Run product work.** Later client calls go to Despatch Backend or Warehouse Backend. The backend uses its session to select that company's tenant database and applies product rules. Cloud Verification is contacted again for refresh/logout or another explicit integration call, not for every consignment or stock request. [Despatch base controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) · [Warehouse base controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/BaseController.cs)
+1. **We start at the product backend.** Our product app sends login input to its own backend. We set that product's `ApplicationCode` in the backend; current examples use `DPA` and `WMA`. [Despatch request](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs) · [Warehouse request](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs)
+2. **We delegate identity and access to Cloud Verification.** Our backend forwards the request. We check credentials, company, active subscription, mobile device, central session policy and tenant setup there. When another choice or approval is needed, we pass the step result back through the product backend to the app. [Cloud mobile service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs)
+3. **We create a product session only after full Cloud success.** Cloud Verification creates its central session and issues tokens. Our product backend receives the tenant credential, creates its own mapping for that tenant and returns tokens, identity and whichever product session handle the client needs. [Cloud session helper](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthHelperService.cs) · [Despatch session service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Warehouse session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs)
+4. **We keep product traffic on the product backend.** Our app sends later business requests to its backend. We use the backend's tenant session to open the selected database. We contact Cloud Verification again for refresh, logout or another explicit shared-service operation, rather than routing ordinary product records through central auth. [Despatch base controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) · [Warehouse base controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/BaseController.cs)
 
-## Source snapshots
+## Source we used to check the rule
 
-| Repository | Checked commit | Role in this map |
+| Repository | Commit we read | Example role |
 | --- | --- | --- |
 | [cloudverification-api](https://github.com/greenstem-web/cloudverification-api/tree/57e3864) | `57e3864` | Central mobile and website authentication. |
 | [Despatch_Backend](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391) | `ef73391` | Product auth bridge and Despatch session. |

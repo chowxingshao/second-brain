@@ -6,93 +6,97 @@ tags: [full-stack, cloud-verification, authentication, sequence]
 
 # Cloud Verification Ecosystem - Login Handoffs
 
-The mobile apps never call Cloud Verification directly in these checked implementations. They ask their product backend to log in; the backend forwards the request, handles Cloud Verification's staged outcome, creates a local tenant session only on full success, and returns a response the frontend can use. Related: [[Cloud Verification Ecosystem]], [[cloudverification-api - Mobile Login Flow]], [[Despatch_Backend - Auth and Sessions]], [[Warehouse-Application-Backend - Authentication and Tenant Sessions]].
+**We require every product app to log in through its own product backend. We do not let the app call Cloud Verification directly.** Our backend forwards login to the centralized Cloud Verification API, passes any staged response back to the app, and creates its own tenant session only after Cloud Verification returns full success. We use this path for every product we integrate with Cloud Verification, including the current [[Despatch]] and [[Warehouse app]] implementations. Related: [[Cloud Verification Ecosystem]], [[cloudverification-api - Mobile Login Flow]], [[Despatch_Backend - Auth and Sessions]], [[Warehouse-Application-Backend - Authentication and Tenant Sessions]].
 
-## Mobile login flow diagram
+This rule matters because we keep the tenant database credential and product-specific user setup inside the product backend. We give the frontend tokens, identity and the product session handle it needs, while Cloud Verification remains our single place for identity and access decisions. Every new product gets its own backend as the Cloud Verification caller. [Cloud login response](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Dtos/AuthenticationDtos/MobileAuthenticationDtos/MobileLoginResponseDto.cs) · [Product backend example 1](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Product backend example 2](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
+
+## The mobile login flow we use for every product
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant App as Despatch or Warehouse Mobile
-    participant Backend as Product backend
-    participant Cloud as Cloud Verification API
-    participant Policy as Cloud identity and policy store
-    participant Tenant as Selected tenant database
-    App->>Backend: POST mobile-login with credentials and device ID
-    Backend->>Cloud: POST mobile/auth/login with DPA or WMA
-    Cloud->>Policy: Check user, company, subscription, device, central session
-    alt A choice or approval is needed
-        Cloud-->>Backend: Step flag and optional company list; no tokens
-        Backend-->>App: Pass step outcome to frontend
-        App->>Backend: Repeat mobile-login with company, remarks or force choice
-        Backend->>Cloud: Repeat mobile/auth/login
-        Cloud->>Policy: Re-evaluate the completed input
+    participant App as Any product mobile app
+    participant Backend as Its own product backend - required
+    participant Cloud as Central Cloud Verification API
+    participant Policy as Central identity and access store
+    participant Tenant as Selected product tenant database
+    App->>Backend: MUST send login to own backend
+    Backend->>Cloud: MUST forward mobile login and ApplicationCode
+    Cloud->>Policy: Check credentials, company, subscription, device and session
+    loop While Cloud asks us for another step
+        alt We need a company choice, device step or force decision
+            Cloud-->>Backend: Step flag and optional company list; no tokens
+            Backend-->>App: Return step result through product backend
+            App->>Backend: Retry login with the requested input
+            Backend->>Cloud: Forward the updated login request
+            Cloud->>Policy: Recheck eligibility and device state
+        end
     end
-    Note over App,Cloud: Continue only after Cloud returns full success
-    Cloud->>Tenant: Validate mobile tenant database setup
+    Cloud->>Tenant: Validate mobile tenant setup on full login
     Cloud->>Policy: Create central mobile UserSession
-    Cloud-->>Backend: Tokens, identity, modules, tenant DB credential
-    alt Despatch
-        Backend->>Backend: Store credential behind new SessionId
-        Backend->>Tenant: Try to create dispatcher if absent
-        Backend-->>App: Tokens, Despatch SessionId, user profile
-    else Warehouse
-        Backend->>Tenant: Test connection and load warehouse user/bin-control
-        Backend->>Backend: Store credential keyed by access token
-        Backend-->>App: Tokens, modules, enriched warehouse user profile
-    end
+    Cloud-->>Backend: Tokens, identity, modules and tenant credential
+    Backend->>Tenant: Run product-specific connection and user setup
+    Backend->>Backend: Create product tenant session
+    Backend-->>App: Return tokens, profile and product session handle if used
 ```
 
-The step branch may repeat more than once; the diagram condenses that loop. Cloud Verification's login service resolves eligible companies, subscription and device records, the one-session policy, then validates the tenant setup before creating its central session. The product backend does not open a tenant session for a `RequiresCompanySelection`, `RequiresDeviceRemarks`, `RequiresForceLogin` or `RequiresDeviceApproval` response. [Cloud mobile service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs) · [Despatch auth controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Warehouse auth controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
+We return `RequiresCompanySelection`, `RequiresDeviceRemarks`, `RequiresForceLogin` or `RequiresDeviceApproval` through the product backend without opening a product tenant session. We ask the app to collect the missing choice or wait for approval, then repeat the same product-backend login path. We create the central Cloud session and product tenant session only after all steps succeed. We show the successful path in the diagram and omit final-denial responses for clarity. [Cloud mobile service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs) · [Despatch auth controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Warehouse auth controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
 
-## What the frontend sends and receives
+## What we send across each boundary
 
-| Step | Despatch Mobile | Warehouse Mobile |
+| Boundary | Our required contract |
+| --- | --- |
+| App → its own backend | We send credentials, device ID and any follow-up company, device-remarks or force-login choice. We never send this login request from the app to Cloud Verification. |
+| Product backend → Cloud Verification | We forward the login request with the product's `ApplicationCode`; Cloud Verification checks central identity and access. |
+| Cloud Verification → product backend | We receive either a step result without tokens, a denial, or a full result with tokens, identity, modules and tenant database credential. |
+| Product backend → app | We relay step results and denials. On full success, we keep the tenant credential server-side and return the tokens, profile and any product session handle needed for later calls. |
+
+We set the application code in each product backend. Current examples default to `DPA` and `WMA`; those names identify products, while the architecture remains the same. [Despatch login request](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs) · [Warehouse login request](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs)
+
+### Current product-specific session results
+
+| Product example | What we return after full success | What our backend adds |
 | --- | --- | --- |
-| Initial request | Email/password, stable device ID, optional FCM token; Despatch backend supplies default `DPA`. | Email/password, device ID, optional FCM token; Warehouse backend supplies default `WMA`. |
-| Incomplete response | Company picker, device name/approval, or force-login decision; client repeats login with the new field. | Same four step flags; client repeats login with the new field. |
-| Full response | Access and refresh tokens, **Despatch `SessionId`**, user identity. | Access and refresh tokens, available modules, user identity enriched with tenant `MobileUserTbl` fields and `BinControl`; **no separate session ID in the backend response**. |
-| Later protected request | Bearer token plus `X-Session-Id` and `X-Refresh-Token`. | `AccessToken` and `RefreshToken` headers. |
+| Despatch | We return access/refresh tokens, user profile and a separate Despatch `SessionId`. | We map that ID to the tenant credential and try to create a missing dispatcher row. Dispatcher bootstrap is nonfatal. |
+| Warehouse | We return access/refresh tokens, available modules and a warehouse-enriched user profile without a separate product session ID. | We test the tenant connection, load the warehouse user and bin-control setting, and map the credential to the access token. |
 
 [Despatch mobile request](https://github.com/greenstem-web/Despatch_Mobile/blob/5bff3be/lib/features/auth/data/datasources/auth_remote_data_source.dart) · [Despatch mobile response](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs) · [Warehouse mobile request](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/authentication/models/mobile_login_request_model.dart) · [Warehouse mobile response](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs) · [Client headers](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/services/base_api_service.dart)
 
-### What happens after Cloud says yes
+We use different product-session keys because each backend owns that implementation. We keep the rule the same: the Cloud-to-backend success payload may include a database password; our backend consumes it and builds a frontend response without it. If our tenant connection or local user setup fails after Cloud accepts login, we fail the product login and investigate that backend's setup. [Cloud response](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Dtos/AuthenticationDtos/MobileAuthenticationDtos/MobileLoginResponseDto.cs) · [Despatch backend response](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Warehouse backend response](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
 
-- **Despatch:** creates a random product `SessionId` mapped to the tenant credential. It attempts to ensure a dispatcher row exists in the tenant database; that bootstrap is deliberately nonfatal. The same Despatch session mechanism also serves website login. [Despatch controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Session service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs)
-- **Warehouse:** tests the tenant SQL connection, finds the mobile user by email, reads the company shelf/bin-control setting, then stores the credential behind the access token. If the connection or user lookup fails, its login fails even though Cloud Verification already accepted the central login. [Warehouse session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Auth controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
-- **Neither frontend receives the tenant database password** through these product login responses. The credential is present in the Cloud-to-backend success payload and consumed before the backend constructs its own response. [Cloud response](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Dtos/AuthenticationDtos/MobileAuthenticationDtos/MobileLoginResponseDto.cs) · [Despatch response](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs) · [Warehouse response](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs)
+## How we route a product website login
 
-## Despatch Web has a different Cloud login surface
+When a product has a website sign-in, we still send the app through its own backend first. Our current Despatch website is one example. We use Cloud Verification's website login for a company account rather than the mobile user/device flow.
 
 ```mermaid
 sequenceDiagram
-    participant Web as Despatch Web
-    participant Backend as Despatch Backend
-    participant Cloud as Cloud Verification API
-    participant Tenant as Selected Despatch tenant database
-    Web->>Backend: POST api/auth/website-login with email and password
-    Backend->>Cloud: POST website/auth/login
-    opt Several companies use this email
+    participant Web as Product web app
+    participant Backend as Its own product backend - required
+    participant Cloud as Central Cloud Verification API
+    participant Tenant as Selected product tenant database
+    Web->>Backend: MUST send website login to own backend
+    Backend->>Cloud: MUST forward website/auth/login
+    opt We need the user to select a company
         Cloud-->>Backend: RequiresCompanySelection and company list
-        Backend-->>Web: Show company picker
-        Web->>Backend: Retry website-login with companyCode
-        Backend->>Cloud: Retry website/auth/login
+        Backend-->>Web: Return company choices through product backend
+        Web->>Backend: Retry own backend with companyCode
+        Backend->>Cloud: Forward updated website login
     end
     Cloud-->>Backend: Company-role token, company profile, tenant credential
-    Backend->>Backend: Create Despatch SessionId
-    Backend-->>Web: Token, Despatch SessionId, company profile
-    Web->>Backend: Later request with Bearer token and X-Session-Id
+    Backend->>Backend: Create product tenant session
+    Backend-->>Web: Return token, product session handle, company profile
+    Web->>Backend: Later product request with token and session handle
     Backend->>Tenant: Open selected tenant unit of work
 ```
 
-Cloud Verification's website login authenticates a **company account**, selects an active company and issues a company-role token. It does not follow the mobile device approval/refresh-token path. The Despatch web hook stores token, Despatch session ID and company profile; its API wrapper sends bearer and `X-Session-Id` on later requests. Warehouse has no comparable web frontend in these two checked repositories. [Cloud website service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/WebsiteAuthenticationService/WebsiteAuthenticationService.cs) · [Despatch backend](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Despatch web hook](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useAuth.js) · [Web API wrapper](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/baseapi.js)
+For website login, we authenticate a **company account**, select an active company and issue a company-role token. We do not use the mobile device-approval and refresh-token path for that website flow. In the current Despatch implementation, we store token, product session ID and company profile in the web client, then send bearer and `X-Session-Id` on later requests. We use this as a concrete example; we do not require every product to have a website. [Cloud website service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/WebsiteAuthenticationService/WebsiteAuthenticationService.cs) · [Product backend example](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Web login example](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useAuth.js) · [Web API wrapper](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/baseapi.js)
 
-## Failure boundaries
+## How we locate a failed handoff
 
-| Where it fails | Frontend meaning |
+| Where it fails | What we check |
 | --- | --- |
-| Cloud credentials, subscription, company, device or session policy | No completed product login. Resolve the returned step/error in Cloud Verification's domain. |
-| Cloud succeeds; product backend cannot create its tenant session/profile | Central login may exist, but product login still fails. Check the product tenant connection or user setup. |
-| Product backend restarts after login | Cloud's central session can remain valid while the backend's in-memory tenant mapping is gone. A fresh product login may be required. |
+| Cloud credentials, subscription, company, device or session policy | We treat this as an incomplete/denied central login and inspect the Cloud step or error before creating a product session. |
+| Cloud succeeds; product backend cannot create its tenant session/profile | We inspect the product tenant connection and user setup. We can have a central session without a completed product login. |
+| Product backend restarts after login | We check whether its in-memory tenant mapping still exists. We may need a new product login even while the Cloud session remains valid. |
 
-These are separate failure layers. A valid Cloud token alone does not prove that the product backend still has the credential needed to open its tenant database. [Cloud mobile service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs) · [Despatch session service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Warehouse session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs)
+We check central authorization and product tenant-session state separately. We do not treat a valid Cloud token as proof that a product backend still has the credential needed to open its tenant database. [Cloud mobile service](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Services/AuthenticationService/MobileAuthenticationService/MobileAuthenticationService.cs) · [Despatch session service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Warehouse session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs)
