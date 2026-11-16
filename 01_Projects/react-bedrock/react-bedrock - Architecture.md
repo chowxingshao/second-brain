@@ -25,17 +25,17 @@ config  →  lib  →  core  →  components / hooks / stores  →  features  �
 
 An arrow means "may be imported by everything to its right".
 
-| Folder | Purpose | May import |
-| --- | --- | --- |
-| `src/config` | Validated env, constants, typed paths, permissions, feature flags | `config`, `lib` |
-| `src/lib` | Pure utilities: `cn`, formatters, ids, CSV, focus helpers | `config`, `lib` |
-| `src/core` | Infrastructure: api, auth, errors, i18n, logger, notify, storage | `config`, `lib`, `core`, `stores`, `components/ui`, `components/feedback`, `locales` |
-| `src/components` | `ui` design system, `feedback` async states, `layout` app shell | Anything except `features` and `app` |
-| `src/hooks`, `src/stores` | Shared hooks, Zustand stores | Anything except `features` and `app` |
-| `src/features/<name>` | Business features | Anything except `app` and other features' internals |
-| `src/api` | Orval-generated client and its test | Generated code imports `core/api` only |
-| `src/mocks` | MSW handlers, server and worker | Anything except `app` |
-| `src/app` | Providers, router, route pages | Everything |
+| Folder                    | Purpose                                                           | May import                                                                           |
+| ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `src/config`              | Validated env, constants, typed paths, permissions, feature flags | `config`, `lib`                                                                      |
+| `src/lib`                 | Pure utilities: `cn`, formatters, ids, CSV, focus helpers         | `config`, `lib`                                                                      |
+| `src/core`                | Infrastructure: api, auth, errors, i18n, logger, notify, storage  | `config`, `lib`, `core`, `stores`, `components/ui`, `components/feedback`, `locales` |
+| `src/components`          | `ui` design system, `feedback` async states, `layout` app shell   | Anything except `features` and `app`                                                 |
+| `src/hooks`, `src/stores` | Shared hooks, Zustand stores                                      | Anything except `features` and `app`                                                 |
+| `src/features/<name>`     | Business features                                                 | Anything except `app` and other features' internals                                  |
+| `src/api`                 | Orval-generated client and its test                               | Generated code imports `core/api` only                                               |
+| `src/mocks`               | MSW handlers, server and worker                                   | Anything except `app`                                                                |
+| `src/app`                 | Providers, router, route pages                                    | Everything                                                                           |
 
 Why `core` is strict: it never imports `features`, `components/layout` or
 `app`, so it can be lifted into a package later.
