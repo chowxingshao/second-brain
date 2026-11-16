@@ -104,7 +104,7 @@ Found by reading the code on 2026-11-13. None was confirmed by running the API. 
 
 **Data returned to clients**
 
-14. Mobile and website login return the tenant database server, name, username and password in plain text. This is by design, but it means every logged-in device holds database credentials.
+14. Mobile and website login include the decrypted tenant database server, name, username and password in the API response. A direct caller receives those values. In the checked Despatch and Warehouse integrations, the caller is the product backend, which retains the credential and omits it from its frontend response. See [[Cloud Verification Ecosystem - Login Handoffs]].
 15. In the mobile login response, `ConnectionString` is built from the still-encrypted column values, so it is not a usable connection string. `DatabaseCredential` holds the decrypted values.
 
 **Drift and leftovers**

@@ -26,7 +26,7 @@ Checked against backend commit `5a2600d` and mobile commit `c26b8a5` on 2026-11-
 4. Upload submits the document or queued entries. The API validates and writes SQL Server records. The app removes accepted local work after confirmation.
 5. History and search read committed data from the server. Pending local records are not authoritative history.
 
-See [[Warehouse app - Core Workflows]] for the cross-repo contract and [[Warehouse app - Integration Gaps]] for mismatches found in the checked source.
+See [[Warehouse app - Core Workflows]] for the cross-repo contract and [[Warehouse app - Integration Gaps]] for mismatches found in the checked source. [[Cloud Verification Ecosystem]] compares this app's authentication path with Despatch, including architecture and flow diagrams.
 
 ## Notes by workflow
 
@@ -49,6 +49,10 @@ See [[Warehouse app - Core Workflows]] for the cross-repo contract and [[Warehou
 - The mobile Progress Tracker expects routes absent from the checked backend repository. It is an integration gap, not a completed cross-repo workflow.
 
 ## Progress Log
+
+### 2026-11-16 - Shared authentication handoffs mapped
+
+- Linked [[Cloud Verification Ecosystem]] to compare Warehouse's access-token-keyed tenant session with Despatch's separate session ID and to trace the shared Cloud Verification login stages.
 
 ### 2026-11-16 - Source-backed workflow map
 

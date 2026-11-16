@@ -6,6 +6,8 @@ tags: [despatch, cloud-verification, integration, auth]
 
 # Despatch - Cloud Verification Integration
 
+Cross-project diagrams and the Warehouse comparison: [[Cloud Verification Ecosystem]], [[Cloud Verification Ecosystem - Login Handoffs]], [[Cloud Verification Ecosystem - Sessions and Refresh]].
+
 [[Despatch_Backend]] is the bridge between [[Cloud Verification]] and the two Despatch clients. [[Despatch_Mobile]] and [[Despatch_Frontend|Despatch Web]] authenticate through Despatch Backend; their authentication code does not call Cloud Verification directly.
 
 Source reviewed on 2026-11-14: [backend `ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391), [mobile `5bff3be`](https://github.com/greenstem-web/Despatch_Mobile/tree/5bff3be), [web `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb). This describes those commits, not a verified deployment.

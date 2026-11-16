@@ -8,7 +8,7 @@ tags: [project, despatch]
 
 Despatch manages consignments from assignment through collection, routing, delivery and tracking. Its three repositories form one app: a .NET API, a Flutter dispatcher app and a React operations dashboard.
 
-Related: [[Cloud Verification]] · [[Despatch - Cloud Verification Integration]]
+Related: [[Cloud Verification]] · [[Despatch - Cloud Verification Integration]] · [[Cloud Verification Ecosystem]]
 
 **What makes Despatch distinct:** it uses Google's Distance Matrix and Routes APIs to plan deliveries, and Google Maps on the web to compare planned routes with live and recorded driver movement. Mobile opens an installed navigation app for directions. See [[Despatch - Maps and Route Planning]].
 
@@ -31,6 +31,8 @@ The web app is also called **Despatch_Web**; its Git repository is `Despatch_Fro
 - [[Despatch_Frontend|Despatch Web]] - React operations dashboard and live map.
 
 [[Despatch - Cloud Verification Integration]] maps login, tenant selection, session handling and dispatcher notifications across these repositories.
+
+[[Cloud Verification Ecosystem - Login Handoffs]] compares that login path with Warehouse; [[Cloud Verification Ecosystem - Sessions and Refresh]] maps their different request headers and product sessions.
 
 [[Despatch - Maps and Route Planning]] maps the Google APIs, web map, mobile navigation and tracking data.
 
@@ -55,6 +57,10 @@ The product boundary matters: Cloud Verification supplies identity, company, dev
 
 
 ## Progress Log
+
+### 2026-11-16 - Shared authentication handoffs mapped
+
+- Linked [[Cloud Verification Ecosystem]] so Despatch's product session, mobile login and website login can be compared with Warehouse without repeating the shared Cloud Verification flow here.
 
 ### 2026-11-16 - Cross-repository journey completed
 

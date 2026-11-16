@@ -129,7 +129,7 @@ On success, `MobileLoginResponseDto` carries:
 - `DatabaseCredential` - server, database, username, **password** and port of the customer's database, decrypted
 - `ConnectionString` - built from the **encrypted** column values, so not usable as it stands
 
-The design is that the app, or the backend it talks to, connects to the customer's database with these details. Every logged-in device therefore holds that database's credentials.
+Cloud Verification returns these fields to its API caller. In the checked Despatch and Warehouse flows, that caller is the **product backend**: it keeps the database credential in an in-memory tenant session and sends the mobile client tokens and user data without the database password. A client that called Cloud Verification directly would receive the credential in this response. See [[Cloud Verification Ecosystem - Login Handoffs]]. [Despatch backend response](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) · [Warehouse backend response](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/AuthController.cs)
 
 ## Refresh
 

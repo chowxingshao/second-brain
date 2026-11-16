@@ -6,6 +6,8 @@ tags: [warehouse, backend, authentication, cloud-verification]
 
 # Warehouse-Application-Backend - Authentication and Tenant Sessions
 
+Cross-project diagrams and the Despatch comparison: [[Cloud Verification Ecosystem]], [[Cloud Verification Ecosystem - Login Handoffs]], [[Cloud Verification Ecosystem - Sessions and Refresh]].
+
 Cloud Verification authenticates the user and chooses a company. The warehouse API turns a completed Cloud Verification login into a warehouse database session. Related: [[Warehouse-Application-Backend - Architecture]], [[warehouse_application - Architecture]], [[Cloud Verification]].
 
 ## Login sequence

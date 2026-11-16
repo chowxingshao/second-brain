@@ -8,7 +8,7 @@ tags: [project, greenstem, cloud-verification, dotnet]
 
 Greenstem's central licensing and login service for its mobile apps. It decides whether a user, on a device, under a customer company, may use an app, and hands the app the connection details of that customer's own database. It has a .NET backend API, an admin web app for Greenstem staff and a web portal for customers.
 
-Related: [[Work]] · [[Backend]] · [[Despatch]]
+Related: [[Work]] · [[Backend]] · [[Despatch]] · [[Cloud Verification Ecosystem]]
 
 ## Project Overview
 
@@ -56,11 +56,16 @@ Read from the API's code on 2026-11-13, not from a requirements document.
 
 ## Key Resources
 
+- [[Cloud Verification Ecosystem]] - architecture and request flows across Cloud Verification, Despatch and Warehouse.
 - [[cloudverification-api]] - start here
 - [[cloudverification-api - Mobile Login Flow]] - the flow most support questions are about
 - [[cloudverification-api#Possible issues]] - findings from reading the code, none verified by running it
 
 ## Progress Log
+
+### 2026-11-16 - Cross-product authentication architecture
+
+- Linked [[Cloud Verification Ecosystem]] to explain how Despatch and Warehouse backends use this API, why each creates its own tenant session, and how mobile/web login and refresh differ. The shared diagrams live in Full Stack resources because they span project folders.
 
 ### 2026-11-14 - Despatch consumer confirmed
 
