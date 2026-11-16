@@ -34,6 +34,8 @@ The web app is also called **Despatch_Web**; its Git repository is `Despatch_Fro
 
 [[Despatch - Maps and Route Planning]] maps the Google APIs, web map, mobile navigation and tracking data.
 
+[[Despatch - End-to-End Delivery]] follows a consignment from Cloud Verification login through assignment, Google route planning, mobile delivery, GPS tracking and web/customer views, with failure checks for each handoff.
+
 ## How the three repositories cooperate
 
 1. Cloud Verification authenticates a dispatcher or operations user and selects the company. Despatch Backend retains the company's database credential behind a Despatch session ID.
@@ -53,6 +55,10 @@ The product boundary matters: Cloud Verification supplies identity, company, dev
 
 
 ## Progress Log
+
+### 2026-11-16 - Cross-repository journey completed
+
+- Added [[Despatch - End-to-End Delivery]] so the identity, tenant, route, assignment, tracking and customer-view handoffs can be followed in one source-backed account. This makes the Google Maps dependency and Cloud Verification boundary easier to trace when a delivery fails.
 
 ### 2026-11-14 - Architecture and Google Maps notes added
 
