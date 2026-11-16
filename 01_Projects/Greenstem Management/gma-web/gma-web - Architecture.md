@@ -65,7 +65,7 @@ There is no test runner. Quality gates are `npm run lint` and `npx tsc --noEmit`
 | Dev harnesses | `src/app/dev/*` | Anyone, no session needed | 13 design previews that render without a backend |
 | Root | `src/app/page.tsx` | Signed-in | Redirects managers to `/admin/dashboard`, others to `/dashboard` |
 
-Employee routes (25 pages): `dashboard`, `tickets` (+ `[id]`, `general/[id]`), `activity`, `leave`, `attendance`, `chat` (+ `[groupId]`, own split-pane layout), `announcements` (+ `[id]`), `handbook` (+ `[contentId]`), `calendar`, `events` (+ `[id]`), `reminders`, `forms` (+ `[id]`), `moments`, `notifications`, `people/[userId]`, `profile`, `settings`.
+Employee routes (24 pages): `dashboard`, `tickets` (+ `[id]`, `general/[id]`), `activity`, `leave`, `attendance`, `chat` (+ `[groupId]`, own split-pane layout), `announcements` (+ `[id]`), `handbook` (+ `[contentId]`), `calendar`, `events` (+ `[id]`), `reminders`, `forms` (+ `[id]`), `moments`, `notifications`, `people/[userId]`, `profile`, `settings`.
 
 Admin routes (31 pages): `dashboard`, `activity` (+ `customers`), `users`, `departments`, `work-schedules`, `leave`, `attendance`, `payroll` (+ `rules`), `public-holidays`, `office-locations`, `announcements`, `handbook` (+ `[categoryId]`, `[categoryId]/[contentId]`), `forms` (+ `new`, `[id]`, `[id]/responses`), `tickets` (+ `new`, `[id]`, `settings`), `notifications`, `home-photo`, `calendar`, `moments`, `chat` (+ `[groupId]`, redirected to `/chat`).
 

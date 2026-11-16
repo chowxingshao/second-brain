@@ -1,57 +1,90 @@
 ---
 created: 2026-11-11
 status: active
-tags: [project, one23balloon, astro, website]
+tags: [project, one23balloon, astro, website, client]
 ---
 
 # one23balloon
 
-A bilingual landing page for a Kuala Lumpur balloon decoration studio. It presents real event work and sends visitors to WhatsApp to ask about a specific occasion.
-
-**Repository**: https://github.com/chowxingshao/one23balloon
-**Source reviewed**: [`3bb1034`](https://github.com/chowxingshao/one23balloon/tree/3bb1034), 2026-11-14. Live deployment and client approval were not verified.
+A bilingual (English and Simplified Chinese) single-page showcase site for one23balloon, a balloon decoration studio in Kepong, Kuala Lumpur, serving KL and Selangor. It presents the studio's real work as premium event styling and turns visitors into WhatsApp enquiries, each service card opening a chat with the occasion already typed in. Static Astro site, deployed to GitHub Pages under `/one23balloon/`.
 
 Related: [[Frontend]] · [[Design]] · [[Figma]]
 
-## Note map
+**Repository**: https://github.com/chowxingshao/one23balloon
+**Source reviewed**: [`3bb1034`](https://github.com/chowxingshao/one23balloon/tree/3bb1034) (merge of PR #6 `redesign-showcase`, 2026-11-03)
+**Public URL (configured)**: https://chowxingshao.github.io/one23balloon/ and `/one23balloon/zh/`. The live site was not opened while writing these notes.
 
-- [[one23balloon - Site Architecture]] explains the Astro build, content loading, routes, enquiry links and progressive enhancement.
-- [[one23balloon - Content and Design]] records the chapters, photo provenance, visual system and motion rules.
-- [[one23balloon - Launch Readiness]] separates client approval from code and published-site checks.
+Last checked against source: 2026-11-16
+
+## Notes
+
+| Note | What it covers |
+| --- | --- |
+| [[one23balloon - Site Architecture]] | Stack, config, content collections, data flow, i18n, SEO plumbing |
+| [[one23balloon - Pages and Routes]] | Every built URL, what renders on it, metadata, sitemap and robots |
+| [[one23balloon - Components]] | Inventory of every Astro component and client script, used and dormant |
+| [[one23balloon - Motion and 3D Stage]] | GSAP chapter motion, the Three.js balloon stage, capability tiers, fallbacks |
+| [[one23balloon - Content and Design]] | Copy model, chapters, colour-block system, typography, photo provenance |
+| [[one23balloon - Deployment]] | CI, GitHub Pages, Docker/nginx, security headers, scripts, env vars |
+| [[one23balloon - Launch Readiness]] | Client sign-offs, code-derived launch blockers, performance and a11y state |
+
+## Project Overview
+
+**Start Date**: 2026-10-29 (initial commit; the repo is a copy of the author's `canvas-base` Astro starter, so `package.json` is still named `canvas-base`)
+**Target Completion**: none recorded in the repo or brief
+**Status**: Active. Showcase redesign merged to `main` on 2026-11-03; waiting on client sign-off. No commits since.
 
 ## Objectives
 
-- Present the studio as a premium event-styling service for Kuala Lumpur and Selangor.
-- Show its services and real work in English and Simplified Chinese.
-- Make WhatsApp the main enquiry route, with an occasion-specific message from each service card.
-- Keep the site usable when motion is reduced or JavaScript is unavailable.
+- [x] One landing page in English (`/`) and Simplified Chinese (`/zh/`) with structural parity enforced at build time.
+- [x] Six service cards, each with its own prefilled WhatsApp message.
+- [x] A 3D balloon stage and showcase motion that never hide content: everything is in static HTML, reduced motion gets a static page.
+- [x] Real client photos with a per-photo source ledger.
+- [ ] Client approval of copy, photos, booking number and registration number.
+- [ ] Desktop Lighthouse performance back above 90 (currently 71-72).
 
-## Audience and scope
+## Context
 
-The [project brief](https://github.com/chowxingshao/one23balloon/blob/3bb1034/brief.md) names couples, parents, businesses and new-car buyers as the main audiences. The page covers weddings and proposals, grand openings, birthdays, baby celebrations, car handovers, bouquets and balloon sculptures. It does not show prices or unapproved testimonials and claims.
+The client wanted the site to feel grand, refined and colourful (宏大、高级、不低俗、不幼稚), speaking like a styling studio rather than a party shop. The first version (2026-10-29, "Gala atelier": intro animation, palette picker, FAQ, venues marquee, three 3D islands) was rejected for small type, overlapping balloons, two colour schemes, arched photo frames and characterless fonts. The 2026-10-30 to 11-03 redesign ("Colour block") replaced it with six full-screen chapters, one travelling balloon stage and an off-white canvas with saturated blocks.
 
-The site has one landing page in English and a Simplified Chinese route. Its six chapters are hero, statement, services, signature pieces, recent celebrations and closing enquiry. The footer holds business and social details. See [[one23balloon - Site Architecture]].
+Hard rules from the [brief](https://github.com/chowxingshao/one23balloon/blob/3bb1034/brief.md): no prices, no past-client names or logos, no licensed characters, and no testimonials, statistics, FAQ or booking steps the client has not confirmed.
 
-## Current implementation
+## Success Criteria
 
-- Astro builds a static site configured for GitHub Pages under `/one23balloon/`; the [deployment workflow](https://github.com/chowxingshao/one23balloon/blob/3bb1034/.github/workflows/deploy.yml) runs verification before deploying on a push to `main`. This describes configuration, not a confirmed live release.
-- The landing page uses bilingual content files, real work photos and a source ledger for those photos. Six service cards prepare different WhatsApp messages.
-- Three.js supplies the balloon scene. Motion is gated for reduced-motion and device conditions; static content and poster stills carry the page without the 3D effect.
-- Blog, project portfolio, RSS, contact form and analytics features are disabled in [site configuration](https://github.com/chowxingshao/one23balloon/blob/3bb1034/site.config.ts).
+- The client approves both languages' copy, the occasion label under each of the 40 celebration photos, both hero poster stills and every photo with a face, printed name or incidental mark.
+- The booking WhatsApp number, permanent Xiaohongshu URL and on-site SSM number are confirmed.
+- Every WhatsApp link (header, six services, closing) opens the right chat with the right text on a phone.
+- Both live URLs render, with reduced motion, without WebGL and without JavaScript.
+- The live site serves the intended commit; template leftovers (favicon) are replaced.
 
-## Success criteria
+## Key Resources
 
-- The client approves the English and Chinese copy, hero stills, gallery labels and the use of the selected photos.
-- The booking number, Xiaohongshu destination and displayed registration number are confirmed.
-- Every service enquiry opens the correct WhatsApp chat with useful context.
-- The published English and Chinese pages render, navigate and load their images on mobile and desktop; reduced-motion and no-JavaScript paths remain usable.
-- The GitHub Pages deployment and enquiry links are checked on the actual published site.
+- Client brief and pending-confirmation checklist: [brief.md](https://github.com/chowxingshao/one23balloon/blob/3bb1034/brief.md)
+- Design direction: [design-direction.md](https://github.com/chowxingshao/one23balloon/blob/3bb1034/design-direction.md)
+- Photo ledger: [docs/photo-sources.md](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/photo-sources.md)
+- Measured evidence (gates, Lighthouse, browser checks): [docs/quality-report.md](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/quality-report.md)
+- Redesign spec: [2026-10-30 redesign design](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/superpowers/specs/2026-10-30-one23balloon-redesign-design.md)
+- Decision records: [0006 font subsetting](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/decisions/0006-font-subsetting.md), [0007 Three.js](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/decisions/0007-three-for-3d-balloons.md)
+- Client channels: Instagram `@one23balloon`, Xiaohongshu (short link only)
 
-## Launch readiness
+## Progress Log
 
-The [brief's pending-confirmation list](https://github.com/chowxingshao/one23balloon/blob/3bb1034/brief.md#pending-client-confirmation) is the source of truth. The main blockers are booking-number confirmation, a full Xiaohongshu profile URL, copy and image approval, occasion labels, registration-number approval, and permission to show faces, customer names and incidental marks in photos. The [photo ledger](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/photo-sources.md) records the individual images to review. See [[one23balloon - Launch Readiness]].
+### 2026-10-29 - Repo created, first landing built
 
-## Progress log
+- Copied from the `canvas-base` starter; configured identity, `en`/`zh`, GitHub Pages base path.
+- Added WhatsApp link builder, typed landing collection with locale parity, client photos from Instagram, EN and ZH copy, "Gala atelier" look with three lazy 3D islands. Merged as PR #5 on 2026-10-30.
+
+### 2026-10-30 - Performance follow-up
+
+- Decision: start WebGL, motion and islands only after the load event and an idle period; low-tier devices wait for the first interaction. Reason: Lighthouse mobile was 40-41, nearly all from WebGL scene construction during load. Result: mobile 92/90. See [decision 0007](https://github.com/chowxingshao/one23balloon/blob/3bb1034/docs/decisions/0007-three-for-3d-balloons.md).
+- Source Sans 3 subset from 170 KB to 44 KB.
+
+### 2026-10-30 to 2026-11-03 - Showcase redesign (PR #6)
+
+- Decision: replace "Gala atelier" with "Colour block" and one travelling stage. Reason: client rejection of the first look (see Context).
+- Added 26 photos (40 in the celebrations wall), poster stills, Unbounded and Noto Sans SC Black.
+- Accepted regression: desktop Lighthouse performance fell from 91/90 to 71/72 because the high-tier stage builds its environment map on the main thread. Mobile stayed 99 (en) and 96 (zh).
+- Final fixes: stage drops back to the poster when motion is off, reduced or failed; covered service cards leave the tab order.
 
 ### 2026-11-11 - Added to vault
 
@@ -61,27 +94,23 @@ The [brief's pending-confirmation list](https://github.com/chowxingshao/one23bal
 
 - Decision: keep this repository separate from `tteducationplus`. Reason: each site has its own client brief, code and release decisions.
 
-### 2026-11-14 - Repository reviewed
+### 2026-11-16 - Notes rebuilt against source
 
-- Filled this note from the project brief, configuration, landing components and deployment workflow at `3bb1034`.
-- Kept unconfirmed client details as open tasks; no launch or approval is inferred from repository configuration.
+- Re-read every component, script, scene, config, workflow and doc at `3bb1034`; split into seven topic notes.
+- Corrected: phones also pin the service-card stack (only smooth scrolling and the hero pin need a wide screen); social links sit in the closing chapter, not the footer; the WhatsApp number lives in the landing YAML, not site config; security headers exist only in the Docker image, not on GitHub Pages; the favicon is still the starter's.
 
-## Open questions
+## Open Questions
 
-- Is the number currently in the site content the approved booking WhatsApp number?
-- What is the permanent Xiaohongshu profile URL?
-- Which customer names, faces and incidental marks can be published in the selected photos?
-- Have the English and Chinese copy and gallery labels been approved?
+- Is the number from the October 2026 hiring post the booking WhatsApp number?
+- What is the permanent Xiaohongshu profile URL (config has only an `xhslink.com` short link)?
+- Which printed names, faces and incidental brand marks may stay; which photos need a blur or replacement?
+- May the SSM registration number be shown in the footer?
+- Is a custom domain planned? Canonicals, JSON-LD `url` and the sitemap all point at `chowxingshao.github.io`.
+- Is desktop performance 71-72 acceptable to the client, or should the stage build be split?
 
-## Next actions
+## Next Actions
 
-- [ ] Resolve the client confirmations in [[one23balloon - Launch Readiness]].
-- [ ] Replace or edit photos that the client does not approve, then update the photo ledger and captions.
-- [ ] Check both published language routes, WhatsApp messages and motion/accessibility behaviour after deployment.
-
-## Decisions that shape future work
-
-- The brief omits prices, client logos, testimonials and invented performance claims. Adding any of these requires client approval.
-- Service enquiries carry the occasion in the WhatsApp message. Preserve this context when changing a card or CTA.
-- The hero's 3D scene enhances an art-directed poster; all information and enquiry links are server-rendered.
-- Photo provenance and customer permission are separate. The source ledger identifies origins but does not approve printed names or faces.
+- [ ] Send the client the confirmation list in [[one23balloon - Launch Readiness]].
+- [ ] Replace the starter favicon with a one23balloon mark.
+- [ ] After approvals, edit or replace flagged photos, update the ledger, rerun `pnpm fonts:subset` if Chinese copy changes.
+- [ ] Open both live URLs and test every WhatsApp link on a phone.

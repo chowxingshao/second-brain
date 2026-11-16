@@ -5,57 +5,189 @@ tags: [flutter-bedrock, flutter, architecture, template]
 
 # flutter-bedrock - Architecture
 
-I use a feature-first Flutter application with a small shared infrastructure layer. The useful boundary is not a folder diagram alone: a widget reads Riverpod state, a controller asks a domain repository, the data adapter translates HTTP into domain values, and `Result<T>` carries success or a typed failure back to presentation. The mock and generated clients are replaceable at the data boundary. [Architecture guide](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/docs/architecture.md) · [Items repository](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/features/items/data/item_repository_impl.dart)
+How the template is laid out: the folders and which may import which, the startup sequence, the service graph, validated configuration and the data path from a widget to the network. State and navigation are in [[flutter-bedrock - State and Routing]]; the reference feature is walked through in [[flutter-bedrock - Example Feature and Mocks]].
 
-Related: [[flutter-bedrock]] · [[flutter-bedrock - State and Routing]] · [[flutter-bedrock - Networking and API Codegen]] · [[flutter-bedrock - Example Feature and Mocks]] · [[react-bedrock - Architecture]].
+Related: [[flutter-bedrock]] · [[flutter-bedrock - State and Routing]] · [[flutter-bedrock - Networking and API Codegen]] · [[flutter-bedrock - Optional Capabilities]] · [[flutter-bedrock - Tooling and Generators]] · [[flutter-bedrock - Decisions and Source Gaps]] · [[react-bedrock - Architecture]] · [[Flutter]]
 
-## Dependency map
+Last checked against source: 2026-11-16 (commit `82dce9c`)
 
-| Boundary | Owns | Direction |
+## Layers
+
+Feature-first, with a small shared infrastructure layer.
+
+| Folder | Holds | Rule |
 | --- | --- | --- |
-| `lib/core` | config, DI, network, Result/errors, storage, session, logging and native adapters | Must not import `features`, `demo` or `catalog` |
-| `lib/shared` | semantic theme and reusable controls/utilities | Shared behavior; no product-specific screen composition |
-| `lib/features/<name>/domain` | entities and repository contracts | Does not depend on another feature's data/domain |
-| `lib/features/<name>/data` | wire mapping and repository implementation | Converts `BaseApi`/generated transport into domain results |
-| `lib/features/<name>/presentation` | providers, controllers, screens | Owns UI states and user interactions |
-| `lib/app` | root composition, router, shell, Settings and app choices | Wires concrete features and capabilities together |
-| `lib/demo` | deterministic in-memory API behavior | Injected into Dio from bootstrap in mock mode, never imported by core |
-| `lib/catalog` | standalone shared-widget playground | Separate entry point without the application service graph |
-| `packages/bedrock_api` | committed generated Dio transport | Wire types stop in a data adapter |
+| `lib/core` | Config (`Env`, `Flavor`, `AppCapabilities`), DI, network, `Result` and errors, storage, session, logging, navigation helpers, notifications, biometrics | Must not import `features`, `demo` or `catalog` (checked by tool) |
+| `lib/shared` | Theme and tokens, `App*` widgets, utilities, `context` extensions | Convention only: no product screens |
+| `lib/features/<name>/domain` | Entities and the repository contract | No other feature's `data`/`domain` (checked by tool) |
+| `lib/features/<name>/data` | Wire mapping and the repository implementation | Same |
+| `lib/features/<name>/presentation` | Providers, controllers, screens | May import other features' presentation (not checked) |
+| `lib/app` | Root `App`, router, shell, Settings, splash, composition, provider observer | Composition root: imports everything |
+| `lib/demo` | `MockBackend` and `MockDioAdapter` | Injected by `bootstrap.dart` only |
+| `lib/catalog` | Standalone widget playground | Own entry point (`main_catalog.dart`) |
+| `lib/l10n` | ARB files and committed `generated/` output | See [[flutter-bedrock - Localization and Formatting]] |
+| `packages/bedrock_api` | Committed OpenAPI-generated Dio client | Wire types stop at a data adapter |
 
-The import check in `tool/check_architecture.dart` enforces two boundaries: core cannot import examples; one feature cannot import another feature's data/domain. It scans Dart imports/exports, skips generated files and reports violations. It is narrower than an exhaustive architecture linter: it does not enforce every shared/app direction or a public barrel for each feature. The UI wrapper rule has a separate test. [Guard](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/tool/check_architecture.dart) · [UI reuse test](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/test/tool/shared_widget_usage_test.dart)
+Two features exist: `items` (the reference CRUD feature) and `auth` (the demo sign-in adapter).
 
-## Startup and composition
+Compared with [[react-bedrock - Architecture]], the boundary set is much smaller. React Bedrock enforces nine lint zones, index-only imports and a wrapper rule for eleven libraries. Flutter Bedrock checks two import rules, bans raw icons and bans a list of raw Material constructors in screens. Everything else is convention.
 
-The `main_dev.dart`, `main_staging.dart` and `main_prod.dart` entry points call `bootstrap(Flavor)`. Plain `main.dart` selects dev. `bootstrap` initializes Flutter and global motion defaults, loads the flavor environment, conditionally initializes Firebase push, creates the GetIt graph, installs Flutter/platform/zone error handlers, restores demo auth only when enabled in mock mode, then runs a `ProviderScope` with a provider observer. The catalog entry point has a different startup path. [Bootstrap](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/bootstrap.dart) · [Flavor](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/config/flavor.dart) · [Catalog main](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/main_catalog.dart)
+## How the rules are enforced
 
-GetIt owns long-lived objects: validated `Env`, logger, secure/preferences storage, `SessionManager`, configured Dio and `BaseApi`. It registers Drift, biometrics and push only when enabled. `core/di/providers.dart` exposes these objects to Riverpod, so widgets and controllers read providers and tests can override them. Feature repositories may be registered at composition, while the Items reference provider currently builds its own `ItemRepositoryImpl` from `baseApiProvider`. [Injector](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/di/injector.dart) · [Provider bridge](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/di/providers.dart) · [Items controller](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/features/items/presentation/controllers/items_controller.dart)
+| Rule | Mechanism | Runs in |
+| --- | --- | --- |
+| `core` does not import `features`, `demo`, `catalog` | `tool/check_architecture.dart` (regex over `import`/`export`, skips `.g.dart`/`.freezed.dart`) | CI `verify` job |
+| A feature does not import another feature's `data`/`domain` | Same tool | CI `verify` job |
+| Icons go through `AppIcon` + `AppIcons` | `tool/check_material_icons.dart` | CI `guards` job |
+| Screens use `App*` wrappers, not raw Material controls | `test/tool/shared_widget_usage_test.dart` (33 banned constructors in `lib/app`, `lib/features`, `lib/catalog`) | `flutter test` |
+| Strict analysis | `very_good_analysis` 10.2.0 with `--fatal-infos --fatal-warnings` | CI `verify` job |
 
-`App` then watches router, locale and theme-mode providers and builds `MaterialApp.router`. Its builder sets system bar brightness and wraps the route body in loading and skeletonizer scopes. The shared themes are built for light/dark from default `BrandConfig`; a product must pass its chosen brand into both theme calls. [App](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/app/app.dart) · [Theme](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/shared/theme/app_theme.dart)
+Not enforced: `shared` importing `app` or `features`, `core` importing `app` or `shared`, a public barrel per feature, and presentation-to-presentation imports between features. A clean grep at `82dce9c` shows no such imports today. Details of each tool are in [[flutter-bedrock - Tooling and Generators]]; the UI ban list is in [[flutter-bedrock - UI Rulebook and Catalog]].
 
-## Validated configuration
+### Analysis options
 
-`Env.load` reads the flavor's bundled `.env` and parses strict booleans, positive millisecond timeouts, `API_MODE`, API URL, logging and capability flags. Dev/staging default to mock; prod defaults to remote. It rejects mock mode in prod, remote auth before a real adapter is supplied, a non-absolute URL and non-HTTPS production URL. `Env.instance` is the typed access point after startup; bundled `.env` values are public application configuration, not secrets. [Env](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/config/env.dart)
+`analysis_options.yaml` includes `very_good_analysis` and turns off nine rules: `public_member_api_docs`, `lines_longer_than_80_chars`, `flutter_style_todos`, `comment_references`, `discarded_futures`, `sort_pub_dependencies`, `sort_unnamed_constructors_first`, `no_runtimetype_tostring`, `cascade_invocations`. It ignores `invalid_annotation_target` and excludes generated files, `packages/bedrock_api/**`, `.tool-cache/**` and the native folders.
 
-| Flavor | Committed mode | URL | Logging | Consequence |
+## Entry points and startup
+
+| Entry point | Calls | Use |
+| --- | --- | --- |
+| `lib/main.dart` | `bootstrap(Flavor.dev)` | Plain `flutter run` |
+| `lib/main_dev.dart` | `bootstrap(Flavor.dev)` | Development |
+| `lib/main_staging.dart` | `bootstrap(Flavor.staging)` | Staging |
+| `lib/main_prod.dart` | `bootstrap(Flavor.prod)` | Release builds in CI |
+| `lib/main_catalog.dart` | `runApp(CatalogApp())` | Widget catalog; no `bootstrap` |
+
+A flavor is a Dart entry point chosen with `-t`. There are no Gradle product flavors and no per-flavor iOS schemes, so all flavors share one app ID and icon.
+
+`bootstrap(flavor)` runs inside `runZonedGuarded`, in this order:
+
+1. `WidgetsFlutterBinding.ensureInitialized()`.
+2. Sets `flutter_animate` defaults: `Animate.defaultDuration = AppDuration.moderate` (400 ms), `Animate.defaultCurve = AppCurve.enter` (`easeOutCubic`).
+3. `SystemChrome.setEnabledSystemUIMode(edgeToEdge)`.
+4. `Env.load(flavor)`: reads the flavor's `.env` asset and validates it. A bad value throws here.
+5. If `ENABLE_PUSH`: `Firebase.initializeApp()` and registers `firebaseMessagingBackgroundHandler`. Not wrapped in `try`; a missing Firebase config fails startup.
+6. `configureDependencies(env, adapter: …)`: passes `MockDioAdapter(MockBackend(requireAuth: ENABLE_AUTH))` when `API_MODE=mock`, otherwise `null`.
+7. Installs `FlutterError.onError` and `PlatformDispatcher.instance.onError`, both sending to `AppLogger.handle`.
+8. If auth is on **and** mode is mock: `DemoAuthRepository.restore()` (reads the token, calls `/auth/me`).
+9. `runApp(ProviderScope(observers: [TalkerRiverpodObserver], child: App()))`.
+
+The zone's error handler logs through `AppLogger` when it is registered, else `debugPrint`. `FlutterError.onError` replaces Flutter's default presenter, so framework errors go to Talker only; there is no custom `ErrorWidget.builder`, so a build error still renders Flutter's error widget.
+
+`App` (in `lib/app/app.dart`) watches `goRouterProvider`, `localeControllerProvider` and `themeModeControllerProvider` and builds `MaterialApp.router`. Its `builder` wraps every route in an `AnnotatedRegion` (transparent system bars, icon brightness from the theme), then `LoadingOverlay`, then `AppSkeletonizerScope`. An `AppLifecycleListener` calls `SessionManager.reload()` on resume when auth is on.
+
+`App` calls `AppTheme.forBrightness(Brightness.light)` and `(Brightness.dark)` with the default `BrandConfig`. A product passes its own brand to both calls. See [[flutter-bedrock - Design System]].
+
+## Service graph (GetIt)
+
+`configureDependencies` in `lib/core/di/injector.dart` registers singletons. Widgets never read `getIt`; they read the Riverpod providers in `lib/core/di/providers.dart`, which tests override.
+
+| Service | Registered | Provider |
+| --- | --- | --- |
+| `Env` | Always | none (read `Env.instance` / `Env.maybeInstance`) |
+| `AppLogger` | Always | `loggerProvider` |
+| `SecureStorage` | Always | `secureStorageProvider` |
+| `AppDatabase` | `ENABLE_DATABASE` | `appDatabaseProvider` |
+| `KeyValueStore` | Always (async create) | `keyValueStoreProvider` |
+| `SessionManager` | Always | `sessionManagerProvider` |
+| `BiometricService` | `ENABLE_BIOMETRICS` | `biometricServiceProvider` |
+| `Dio` | Always (`buildDio`) | none |
+| `BaseApi` | Always | `baseApiProvider` |
+| `PushNotificationService` | `ENABLE_PUSH` | `pushNotificationServiceProvider`, plus `pushNotificationTapProvider` and `pushNotificationResolvedProvider` streams |
+
+Reading a provider whose service was not registered throws a GetIt error. The repository guide calls that a composition error by design.
+
+Feature repositories are not registered in GetIt. `itemsRepositoryProvider` builds `ItemRepositoryImpl(ref.watch(baseApiProvider))`; `authRepositoryProvider` builds `DemoAuthRepository`. `generatedApiProvider` in `lib/app/composition/` builds `BedrockApi` from `getIt<Dio>()`.
+
+`disposeDependencies()` closes Dio, disposes `SessionManager`, closes the database and resets GetIt. Nothing in the app calls it; tests do.
+
+## Configuration
+
+`Env` in `lib/core/config/env.dart` is the only reader of the `.env` assets. `.env.dev`, `.env.staging` and `.env.prod` are bundled assets (listed in `pubspec.yaml`), so every value is readable from the shipped app. They are public configuration, never secrets. `.env.example` mirrors `.env.dev`; `.env.local` is git-ignored but nothing loads it.
+
+| Key | Parsed as | Default when unset |
+| --- | --- | --- |
+| `API_MODE` | `mock` or `remote`, else error | `remote` in prod, `mock` otherwise |
+| `API_BASE_URL` | Absolute `http(s)` URL | `https://mock.bedrock.invalid` in mock mode, empty in remote |
+| `CONNECT_TIMEOUT_MS` | Positive int | 20000 |
+| `RECEIVE_TIMEOUT_MS` | Positive int | 20000 |
+| `ENABLE_LOGGING` | `true/false/1/0` (case-insensitive), else error | `true` except prod |
+| `ENABLE_AUTH`, `ENABLE_PUSH`, `ENABLE_BIOMETRICS`, `ENABLE_DATABASE`, `ENABLE_MEDIA` | Same boolean rule | `false` |
+
+`Env.validate()` throws a `FormatException` when:
+
+- the flavor is prod and `API_MODE=mock`;
+- `ENABLE_AUTH=true` with `API_MODE=remote` (until a real auth adapter replaces the demo);
+- `API_BASE_URL` is not an absolute `http`/`https` URL with a host;
+- the flavor is prod and the URL is not `https`.
+
+Non-prod flavors accept plain `http`, which suits a LAN development server.
+
+| Flavor | Committed `API_MODE` | `API_BASE_URL` | Logging | What happens at launch |
 | --- | --- | --- | --- | --- |
-| dev | mock | `https://mock.bedrock.invalid` | on | Items works through in-process transport |
-| staging | mock | `https://mock.bedrock.invalid` | on | Also offline until a product changes it |
-| prod | remote | empty | off | Fails URL validation at startup until configured |
+| dev | mock | `https://mock.bedrock.invalid` | on | Items works offline |
+| staging | mock | `https://mock.bedrock.invalid` | on | Same as dev until a product changes it |
+| prod | remote | empty | off | Startup fails URL validation |
 
-The old `docs/deployment.md` describes all three files as `http://localhost:8080` placeholders and says Firebase failure is swallowed; current `.env.*` and `bootstrap.dart` say otherwise. Use the code and [current flavor files](https://github.com/chowxingshao/flutter-bedrock/tree/82dce9c) for adoption. The drift is listed in [[flutter-bedrock - Decisions and Source Gaps]].
+The prod failure is deliberate. CI still builds `main_prod.dart` release artifacts on every push to `main`; they compile, but the installed app throws at `Env.load` until a URL is set. `Env.load` accepts an `overrides` map, which the integration test uses to turn auth on.
 
-## What crosses each boundary
+## Data path
 
 ```text
-App screen -> Riverpod controller -> ItemRepository contract
-           -> ItemRepositoryImpl -> BaseApi -> configured Dio
-           -> MockDioAdapter in development OR remote HTTPS API
-           -> Result<Item/Page> -> controller state -> shared UI controls
+Widget ─ ref.watch ─> Riverpod controller ─> ItemRepository (domain contract)
+       ─> ItemRepositoryImpl (data) ─> BaseApi ─> configured Dio
+       ─> AuthInterceptor ─> ErrorInterceptor ─> TalkerDioLogger
+       ─> MockDioAdapter (mock mode)  |  HTTPS backend (remote mode)
+       <─ Result<T>: Success(value) | Failure(AppException) ─> controller state ─> App* widgets
 ```
 
-The generated `bedrock_api` package can replace the hand-written request adapter while keeping the domain contract. Do not let a generated model become a feature entity by accident; a server schema change should be absorbed in the data adapter and its tests. [Generated provider](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/app/composition/generated_api_provider.dart) · [Domain contract](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/features/items/domain/item.dart)
+Repositories return `FutureResult<T>` (`Future<Result<T>>`) and never throw transport errors. A controller may throw a typed `AppException` inside a provider to surface `AsyncError`; the generated feature scaffold does this. The generated OpenAPI client can implement the same domain contract through the same Dio; its models stay in the data adapter. See [[flutter-bedrock - Networking and API Codegen]] and [[flutter-bedrock - Errors Logging and Persistence]].
 
-## Adoption boundary
+## Shape of a feature
 
-The template is intentionally neutral. It does not decide a real product's account model, backend error envelope, refresh protocol, offline sync, feature flags, or navigation information architecture. I replace those at the auth/data/app boundaries while preserving one transport, typed failures, shared UI and the checks that keep the structure coherent. [Starting guide](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/docs/starting-a-project.md)
+```text
+lib/features/<plural>/
+  domain/        entity classes and an `abstract interface class <X>Repository`
+  data/          <x>_repository_impl.dart (hand-written) or a generated-client adapter
+  presentation/  controllers/ (providers + Notifier) and screens/
+test/features/<plural>/
+```
+
+Rules:
+
+- Routes are registered in `lib/app/router/app_router.dart`, and shell tabs in `lib/app/shell/main_shell.dart`. A feature does not register itself.
+- Visible text goes into all three ARB files.
+- The feature owns its error-code-to-message mapping (Items maps `ITEM_EXISTS` and field errors).
+- `tool/generate.dart feature <plural> <singular>` scaffolds a flatter shape (no `controllers/`/`screens/` subfolders). See [[flutter-bedrock - Tooling and Generators]].
+
+## Leftovers from the source app
+
+The template was extracted from an earlier product app (first commit "App Template Flutter starter", 2026-09-09). Several files still describe that app rather than the template:
+
+| Place | Leftover |
+| --- | --- |
+| `lib/core/network/api_endpoints.dart` | `ApiEndpoints` lists auth recovery paths and `/examples` for a `features/_template` folder that does not exist. Items and demo auth use literal paths instead. |
+| `lib/app/router/routes.dart` | `forgotPassword`, `otpVerification`, `resetPassword`, `example` and `publicRoutes` constants with no registered route and no reader |
+| `lib/core/network/json_converters.dart` | `DateOnlyConverter` says the backend is .NET and every client runs in Malaysia time (UTC+8) |
+| `lib/core/storage/key_value_store.dart` | `PrefKeys.themeColor`, `appFont`, `onboardingComplete` and `apiBaseUrl` are never written |
+| `lib/app/screens/splash_screen.dart`, `lib/app/router/splash_gate.dart` | A Lottie splash and its gate exist but are not routed; `/` simply redirects to `/home` |
+| `lib/app/shell/tab_reentry.dart` | The shell bumps a per-tab tick on every tab tap; no screen listens to it |
+| Doc comments in `base_api.dart`, `app_search_bar.dart`, `shell_branch_container.dart`, `push_action.dart`, `app_scaffold.dart` | Mention leave, Moments, chat, announcements and a dashboard |
+| ARB files | 34 unused keys for home, forgot/OTP/reset, biometric login and font choice |
+
+None of these break the build. They mislead a reader who takes comments as the contract. The list is repeated as a cleanup item in [[flutter-bedrock - Decisions and Source Gaps]].
+
+## Open questions
+
+- Should `check_architecture.dart` also forbid `shared → features/app` and `core → app/shared`, as React Bedrock's zones do?
+- Should flavors get distinct application IDs so dev and prod can be installed side by side?
+- Should CI build `main_staging.dart` instead of `main_prod.dart` on `main`, so the artifact actually launches before a product sets its URL?
+
+## Source
+
+- [lib/bootstrap.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/bootstrap.dart) · [lib/app/app.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/app/app.dart)
+- [lib/core/config/env.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/config/env.dart) · [flavor.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/config/flavor.dart) · [app_capabilities.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/config/app_capabilities.dart)
+- [lib/core/di/injector.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/di/injector.dart) · [providers.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/lib/core/di/providers.dart)
+- [.env.dev](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/.env.dev) · [.env.prod](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/.env.prod)
+- [tool/check_architecture.dart](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/tool/check_architecture.dart) · [analysis_options.yaml](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/analysis_options.yaml)
+- [docs/architecture.md](https://github.com/chowxingshao/flutter-bedrock/blob/82dce9c/docs/architecture.md)
