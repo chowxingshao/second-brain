@@ -226,7 +226,7 @@ Optional add-ons, not set up yet:
 
 - **Gemini Vision** (images, PDFs, video): get a key from
   https://aistudio.google.com/apikey, set `GEMINI_API_KEY`, run `npm install`,
-  then `Codex mcp add --scope project gemini-vision node .Codex/mcp-servers/gemini-vision.mjs`.
+  then `claude mcp add --scope project gemini-vision node .claude/mcp-servers/gemini-vision.mjs` (Claude Code; the server file lives in `.claude/mcp-servers/`).
 - **Firecrawl** (save web pages as markdown): get a key from
   https://firecrawl.dev and configure the scripts in `.scripts/`.
 
@@ -242,4 +242,4 @@ Skills trigger from plain-language requests:
 - "Add frontmatter to this note" - `add-frontmatter`
 - "Re-run the setup wizard" - `init-bootstrap`
 
-Skills live in `.agents/skills/` with links in `.Codex/skills/`.
+Skills live in `.agents/skills/` with links in `.claude/skills/`.
