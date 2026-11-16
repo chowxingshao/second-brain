@@ -54,12 +54,12 @@ flowchart LR
 
 ## How we divide responsibility
 
-| Layer | What we make it responsible for |
-| --- | --- |
-| Product app | We collect login input, show Cloud Verification's staged outcome through our backend, store the client token/session handle, and call only our own product backend. |
-| Product backend | We forward authentication to Cloud Verification, create a product tenant session after full success, return a safe frontend response, and run product business APIs against the selected tenant database. |
-| Cloud Verification API | We check credentials, eligible company, application/module subscription and mobile device policy; issue central sessions and tokens; and send tenant connection details to the product backend. |
-| Tenant database | We keep product business records here. The product backend selects the correct tenant using its own session. |
+| Layer                  | What we make it responsible for                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product app            | We collect login input, show Cloud Verification's staged outcome through our backend, store the client token/session handle, and call only our own product backend.                                       |
+| Product backend        | We forward authentication to Cloud Verification, create a product tenant session after full success, return a safe frontend response, and run product business APIs against the selected tenant database. |
+| Cloud Verification API | We check credentials, eligible company, application/module subscription and mobile device policy; issue central sessions and tokens; and send tenant connection details to the product backend.           |
+| Tenant database        | We keep product business records here. The product backend selects the correct tenant using its own session.                                                                                              |
 
 We keep Cloud Verification's `SessionCode` separate from each product backend's tenant-session handle. We keep the tenant database credential on the server side of the product boundary. In our current examples, one backend returns a separate `SessionId`; another keys its tenant session by access token. Both follow the required app → own backend → Cloud Verification path. [Cloud response DTO](https://github.com/greenstem-web/cloudverification-api/blob/57e3864/Mobile_Cloud_Verification/Dtos/AuthenticationDtos/MobileAuthenticationDtos/MobileLoginResponseDto.cs) · [Despatch response DTO](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs) · [Warehouse response DTO](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/AuthenticationDtos/MobileLoginResponseDto.cs)
 
