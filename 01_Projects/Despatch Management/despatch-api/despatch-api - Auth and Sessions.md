@@ -73,4 +73,4 @@ Only the new **access** token is returned on a mobile refresh; a rotated refresh
 3. **No authorisation by role** on business endpoints (see each module note). The role only picks the refresh middleware.
 4. **The MQTT broker password is committed** (see [[despatch-api Module - MQTT]]).
 5. Swagger UI is enabled in Production.
-6. Production CORS allows only `dispatched-api` and `dispatched-web` on `greenstem.com.my`, while `appsettings.Production.json` names the website as `dispatched-web.onlinestar.com.my`. A browser on the `onlinestar` host would be blocked unless both names serve the site.
+6. Production CORS allows only `dispatched-api` and `dispatched-web` on `greenstem.com.my`. The website calls `dispatched-api.greenstem.com.my`, so that matches. `appsettings.Production.json` still names `onlinestar.com.my` hosts for its own URLs (front-end link, upload URL), which look stale.

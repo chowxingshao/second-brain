@@ -6,7 +6,7 @@ status: active
 
 # despatch-api Module - MQTT
 
-A controller for publishing and subscribing to an MQTT broker, meant for pushing live updates. **It is switched off:** the MQTT service and its background connection are commented out in `Program.cs`, so the controller cannot be created and every call to it fails. Live tracking uses polling of [[despatch-api Module - Tracking|breadcrumbs]] instead.
+A controller for publishing and subscribing to an MQTT broker, meant for pushing live updates. **It is switched off:** the MQTT service and its background connection are commented out in `Program.cs`, so the controller cannot be created and every call to it fails. MQTT itself is in use, but without the API: the phone publishes driver positions straight to the broker and [[despatch-web - Live Tracking|the website]] subscribes straight from the browser, with the same credentials.
 
 Related: [[despatch-api]] · [[despatch-api - Architecture]] · [[despatch-api Module - Tracking]]
 
@@ -29,7 +29,7 @@ Source: [MqttController](https://github.com/greenstem-web/Despatch_Backend/blob/
 
 ## Configuration still present
 
-`appsettings.json` has an `Mqtt` section: a WebSocket broker host on the Despatch API domain, port 9001, a username, and a **committed password**. Treat that password as exposed. Library: MQTTnet 4.3 with the managed client.
+`appsettings.json` has an `Mqtt` section: a WebSocket broker host on the Despatch API domain, port 9001, a username, and a **committed password**. The same password is hard-coded in the website’s browser code, so it is public (see [[despatch-web - Architecture#MQTT client]]). Library: MQTTnet 4.3 with the managed client.
 
 ## Open question
 

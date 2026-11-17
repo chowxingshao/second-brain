@@ -96,5 +96,5 @@ The production settings point at an IIS site named `DespatchAppAPI` and the host
 
 ## Open questions
 
-- Which host names serve the website in production, `greenstem.com.my` or `onlinestar.com.my`?
+- The website uses `greenstem.com.my`; are the `onlinestar.com.my` URLs in production settings (used to build photo URLs) still valid?
 - How are proof photos actually served, given there is no static-file middleware?

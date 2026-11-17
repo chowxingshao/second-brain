@@ -1,37 +1,56 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, frontend, screens, workflow]
+tags: [despatch, despatch-web, screens]
 ---
 
 # despatch-web - Operations Screens
 
-Source: [pages at `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/pages), reviewed 2026-11-14. Related: [[despatch-web]] · [[despatch-api]].
+The staff screens other than the live map: consignments, consignment detail, returns and assigning them to a driver, dispatchers, and the performance report. All are read-mostly. The only write a page performs is **assigning a return**. Consignments are not created on the website; they come from elsewhere (the desktop system or direct table writes).
 
-| Screen | Main source | Backend data or action |
-| --- | --- | --- |
-| Dispatcher | [DispatcherPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/DispatcherPage.js), [useDispatcher](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useDispatcher.js) | Dispatcher list, records and status |
-| Consignment | [ConsignmentPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ConsignmentPage.js), [useConsignmentDetail](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useConsignmentDetail.js) | Full-detail list, search, status filtering and customer links |
-| Detail | [ConsignmentDetail](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ConsignmentDetail.js) | Customer, stock, delivery and status detail |
-| Assignment | [AssignDispatcher](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/AssignDispatcher.js), [useConsignment](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useConsignment.js) | `POST /api/Consignment/assign` for a return consignment; backend triggers a Cloud Verification dispatcher notification |
-| Returns | [ReturnPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ReturnPage.js) | Filters return consignments and return reasons |
-| Reports | [ReportPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ReportPage.js), [useReport](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useReport.js) | Dispatcher summary with period and dispatcher filters |
-| Location | [LocationPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) | Current MQTT positions, consignments, active routes and breadcrumbs; detail in [[despatch-web - Live Tracking]] |
+Related: [[despatch-web]] · [[despatch-web - Live Tracking]] · [[despatch-web - UI and Components]] · [[despatch-api Module - Consignment]] · [[despatch-api Module - Dispatcher]] · [[despatch-api Module - Report]]
 
-## Assignment handoff
+Last checked against source: 2026-11-17, commit `92225eb`.
 
-The operator selects a dispatcher for a **return consignment**. [useConsignment](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useConsignment.js) sends the assignment to [[despatch-api]]. The backend rejects an ordinary consignment, updates an eligible return in the selected tenant, and asks [[Cloud Verification]] to send a `DPA` notification. The dispatcher then sees the work through [[despatch-mobile]]. See [[despatch-api Module - Consignment]].
+Source: [ConsignmentPage.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ConsignmentPage.js) · [ConsignmentDetail.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ConsignmentDetail.js) · [ReturnPage.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ReturnPage.js) · [AssignDispatcher.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/AssignDispatcher.js) · [DispatcherPage.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/DispatcherPage.js) · [ReportPage.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ReportPage.js) · [hooks](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/hooks)
 
-The [customer page](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/CustomerPage.js) is a separate token-based delivery view, described in [[despatch-web - Auth and Customer Access]].
+## Consignments (`/consignment`)
 
-## List behavior
+- Loads `GET /api/ConsignmentDetail/GetAllConsignmentWithFullDetails?status=…`, with a multi-select status filter: Created, Reserved, Collected, OnTheWay, Completed, Returned, Cancelled.
+- Free-text search runs in the browser over the loaded list.
+- Columns: consignment code, customer number and name, delivery address, dispatcher code and name, status, stock count.
+- A row opens the detail page.
 
-[ConsignmentPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ConsignmentPage.js) requests full details whenever selected statuses change. It then filters the returned rows client-side by consignment code, customer name/code/address and dispatcher code/name. Selecting a row opens a detail side panel; the page also opens a generated customer link for a consignment. The status filter covers Created, Reserved, Collected, OnTheWay, Completed, Returned and Cancelled.
+## Consignment detail (`/consignment/:code`)
 
-[ReturnPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ReturnPage.js) initially fetches Created consignments, then keeps those marked `isReturn` and not completed. It filters by return reason and the same text fields, and navigates to `/assign/:consignmentCode`. [AssignDispatcher](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/AssignDispatcher.js) fetches dispatcher rows, searches code/name/email, posts the selected dispatcher code and returns to the Returns list after success. Backend enforces the return-only rule even if the route is opened manually.
+`GET /api/ConsignmentDetail/GetConsignmentWithFullDetailsByCode/{code}`: the consignment, customer, dispatcher and stock lines (code, description, quantity, UOM), plus the proof photos from `imageProof`.
 
-[DispatcherPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/DispatcherPage.js) uses the dispatcher hook for list/search. [ReportPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/ReportPage.js) loads dispatcher options and the dispatcher summary, with preset periods, custom dates and optional selected dispatchers. It renders summary cards and charts. The report hook's API parameters should be checked with [ReportController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/ReportController.cs) when filters change.
+## Returns (`/return`)
 
-## Cross-screen handoff
+- Same full-details call, then filtered in the browser to `isReturn = true` and status not `Completed`.
+- Status and return-reason filters (None, Customer Not Home, Customer Rejected, Damaged Item, Wrong Address, Unable To Contact, Rescheduled, Other) and free-text search over code, customer, address and dispatcher.
+- Columns include return reason, return description and **"is Received"**. The API model has no `isReceived` field, so that column is always empty.
+- A row opens **Assign Dispatcher**.
 
-An operator's return assignment changes the tenant consignment and triggers a Cloud Verification notification request. A dispatcher then sees it in Mobile's collection/dispatch flow. The web list is not driven by push; it reads Backend on fetch. The customer link is generated from a consignment token and opens `/customer`, whose actual anonymous backend access remains an integration question.
+## Assign dispatcher (`/assign/:code`)
+
+Lists dispatchers (`GET api/Dispatcher`: code, name, email, contact). Choosing one sends `POST /api/Consignment/assign { consignmentCode, dispatcherCode }`. The API accepts only return consignments without a dispatcher and pushes a notification to the driver (see [[despatch-api Module - Consignment#Assign a return]]).
+
+## Dispatchers (`/dispatcher`)
+
+`GET api/Dispatcher`. Columns: code, name, email, contact, status, last active. Read only on screen. The hook also has create, update and delete, but no page uses them. Its delete calls `baseapi.httpdelete`, which does not exist (the method is `httpdel`), and its "status" call targets `GET api/Dispatcher/status`, which the API does not have.
+
+## Report (`/report`)
+
+`GET /api/Report/dispatcher-summary` with a period (Last 30/60/90 days, Current Month, Last Month, Current Year, Last Year, Custom with a date range) and optional dispatchers.
+
+- KPI cards: completed consignments, items delivered, average per day, average time, fastest, slowest, distance.
+- Recharts charts: completed consignments, average completion time, items delivered and distance, with "Fastest Average" and "Most Distance" rankings when several dispatchers are compared.
+- The figures' definitions and pitfalls are in [[despatch-api Module - Report#Figures]]: "distance" is planned route length, and Last Month drops the last day.
+
+## Known issues
+
+1. No create, edit or cancel for consignments on the website.
+2. The "is Received" column has no data.
+3. Every list loads the whole company's consignments and filters in the browser; it will slow down as data grows.
+4. Unused hooks call a missing client method and a missing API route.

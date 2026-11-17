@@ -1,45 +1,61 @@
 ---
 created: 2026-11-14
 status: active
-aliases: [Despatch_Web, Despatch Web]
-tags: [despatch, react, web, cloud-verification]
+tags: [despatch, despatch-web, react, repo]
 ---
 
 # despatch-web
 
-**Despatch Web** is the React operations dashboard. Its repository is [despatch-web](https://github.com/greenstem-web/Despatch_Frontend); source reviewed at [`92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb) on 2026-11-14.
+The Despatch website. Company staff sign in to watch dispatchers live on a map, browse consignments and returns, assign returns to drivers, manage dispatchers, and read performance reports. It also hosts a public **customer page** meant to show one delivery's progress and the driver's position. It is a Create React App single-page app that calls [[despatch-api]], and it subscribes **directly** to the MQTT broker for live driver positions.
+
+Related: [[Despatch Management]] · [[despatch-api]] · [[despatch-mobile]] · [[Despatch Management - End-to-End Delivery]] · [[React]] · [[Frontend]]
+
+**Repository**: https://github.com/greenstem-web/Despatch_Frontend (vault name `despatch-web`)
+
+Last checked against source: 2026-11-17, at commit `92225eb` on `main` (2026-06-20, the latest; the checkout matched `origin/main`). Written from the code. Nothing was built or run.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Stack | React 18, Create React App (`react-scripts` 5), React Router 7, axios, MUI 6, `@vis.gl/react-google-maps`, `mqtt` |
+| API | `https://dispatched-api.greenstem.com.my`, or `localhost` when the page itself runs on localhost |
+| Auth | Company login through `api/auth/website-login`; token and session id in `localStorage` |
+| Live data | MQTT over WebSocket for driver positions; API polled every 30 s for the rest |
+| Size | About 6,000 lines of JavaScript, 9 pages |
+| Tests / CI | None / none |
 
 ## Notes
 
-- [[despatch-web - Architecture]] - React routes, hooks, services and data flow.
-- [[despatch-web - Operations Screens]] - dispatcher, consignment, assignment, return and report views.
-- [[despatch-web - Live Tracking]] - Google map, planned route, MQTT position and breadcrumbs.
-- [[despatch-web - Auth and Customer Access]] - Cloud Verification website login and customer tracking link.
-- [[despatch-web - UI and Components]] - React page composition, shared controls and operational state.
+| Note | Covers |
+| --- | --- |
+| [[despatch-web - Architecture]] | Layout, routing, API client, error handling, MQTT client, configuration, build |
+| [[despatch-web - Auth and Customer Access]] | Company login, session storage, protected routes, the customer tracking page |
+| [[despatch-web - Operations Screens]] | Consignments, detail, returns and assignment, dispatchers, reports |
+| [[despatch-web - Live Tracking]] | Location map, live dots, trails, planned routes, playback |
+| [[despatch-web - UI and Components]] | Layout, tables, forms, date picker, charts, styling |
 
-The app shows consignments, dispatcher assignments, returns, reports and a live location map. It reads operational data from [[despatch-api]] and subscribes to location messages published by [[despatch-mobile]].
+## How to run
 
-The Google map is a defining screen: it displays planned route polylines beside live dispatcher markers and the recorded path. See [[Despatch Management - Maps and Route Planning]].
+```bash
+npm install
+npm start      # http://localhost:3000, talks to a local API
+npm run build
+```
 
-## Cloud Verification connection
+## Possible issues
 
-The [login hook](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useAuth.js) calls Despatch Backend's `/api/auth/website-login`, optionally sending a company code after a company selection response. The backend calls [[Cloud Verification]] at `website/auth/login`. On completed login, Web receives a token, a Despatch session ID and company information; backend retains the tenant database credential. Web stores the token and session ID and sends `Authorization` and `X-Session-Id` on later API calls via its [base API service](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/baseapi.js).
+Found by reading the code on 2026-11-17. None was confirmed by running it.
 
-Cloud Verification therefore determines the company context for the dashboard, while Despatch Backend uses that context for consignment and dispatcher data. Web does not call Cloud Verification directly. See [[Despatch Management - Cloud Verification Integration]].
+1. **MQTT broker username and password are hard-coded in browser code** (the same values as the API's committed ones). Anyone can read them from the site and subscribe to every company's driver locations (`greenstem/#`).
+2. **The customer page does not work for real customers.** Its API call needs an operator's token and session, and its live dot needs a company code from an operator's token.
+3. The customer page's ETA is never calculated.
+4. The Google Maps API key is printed to the browser console.
+5. Unused hooks call routes that do not exist (`GET api/Dispatcher/status`) or a client method that does not exist (`baseapi.httpdelete`).
+6. Website tokens are never refreshed; when one expires the user is sent back to sign in.
+7. Token and session id live in `localStorage`, readable by any script on the page.
 
-## Operations views
+## Open questions
 
-- [App routes](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/App.js) include dispatcher, consignment, return, report, assignment and location pages.
-- The [location page](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) combines live dispatcher fixes, planned routes, actual breadcrumbs and delivery markers. The [MQTT service](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/useMqttService.js) subscribes to company-scoped dispatcher location topics published by Mobile.
-- Consignment and route changes go through Despatch Backend. When an assignment is made, the backend asks Cloud Verification to notify the assigned dispatcher.
-
-## Reading the dashboard
-
-The signed-in operations routes share a sidebar/top navigation shell. Consignment and Return pages use tables and filters; Report uses cards and charts; Location is the Google map and route comparison view. A customer tracking page is mounted separately from the operations shell and depends on a consignment token in its URL. The map shows three distinct things: the planned Google route, the driver's current MQTT position and the stored breadcrumb path.
-
-## Known integration questions
-
-- The customer page is public in React Router, yet backend custom middleware appears to require an operations session for its token lookup. This source-level gap needs an end-to-end check.
-- The sign-in screen's Remember Me saves the plaintext password in browser localStorage. This is a concrete security concern to address before relying on that convenience feature.
-- The MQTT hook includes broker credentials in browser-side source. Broker permissions must assume that browser users can inspect them.
-- Manual assignment is for returns. The backend rejects `assign` on ordinary consignments.
+- Is the customer link meant to be opened by customers today, or only by staff?
+- Who generates and sends the customer link? The "Generate Links" menu item is commented out.

@@ -1,38 +1,41 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, frontend, tracking, mqtt]
+tags: [despatch, despatch-web, maps, tracking]
 ---
 
 # despatch-web - Live Tracking
 
-Source: [location page at `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js), reviewed 2026-11-14. Related: [[despatch-web]] · [[despatch-mobile - Tracking and Sync]] · [[despatch-api - Data Model]].
+The `/location` map. Every dispatcher on the road appears as a live dot fed **directly by MQTT**, alongside the customers of every consignment on the way. Clicking a dispatcher highlights their customers and draws two lines: the route they were told to drive (the confirmed multi-stop route) and the path they actually drove (GPS breadcrumbs from the last 6 hours). A playback overlay replays the trail.
 
-The dashboard combines two paths that answer different questions:
+Related: [[despatch-web]] · [[despatch-web - Architecture]] · [[despatch-api Module - Route]] · [[despatch-api Module - Tracking]] · [[despatch-mobile - Tracking and Sync]] · [[Despatch Management - Maps and Route Planning]]
 
-The [map component](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/Map.js) uses Google Maps to render markers and route polylines. Backend calculates the planned route with Google's APIs; Web displays it beside actual movement. See [[Despatch Management - Maps and Route Planning]].
+Last checked against source: 2026-11-17, commit `92225eb`.
 
-| Data | Source | Used for |
+Source: [LocationPage.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) · [Map.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/Map.js) · [PlaybackOverlay.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/PlaybackOverlay.js) · [useMqttService.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/useMqttService.js) · [useBreadcrumbs.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useBreadcrumbs.js) · [useActiveRoute.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useActiveRoute.js)
+
+## Data sources
+
+| What | Source | Refresh |
 | --- | --- | --- |
-| Latest dispatcher position | [[despatch-mobile]] publishes to MQTT; [useMqttService](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/services/useMqttService.js) subscribes | Current marker and last-seen time |
-| Consignments and delivery points | [useConsignmentDetail](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useConsignmentDetail.js) calls Despatch Backend | Active jobs, customer markers and per-consignment planned route |
-| Confirmed multi-stop route | [useActiveRoute](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useActiveRoute.js) calls `GET /api/Route/active` | Ordered stop markers and planned overall polyline |
-| Driven path | [useBreadcrumbs](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useBreadcrumbs.js) calls `GET /api/Tracking/breadcrumbs` | Actual path overlay and replay |
+| Live dispatcher positions | MQTT `greenstem/<companyCode>/+/location`: `{ dispatcherCode, userProfileImage, lat, lng, timestamp }`, retained messages included | Push |
+| Consignments on the way and their customers | `GET /api/ConsignmentDetail/GetAllConsignmentWithFullDetails?status=OnTheWay` | Every 30 s |
+| Selected dispatcher's planned route | `GET /api/Route/active?dispatcherCode=` | Every 30 s while selected |
+| Selected dispatcher's driven path | `GET /api/Tracking/breadcrumbs?dispatcherCode=&from=<now − 6 h>&limit=5000` | Every 30 s while selected |
 
-The MQTT topic is `greenstem/{companyCode}/{dispatcherCode}/location`. [Mobile publishes](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/mqtt/live_location_publisher.dart) a fix; Web subscribes to all dispatchers of the logged-in company or one selected dispatcher. The company code comes from the signed-in token. Missing or stale fixes are expected when a dispatcher is not actively tracking.
+A 5-second clock re-renders "last seen" times on the markers.
 
-The [location page](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) polls consignment status and the selected dispatcher's route/breadcrumb path periodically. It draws planned route geometry separately from the actual driven path. The [customer tracking page](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/CustomerPage.js) uses a tokenized consignment lookup and the same MQTT position stream for one dispatcher.
+## Behaviour
 
-Cloud Verification supplies login and company identity through [[despatch-api]], but GPS data flows through MQTT and the Despatch tracking API. See [[Despatch Management - Cloud Verification Integration]].
+- One marker per dispatcher that has published a position, showing the profile image. Clicking it toggles selection.
+- Customer markers come from consignment data. Those belonging to the selected dispatcher are highlighted.
+- Selecting a dispatcher draws the **planned** route (overall polyline and stops in order) and the **driven** path (breadcrumbs, oldest to newest).
+- **Playback** steps through the breadcrumbs at a base tick, with speed controls, showing each point's recorded speed. The planned route stays visible for comparison.
+- The Google Maps key and map id come from the signed-in company and are printed to the console when the map loads.
 
-## Location page composition
+## Gotchas
 
-[LocationPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) requests OnTheWay consignments at mount and every 30 seconds. Selecting a dispatcher requests the last six hours of breadcrumbs (up to 5,000) plus the active multi-stop route, refreshing both every 30 seconds. A five-second clock updates last-seen labels without waiting for a new MQTT message. It creates dispatcher, delivery and numbered route-stop markers, then overlays per-consignment routes, the selected route's overall path and the actual breadcrumb trail.
-
-The map palette distinguishes these layers: orange/yellow for individual planned routes, green for selected multi-stop plan and blue for actual travel. The [Map component](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/Map.js) loads Google Maps through `@vis.gl/react-google-maps`, draws advanced markers and creates Google Polyline objects for decoded geometry. It reads the company API key and map ID from the saved login company object.
-
-[PlaybackOverlay](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/PlaybackOverlay.js) requests up to 20,000 breadcrumbs for one consignment. Its controls step through points, switch speed and compare the planned line with a faint full actual trail and highlighted travelled portion. It uses the captured timestamp and optional speed on the current point. Playback is historical HTTP data, not replayed MQTT messages.
-
-## Interpretation and gaps
-
-No live dot can mean the dispatcher has no active OnTheWay job, location permission is blocked or MQTT is disconnected. A dot without a trail can mean the HTTP queue has not synced. A planned line without a trail means a route was generated but actual GPS history is absent or outside the query window. The Location page currently sets its return count to `0` with a TODO; do not treat that displayed value as a measured count.
+- Live positions bypass the API entirely: what the map shows depends only on the broker and the phone publishing to it.
+- The breadcrumb call caps at 5,000 rows **oldest first**. A dispatcher with more than 5,000 fixes in 6 hours shows a trail that stops short of their current position (see [[despatch-api Module - Tracking#Known issues]]).
+- A dispatcher whose phone has not published since the page opened has no live dot, even when they are on the way.
+- Anyone holding the hard-coded broker credentials can watch the same feed for every company (see [[despatch-web - Architecture#MQTT client]]).

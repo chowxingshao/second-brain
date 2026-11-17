@@ -1,35 +1,42 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, frontend, react, ui]
+tags: [despatch, despatch-web, ui]
 ---
 
 # despatch-web - UI and Components
 
-Source: [React source at `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src). Related: [[despatch-web - Architecture]] · [[despatch-web - Operations Screens]].
+The building blocks the pages share: an app shell with sidebar and header, a generic data table, form inputs, a custom date-range picker, cards and chips, Recharts wrappers, and the map pieces. Styling is plain CSS, one file per area in `src/style/`, plus a few MUI components. There is no design-token system or theme switch.
 
-## Layout and visual system
+Related: [[despatch-web]] · [[despatch-web - Architecture]] · [[despatch-web - Operations Screens]] · [[despatch-web - Live Tracking]] · [[Design]]
 
-[App.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/App.js) loads DevExtreme light CSS, global rules, typography and colour themes. The signed-in [Layout](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/layouts/Layout.js) composes sidebar, top navigation and an outlet. Sign-in has a separate authentication layout; customer tracking has its own page layout. Styling is mostly ordinary CSS in [theme](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/themes) and [style](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/style) files, plus page-specific rules.
+Last checked against source: 2026-11-17, commit `92225eb`.
 
-## Shared controls
+Source: [components/](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/components) · [style/](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/style) · [Sidebar.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/layouts/Sidebar.js) · [Table.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/tables/Table.js) · [DatePicker.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/forms/DatePicker.js)
 
-| Component | Used for |
-| --- | --- |
-| [Table](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/tables/Table.js) | Dispatcher, consignment, return and assignment rows with configured columns and actions |
-| [Header](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/layouts/Header.js) | Page title, subtitle, search and filters |
-| [SidePanel](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/sidepanel/SidePanel.js) | In-context consignment detail without leaving the list |
-| [Forms](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/components/forms) | Search, multi-select, dropdown, date picker and action buttons |
-| [Cards and Chart](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/components/common) | Report summaries and visual comparisons |
-| [Map and playback](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/components/maps) | Google map rendering, markers, planned/actual paths and playback controls |
+## Components
 
-## Page behavior
+| Folder | Components | Notes |
+| --- | --- | --- |
+| `layouts` | `Layout`, `AuthenticationLayout`, `Sidebar`, `Header`, `NavigationBar` | Sidebar items: Reports, Consignments, Returns, Dispatchers, Location; Register, Generate Links and Profile are commented out. Sign out clears the token and session |
+| `tables` | `Table` | Column config `{ data: "path.to.field", label, align }` with nested paths, row click |
+| `forms` | `Input`, `Button`, `ActionButton`, `Dropdown`, `MultiSelectDropdown`, `SearchInput`, `DatePicker` | `DatePicker` is a hand-made range picker using dayjs |
+| `common` | `Card`, `CardDetail`, `Chip`, `TimeAgo`, `Chart` | `Chip` colours statuses; `TimeAgo` for "last seen"; `Chart` wraps Recharts |
+| `maps` | `Map`, `PlaybackOverlay`, `PlaybackControls` | Google Maps through `@vis.gl/react-google-maps` with the company's map id |
+| `customers` | `Progress`, `DriverDetail` | Customer page: delivery steps and driver card |
+| `sidepanel` | Side panel used beside the map | |
 
-Operations screens keep loading, error, filter and selection state in hooks and local `useState`. The Consignment page filters backend rows by status server-side and text client-side, then opens detail in a side panel. ReturnPage filters `isReturn` and return reasons before navigating to assignment. ReportPage combines date range and dispatcher selection. LocationPage composes several asynchronous sources, so an empty map can be a data, broker or Google-key problem.
+## Feedback
 
-## UI maintenance checks
+- Errors: SweetAlert2 dialogs from `baseapi.handleError` (`showSwal`).
+- Success and info: the toast helper in `utils/toast.js`.
+- Loading: per-page flags; no global spinner.
 
-- Keep navigation entries in sidebar/top bar aligned with routes in `App.js`.
-- A changed backend envelope should be handled in the shared HTTP helper and the consuming hook, not patched only in a table.
-- For map changes, verify marker type, selection state, decoded polyline, empty-key behavior and the difference between planned and actual colours.
-- For the customer route, test in a fresh browser without operations localStorage; the source currently suggests an access mismatch.
+## Styling
+
+About 20 CSS files (`Card.css`, `Table.css`, `Form.css`, `Sidebar.css`, `ReportPage.css`, `CustomerPage.css`, `Playback.css`, `Authentication.css`...). Colours and spacing are written directly in each file. A shared token set would make the site consistent with [[react-bedrock]]'s design rules if it is ever rebuilt.
+
+## Known issues
+
+- No design tokens and no dark mode. Media queries exist only in some stylesheets (sign-in, cards, charts, date picker, report, customer and privacy pages); the consignment, return and dispatcher tables have none.
+- 29 `console.log` calls remain in the source, including one printing the Maps API key.

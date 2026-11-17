@@ -58,7 +58,7 @@ Found by reading the code on 2026-11-17. None was confirmed by running it.
 **Security**
 
 1. **Cloud Verification's JWT signing key is committed here** (same value as Cloud Verification's), so anyone with repo access can mint trusted tokens.
-2. The MQTT broker password is committed.
+2. The MQTT broker password is committed, and the website ships the same password in its browser code.
 3. **128 real delivery proof photos** are committed under `wwwroot/delivery/1/Consignment/`.
 4. No endpoint checks roles: a dispatcher token can create, edit or delete consignments and dispatchers.
 5. A token and a session id are never checked against each other.
@@ -76,7 +76,7 @@ Found by reading the code on 2026-11-17. None was confirmed by running it.
 **Operations**
 
 13. Sessions in memory with an 8-hour idle timeout; a restart signs everyone out.
-14. No static-file middleware for proof photos; CORS host names differ from the configured website host.
+14. No static-file middleware for proof photos; production settings still build photo URLs on `onlinestar.com.my` hosts while the website uses `greenstem.com.my`.
 
 ## Open questions
 
