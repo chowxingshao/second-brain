@@ -6,38 +6,48 @@ tags: [warehouse, integration, risks]
 
 # Warehouse app - Integration Gaps
 
-Source-level observations at backend `5a2600d` and mobile `c26b8a5`, checked 2026-11-16. Recheck when either repository changes. Related: [[Warehouse app - Core Workflows]].
+Places where [[warehouse-mobile]] and [[warehouse-api]] disagree, or where one side's behaviour surprises the other. Each item names both sides. Checked against API `f0db4dd` (2026-11-14) and mobile `15d7a74` (2026-11-04) on 2026-11-17. Recheck after either repository changes.
 
-## Stock Take contract
+Related: [[Warehouse app]] · [[Warehouse app - Core Workflows]] · [[warehouse-api]] · [[warehouse-mobile]]
 
-The mobile app posts baseline Stock Take, Stock In and Stock Out to `StockTake/upload`, `StockTake/upload/stockin` and `StockTake/upload/stockout`. The checked backend defines only `POST /api/StockTake/upload`, `GET records` and `GET check-duplicate`. The two adjustment uploads have no matching action in this backend checkout. [Mobile entry types](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_take/models/stock_entry_type.dart) · [Mobile service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_take/services/st_service.dart) · [Backend controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockTakeController.cs)
+> An earlier version of this note (2026-11-16) listed Progress Tracker, `start-check`, `StockTake/upload/stockin|stockout` and `GetDocTypes` as missing from the API. They were missing only from a **local checkout 23 commits behind `origin/main`**. All of them exist on `main`. Fetch before documenting either repo.
 
-The mobile service comment says upload routes do not deduplicate. The backend service actually checks for a stock/location/bin count on the current UTC date and reports duplicate rows individually. The app's add form also checks for a duplicate pending baseline count. The dependable contract is **per-row acceptance**, with rejected rows remaining in the device queue. [Backend upload service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/StockTakeService/StockTakeService.cs) · [Mobile queue](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_take/providers/st_local_provider.dart)
+## Routes the phone calls that the API does not have
 
-The mobile payload includes a device-recorded `CreatedAt` and describes it as required. The checked backend create DTO has no `CreatedAt` field and the service stamps UTC time itself. If offline counts must retain their actual capture date, the deployed contract must be confirmed; this backend will store upload time instead. [Mobile payload](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_take/services/st_service.dart) · [Backend DTO](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/SCStockTakeDtos/SCStockTakeCreateDto.cs) · [Backend service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/StockTakeService/StockTakeService.cs)
+| Phone call | API | Effect |
+| --- | --- | --- |
+| `POST /Auth/auto-login` with `X-Session-Id`, `X-Refresh-Token` | `HEAD auto-login` behind a middleware that needs `AccessToken`/`RefreshToken`; no session id is ever returned | Auto login never runs. A cold start after the access token expires always needs a full login. See [[warehouse-mobile Feature - Authentication#App start]] |
+| `PUT /StockVerification/release` | No such route | Releasing records from the removed "take from server" flow always fails with `404` |
+| `GET /StockPickReturn/fetch-by-user` (needed, not called) | No such route | A return taken on one phone cannot be restored on another. Picking can |
 
-## Return-task recovery
+## Contracts that work but surprise
 
-The mobile picking provider can recover outbound picks already claimed on the server but not saved locally. Its own comment says return-task recovery needs a `StockPickReturn/fetch-by-user` route first. The checked return controller has no such route. An interrupted return `take` therefore has a different recovery path from an interrupted outbound pick. [Mobile provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_pick/providers/sp_local_provider.dart) · [Return controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockPickReturnController.cs)
+1. **Verification upload returns no number.** The API creates a `PACKCHK` document but returns no data, and its message shows the client's old number. Users find uploads by reference number. ([[warehouse-api Module - Stock Verification]])
+2. **Movement upload returns one object or a list,** depending on how many rows were sent. The phone handles both. ([[warehouse-api Module - Stock Movement]])
+3. **`409` means two things.** It is a token rotation when `x-new-access-token` is present, and a business conflict (Packing Check, Progress Tracker) otherwise. The phone checks the header and retries only rotations. Keep it that way. ([[warehouse-mobile - Architecture#Networking]])
+4. **Stock in and stock out depend on the screen.** From Stock Movement they move `Stock_Loc_Bin.[Movement Qty]`. From Stock Take the same rows do not. Both appear in movement history. ([[warehouse-api Module - Stock Take]])
+5. **Stock Take `records` holds counts only.** The phone always asks for entry type 1, so this matches, but any client asking for stock in or out gets nothing.
+6. **Stock Check history is empty for checks done on the phone.** The phone uploads status `C`; the API lists `P`. ([[warehouse-api Module - Stock Check]])
+7. **Empty self-generated stock checks** upload one by one but fail in "upload all", because the API's batch route requires at least one line. ([[warehouse-mobile Feature - Stock Check]])
+8. **Batch upload for picking and returns** exists on both sides but no screen uses it. The API versions are broken: picking skips the stock update and tracker, and returns crash after saving the first document.
 
-## Progress Tracker API
+## Identity and permission
 
-Mobile `PTService` calls `/api/ProgressTracker/status`, `/roles`, `/start`, `/end`, `/cancel`, `/force-release` and `/my-documents`. The checked backend has no `ProgressTrackerController` or matching service. The local `PTTaskSession` table is an activity mirror; it cannot grant a server lock. Treat the feature as an unverified cross-repo integration. [Mobile service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/progress_tracker/services/pt_service.dart) · [Backend controllers](https://github.com/LaiGreenstem/Warehouse-Application-Backend/tree/5a2600d/Controllers)
+- **Module access is enforced only in the app.** The dashboard hides modules the company does not subscribe to, but the API checks no module on any endpoint.
+- **Who did it.** Picking `take`, Packing Check and the Progress Tracker use the server session's Check By. Picking Return (`receiveBy`), Stock Check (`checkBy`/`takenBy`), Stock Take (`CheckBy`) and Stock Movement (`PickBy`) trust the name the phone sends.
+- **Progress Tracker `force-release`** has no permission check on the API and no button on the phone.
 
-## Session and configuration drift
+## Configuration
 
-- `ConnectionSessionService` declares an eight-hour idle timeout and validation/cleanup methods. Active middleware and controller paths do not call those methods. The implemented invariant is an in-memory tenant credential lookup keyed by access token; restarting the API loses it. [Session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs) · [Base controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/BaseController.cs)
-- Mobile `ApiConfig.isLocal` is currently `false`, despite the repository guide stating otherwise. Follow the code when diagnosing endpoint selection. [API config](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/constants/api_config.dart)
-- Backend `Program.cs` calls named CORS policies; no corresponding `AddCors` registration was found in the checked repository. This is a code-level concern, not a runtime test result. [Program](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Program.cs)
-- Mobile verification calls `StockVerification/start-check` as an optional stage action. The checked backend controller has no such action. [Mobile service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/services/sv_service.dart) · [Backend controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockVerificationController.cs)
-- The active middleware reads a JWT and checks its expiry, but does not call a signature-validation method in that path. `BaseController` still requires an exact access-token key in its session dictionary to open a tenant database. Review both boundaries when evaluating authentication; a parseable token is not the whole authorization check. [Middleware](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/Middleware/Middleware.cs) · [Base controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/BaseController.cs)
+- `ApiConfig.isLocal` is `true` on mobile `main`, pointing at a developer tunnel. Flip it before every release build.
+- The API keeps tenant sessions in memory. After an API restart, every phone gets `401` and must log in again, even with valid Cloud Verification tokens.
 
-## Integration checks with lasting value
+## Checks worth running against a live environment
 
-1. Compare every mobile service route with the API version actually deployed. This is especially important for Stock Take adjustments, Progress Tracker stages and verification's `start-check`.
-2. Exercise a full login with company/device selection and a protected warehouse lookup. This tests the Cloud Verification response, tenant credential and backend session as one chain.
-3. Take a picking or check document from one operator and try to take it from another. Confirm only one server claim succeeds, then verify local save and release/upload behavior.
-4. Upload a Stock Take batch containing one valid count and one same-day duplicate. Confirm the app removes only the accepted row and leaves the rejected row actionable.
-5. Expire an access token, issue concurrent requests and confirm that the refresh response includes both new-token headers, the app retries once, and the tenant session follows the new key.
+1. Log in with company choice, device remark and device approval, then call a protected lookup. This tests the Cloud Verification response, tenant credential and API session as one chain.
+2. Let the access token expire, then fire several requests at once. Expect one refresh, `409` with both new-token headers, one retry each, and the API session following the new key.
+3. Take the same picking document from two phones; only one should win. Then check the tracker shows PICK claimed by the winner.
+4. Upload a Stock Take batch with one valid and one invalid row. Only the valid row should leave the phone.
+5. Restart the API mid-shift and confirm phones recover with a clean re-login prompt.
 
-These notes describe two pinned repositories; they do not establish which backend version a live environment runs.
+These notes describe two repositories at pinned commits. They do not establish which build a live site runs.

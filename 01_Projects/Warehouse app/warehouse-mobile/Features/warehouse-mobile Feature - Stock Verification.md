@@ -10,7 +10,7 @@ Stock Verification (module code `WMA-SV`, prefix `SV`) checks that the goods pac
 
 Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile - Architecture]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
 
-Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
+Last checked against source: 2026-11-17 (mobile `15d7a74`, backend `f0db4dd`)
 
 ## What it does
 
@@ -30,7 +30,7 @@ Any operator whose account carries the `WMA-SV` module sees the tile; the app ap
 
 ## Screens
 
-Routes are registered in [route_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/constants/route_config.dart). Every SV page uses `SVScaffold` with a three-tab bottom bar: **My Verifications**, **Scanner**, **Verification History**.
+Routes are registered in [route_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/constants/route_config.dart). Every SV page uses `SVScaffold` with a three-tab bottom bar: **My Verifications**, **Scanner**, **Verification History**.
 
 | Screen | Route | Purpose |
 | --- | --- | --- |
@@ -47,10 +47,10 @@ Routes are registered in [route_config.dart](https://github.com/WeiYuanGreenStem
 
 | Provider | Kind | Holds |
 | --- | --- | --- |
-| `SVProvider` | `ChangeNotifierProxyProvider<UtilityProvider, SVProvider>` in [main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/main.dart) | Local main, detail, compare and combined records; `viewState` and `errorMessage`; current keyword and sort; a per-document compare-summary cache; `progressTrackerWarnings`. Uses `UtilityProvider` to load transaction types, reference options and document lines. The proxy's `update` keeps the previous instance, so the `UtilityProvider` captured at creation is reused for the app's life. |
+| `SVProvider` | `ChangeNotifierProxyProvider<UtilityProvider, SVProvider>` in [main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/main.dart) | Local main, detail, compare and combined records; `viewState` and `errorMessage`; current keyword and sort; a per-document compare-summary cache; `progressTrackerWarnings`. Uses `UtilityProvider` to load transaction types, reference options and document lines. The proxy's `update` keeps the previous instance, so the `UtilityProvider` captured at creation is reused for the app's life. |
 | `SVHistoryProvider` | `PagedListProvider<SCPackingMain>` | Server history pages; initial sort `documentDate` descending. |
 
-Repositories (GetIt lazy singletons, [injection_container.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/injection_container.dart)): `SCPackingMainRepository` (SQLite plus all remote calls), `SCPackingDetailRepository`, `SCPackingCompareRepository`. All three extend `GenericRepository<T>`.
+Repositories (GetIt lazy singletons, [injection_container.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/injection_container.dart)): `SCPackingMainRepository` (SQLite plus all remote calls), `SCPackingDetailRepository`, `SCPackingCompareRepository`. All three extend `GenericRepository<T>`.
 
 ## API calls
 
@@ -59,12 +59,15 @@ All calls go through `SVService` (`BaseApiService`, `AccessToken`/`RefreshToken`
 | Method | Route | Sent | Used for | Response handling |
 | --- | --- | --- | --- | --- |
 | GET | `/StockVerification/get-related-doc-main` | `Search` = transaction type (PK, PICKING, PICK LIST normalised to `PICK`), `filter1` = document number, `page=1`, `pageSize=100` | Related-document discovery | Paged list holding one object with `currentInvoice`, `invoiceList`, `pickingList`. Each entry's main is read from `invoiceMains`, `pickingMains`, `documentMain` or `main`. A missing type is inferred: source "picking" or prefix `PK`/`PICK` → `PICK`; "invoice" or prefix `INV` → `INV`. Empty data → current document only. `success=false` throws. |
-| PUT | `/StockVerification/start-check` | The `SCPackingMain` header JSON with every `transactionType` key removed | Claim Progress Tracker `CHECK` after Save Record | Failure only adds a warning snackbar ("Progress Tracker: CHECK not started"). **Route absent in the checked backend.** |
+| PUT | `/StockVerification/start-check` | The `SCPackingMain` header JSON with every `transactionType` key removed | Claim Progress Tracker `CHECK` after Save Record | Failure only adds a warning snackbar ("Progress Tracker: CHECK not started"). The API skips untracked documents silently. |
 | POST | `/StockVerification/upload` | One `SCPackingCombine`: `documentNo`, `scPackingMain`, `scPackingDetail[]`, `scPackingCompare[]` | Upload one verification, or a one-member group | `success=false` throws and the local copy stays. Success deletes the local main, detail and compare rows. The returned message is not shown, so the app never learns the `PACKCHK` number. |
 | POST | `/StockVerification/batch-upload` | Array of `SCPackingCombine` | Upload a group (2+ members) or **Upload All** | As above; all members are deleted locally only when the whole call succeeds. |
 | GET | `/StockVerification/history` | Paged query (`page`, `pageSize`, `search`, `sortBy=documentDate`, `sortAscending=false`) | History list | `PagedResponse<SCPackingMain>`. |
 | GET | `/StockVerification/detail-compare-by-docNo` | `search` = document number, `page=1`, `pageSize=1000` | Read-only detail page | Paged list wrapping one combine; the app picks the item whose `documentNo` matches, otherwise the first. |
-| PUT | `/ProgressTracker/cancel` (via `PTRepository`) | `documentNo`, `transactionType` (the source type stored locally), `stage=CHECK`, `confirmTakeOver=false` | Release `CHECK` when a local verification is deleted | Failure only warns ("Progress Tracker: CHECK not released"). Skipped when the local record has no transaction type. **Route absent in the checked backend.** |
+| PUT | `/ProgressTracker/cancel` (via `PTRepository`) | `documentNo`, `transactionType` (the source type stored locally), `stage=CHECK`, `confirmTakeOver=false` | Release `CHECK` when a local verification is deleted | Failure only warns ("Progress Tracker: CHECK not released"). Skipped when the local record has no transaction type. |
+| POST | `/StockVerification/check-status` | `[{ documentNo, transactionType }]` | Before creating, and to mark related documents | Any document whose CHECK stage is already complete is refused: "X has already completed the Check stage (by Y at Z)." Related-document lists show those entries as done. |
+| GET | `/StockVerification/reference-options` | `search` = type, `filter1` = keyword | Reference-number dropdown in the create form | Like `GetDocInfo`, plus a `checkCompleted` flag per document. Always fetched fresh, never cached. |
+| PUT | `/StockVerification/release` | `SCPackingMain` header | Release records taken under the removed "take from server" flow (`isAssigned`) | **No such route in the API: always `404`.** |
 | GET | `/Utility/GetDocTypes`, `/Utility/GetDocInfo`, `/Utility/GetDocInfoDetail` (via `UtilityProvider`) | Detail: `search` = transaction type, `filter1` = document number, `pageSize=500` | Transaction-type and reference dropdowns; expected lines | See [[warehouse-mobile Feature - Utility]] and [[warehouse-api Module - Utility Lookups]]. |
 | GET | `/Utility/getStockInfoBinControl`, `/Utility/getStock/{code}`, `/Utility/getAllBinShelf` | Stock and bin lookups | Line form type-ahead, validation, bin dropdown | Shared Utility widgets. |
 
@@ -77,7 +80,7 @@ Upload payload preparation (`_toUploadPayload`):
 
 ## Local storage
 
-Tables are created by [DatabaseHelper](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/database/database_helper.dart) in `warehouse.db` (schema version 9). The `group_id` and `group_order` columns arrived in the v2 migration. None of the three tables has a unique index; uniqueness is enforced in code.
+Tables are created by [DatabaseHelper](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/database/database_helper.dart) in `warehouse.db` (schema version 11). The `group_id` and `group_order` columns arrived in the v2 migration. None of the three tables has a unique index; uniqueness is enforced in code.
 
 | Table | Columns | Key used by code |
 | --- | --- | --- |
@@ -89,10 +92,10 @@ The local `document_no` is the **source document number** (the invoice or pick n
 
 ## Creating a verification
 
-`SVProvider.createVerification` ([source](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/providers/sv_provider.dart)):
+`SVProvider.createVerification` ([source](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/providers/sv_provider.dart)):
 
 1. Requires a transaction type and reference number. Normalises `PK`, `PICKING`, `PICK LIST` and `PICKLIST` to `PICK`.
-2. Refuses if any local main already has that document number: "Verification X already exists locally." There is no check against the server, so a document can be verified and uploaded more than once.
+2. Refuses if any local main already has that document number: "Verification X already exists locally." Since 2026-10 it also asks the server (`check-status`) and refuses a document whose Progress Tracker CHECK stage is already complete. A document not on the tracker, or on a site with the TV display off, can still be verified and uploaded more than once.
 3. Loads the document's lines through `UtilityProvider.loadDocumentInfoDetails` (`GetDocInfoDetail`, up to 500 rows).
 4. Builds one compare row per line that has a stock code or document number: `bill_qty` = line quantity, `pack_qty` = 0, status `Not Check`, plus description, bin and basket. No lines → "No document detail rows were returned for X."
 5. Builds the header. The reference number is copied into the field that matches the type: `SO`/`SALES ORDER` → `so_no`, `DO`/`DELIVERY ORDER` → `do_no`, `INV`/`INVOICE` → `inv_no`, `REC`/`GR`/`GOODS RECEIPT` → `gr_no`, `PK`/`PICK`/`PICK LIST`/`PICKING` → `pick_no`, `PICK RETURN`/`PICKRETURN`/`PICK RETURN NOTE`/`PICKRTN` → `pick_return_no`. `issue_by` comes from the signed-in user's `issueBy`.
@@ -149,7 +152,7 @@ There is **no completeness gate**: a verification with `Not Check`, `Partial Sup
 
 ## Scanning
 
-- **Document scan** (`SVScannerPage`, barcode mode). Accepted payloads:
+- **Document scan** (camera on `SVScannerPage`, or since 2026-11 a handheld trigger scan on My Verifications and the detail page). Both feed `sv_document_scan_import.dart`, which parses the payload, offers related documents to group, creates the task or tasks, and opens the result. A scan of a document that already exists locally opens it. Accepted payloads:
   - a URI or query string;
   - JSON;
   - inline `key:value`/`key=value` pairs;
@@ -157,6 +160,7 @@ There is **no completeness gate**: a verification with `Not Check`, `Partial Sup
 
   Type keys: `search`, `transactiontype`, `transaction_type`, `doctype`, `doc_type`, `type`. Number keys: `filter1`, `recno`, `rec_no`, `documentno`, `document_no`, `docno`, `document`, `doc`. A payload without both values returns to My Verifications with "Invalid scan format. Include transaction type (Search) and document number (filter1)."
 - **Line form**: the stock code and bin/shelf fields have their own scanner buttons (`StockTextField`, `BinShelfDropdown`); a scanned stock fills the description and a default bin from the Utility lookup.
+- **OCR** (redesigned 2026-10 around stock-code spellings): text scans go through the selection sheet described in [[warehouse-mobile Feature - Scanner#Text (OCR) behaviour]], and the result is matched against the document's stock codes.
 - **Quick scan +1** (`ScannerPage` with camera/text switching, `popAfterScan: false`): scans are queued and applied one at a time; a refused scan plays the warning sound (`457c60d`). On exit a snackbar reports added and ignored counts.
 
 See [[warehouse-mobile Feature - Scanner]] for the shared scanner.
@@ -171,7 +175,7 @@ See [[warehouse-mobile Feature - Scanner]] for the shared scanner.
 
 ## Gotchas and known issues
 
-- **`start-check` and `ProgressTracker/cancel` do not exist** in backend `5a2600d`. Every save and delete therefore shows a Progress Tracker warning against that backend. The backend `CheckProgressService.EndOnUploadAsync` named in commit `177d182` is also absent from the checked repository. See [[Warehouse app - Integration Gaps]].
+- `start-check`, `check-status`, `reference-options` and `ProgressTracker/cancel` all exist in API `f0db4dd`, and upload completes CHECK on the server (`CheckProgressService.EndOnUploadAsync`). They were missing only from the stale checkout read on 2026-11-16. The legacy `release` call is the remaining dead route. See [[Warehouse app - Integration Gaps]].
 - **Claim and release address different keys.** Start sends the header and expects the server to resolve the tracker row from the reference fields; cancel sends the local `document_no` plus the source `transaction_type`. If the server resolves the two differently, a released CHECK stays locked.
 - **The `PACKCHK` number never reaches the device.** The backend's success message is built before the running number is assigned, and the app discards it anyway. Users find uploads in History by reference number.
 - **History search** on the backend matches document number, transaction type, SO No, DO No, customer code/name and supplier name, but **not** Inv No, GR No or Pick No. Searching history for an invoice or pick number therefore misses most verifications.
@@ -184,17 +188,16 @@ See [[warehouse-mobile Feature - Scanner]] for the shared scanner.
 
 ## Open questions
 
-- Which backend build serves `start-check` and `ProgressTracker/*`, and does its upload really complete `CHECK`?
 - Should a verification with unchecked or wrong-stock rows be uploadable?
 - Should the app block re-verifying a document that already has an uploaded `PACKCHK`?
 - Is the email invite (backend `invite-user-notification-by-email`, MQTT topics) meant to be wired into the app, for example for a TV display?
 
 ## Source
 
-- [stock_verification feature](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5/lib/features/stock_verification)
-- [sv_provider.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/providers/sv_provider.dart)
-- [sv_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/services/sv_service.dart)
-- [sv_scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/presentation/pages/sv_scanner_page.dart)
-- [sv_related_doc_main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/models/sv_related_doc_main.dart)
-- [sc_packing_compare_summary.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/models/sc_packing_compare_summary.dart)
-- Backend: [StockVerificationController.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockVerificationController.cs) · [StockVerificationService.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/StockVerificationService/StockVerificationService.cs) · [SCPackingMainRepository.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Repositories/SCPackingMainRepository/SCPackingMainRepository.cs)
+- [stock_verification feature](https://github.com/WeiYuanGreenStem/warehouse_application/tree/15d7a74/lib/features/stock_verification)
+- [sv_provider.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/providers/sv_provider.dart)
+- [sv_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/services/sv_service.dart)
+- [sv_scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/presentation/pages/sv_scanner_page.dart)
+- [sv_related_doc_main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/models/sv_related_doc_main.dart)
+- [sc_packing_compare_summary.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/models/sc_packing_compare_summary.dart)
+- Backend: [StockVerificationController.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Controllers/StockVerificationController.cs) · [StockVerificationService.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Services/StockVerificationService/StockVerificationService.cs) · [SCPackingMainRepository.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Repositories/SCPackingMainRepository/SCPackingMainRepository.cs)

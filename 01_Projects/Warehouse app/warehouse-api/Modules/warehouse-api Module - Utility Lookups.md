@@ -8,7 +8,7 @@ status: active
 
 Read-only lookups every other screen needs: stock codes and barcodes, locations, bins, stock balances by location and bin, mobile users, and a generic "find any document by type and number" search across eight legacy document tables. Nothing here writes. Stock balance lookups depend on the company's **bin control** setting (`Company.[Shelf Qty Control]`), which is cached on the session at login as `BinControl`.
 
-Related: [[warehouse-api]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Information and Scanning]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Stock Information]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

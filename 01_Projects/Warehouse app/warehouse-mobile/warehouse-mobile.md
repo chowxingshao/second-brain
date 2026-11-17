@@ -1,34 +1,79 @@
 ---
 created: 2026-11-16
 status: active
-tags: [warehouse, mobile, flutter]
+tags: [warehouse, warehouse-mobile, flutter, repo]
 ---
 
 # warehouse-mobile
 
-[Git repository](https://github.com/WeiYuanGreenStem/warehouse_application) · Source checked at `c26b8a5` on 2026-11-16. This Flutter app serves warehouse operators through task lists, scanners, local work queues, uploads and server history. It talks to [[warehouse-api]] for tenant data and indirectly to [[Cloud Verification]] through backend authentication. Related: [[Warehouse app]], [[Warehouse app - Core Workflows]].
+The Flutter handheld app warehouse operators use for picking, returns, stock checks, verification, packing checks, stock movement, stock take, stage tracking and stock and document lookups. It is a client of [[warehouse-api]], which forwards login to [[Cloud Verification]]. Claimed work is kept in SQLite so operators can keep scanning through weak Wi-Fi, then upload explicitly. It supports camera, OCR and hardware scanners, prints to Bluetooth thermal printers, and runs in English, Bahasa Melayu and Simplified Chinese. The app code is `WMA`.
 
-## Start here
+Related: [[Warehouse app]] · [[warehouse-api]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]] · [[Flutter]] · [[Mobile Release]]
 
-[[warehouse-mobile - Architecture]] explains startup, networking, state and SQLite. Feature notes follow the durable operator workflow rather than screen-by-screen implementation:
+**Repository**: https://github.com/WeiYuanGreenStem/warehouse_application (vault name `warehouse-mobile`)
 
-| Feature | Note |
+Last checked against source: 2026-11-17, at commit `15d7a74` on `main` (2026-11-04). Written from the code. Nothing was built or run.
+
+## At a glance
+
+| | |
 | --- | --- |
-| Login and session | [[warehouse-mobile Feature - Authentication]] |
-| Picking and returns | [[warehouse-mobile Feature - Picking and Returns]] |
-| Stock check | [[warehouse-mobile Feature - Stock Check]] |
-| Stock verification | [[warehouse-mobile Feature - Stock Verification]] |
-| Stock movement | [[warehouse-mobile Feature - Stock Movement]] |
-| Stock take | [[warehouse-mobile Feature - Stock Take]] |
-| Information and scanning | [[warehouse-mobile Feature - Information and Scanning]] |
-| Progress Tracker | [[warehouse-mobile Feature - Progress Tracker]] |
+| Stack | Flutter (Dart `^3.12`), Provider, GetIt, `http`, sqflite, Firebase Messaging, ML Kit, `mobile_scanner` |
+| Version | `2.3.1+41` |
+| App id | `my.com.greenstem.warehouseApp` (Android and iOS) |
+| Code size | About 70,000 lines in `lib/`, 15 feature folders |
+| Tests | 52 files; no CI |
+| Release | By hand; `isLocal` must be flipped to `false` first |
 
-## What persists
+## Notes
 
-SQLite holds claimed picking/return/check documents, verification drafts, stock take entries and Progress Tracker activity rows. Token/user data is stored through the app's authentication storage. The current stock movement pending list is only an in-memory provider collection. Server history is fetched remotely; it is not the same thing as the pending local list. [Database helper](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/database/database_helper.dart) · [Movement provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/providers/sm_provider.dart)
+| Note | Covers |
+| --- | --- |
+| [[warehouse-mobile - Architecture]] | Slices, startup, networking and token rotation, SQLite schema, storage, notifications, theming, build |
+| [[warehouse-mobile Feature - Authentication]] | Login steps, device id, app start, biometrics, password reset |
+| [[warehouse-mobile Feature - Dashboard]] | Module list and codes |
+| [[warehouse-mobile Feature - Picking and Returns]] | Claim, pick, Quick Add, reconcile, printing |
+| [[warehouse-mobile Feature - Stock Check]] | Issued and self-generated checks |
+| [[warehouse-mobile Feature - Stock Verification]] | Phone-built verification, grouping, compare, CHECK stage |
+| [[warehouse-mobile Feature - Packing Check]] | VB6-created jobs checked by scanning a checklist |
+| [[warehouse-mobile Feature - Stock Movement]] | In/out queue and history |
+| [[warehouse-mobile Feature - Stock Take]] | Counts and in/out during a count |
+| [[warehouse-mobile Feature - Progress Tracker]] | Scan-driven stage start and end |
+| [[warehouse-mobile Feature - Stock Information]] | Stock by location and bin |
+| [[warehouse-mobile Feature - Document Information]] | Any document by type and number |
+| [[warehouse-mobile Feature - Scanner]] | Camera, OCR and hardware scanning |
+| [[warehouse-mobile Feature - Bluetooth Printer]] | Thermal printing as images |
+| [[warehouse-mobile Feature - Utility]] | Shared lookups, pickers, OCR-tolerant stock codes |
+| [[warehouse-mobile Feature - Settings]] | Profile and device preferences |
 
-## Boundaries
+## How to run
 
-Feature services call the warehouse API through `BaseApiService`; repositories combine remote operations and SQLite CRUD; `ChangeNotifier` providers coordinate app state and screens. GetIt registers dependencies and `MultiProvider` exposes the providers. Firebase messaging, scanning, biometrics and Bluetooth printing assist the operator, but the core business contract is still claim/capture, work and upload. [DI](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/injection_container.dart) · [App startup](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/main.dart)
+```bash
+flutter pub get
+flutter run
+flutter test
+dart run build_runner build --delete-conflicting-outputs   # after editing a JSON model
+```
 
-The mobile code contains Progress Tracker and Stock Take behavior beyond the older repository guide. It also expects several routes absent from the checked backend. See [[Warehouse app - Integration Gaps]] before describing those as deployed behavior.
+`lib/core/constants/api_config.dart` chooses the API: `isLocal = true` uses a developer tunnel URL, `false` the production API.
+
+## Possible issues
+
+Found by reading the code on 2026-11-17. None was confirmed by running the app.
+
+1. `isLocal = true` on `main`; a release built without flipping it talks to a developer machine.
+2. Auto login never works (contract mismatch with the API), so a cold start after the access token expires needs a full login.
+3. The plain password is kept in secure storage for "remember me" and biometric login.
+4. Stock movement entries live only in memory and are lost on restart.
+5. The phone calls `PUT /StockVerification/release`, which the API does not have.
+6. Returns cannot be restored on another phone; there is no return `fetch-by-user`.
+7. "Upload all" fails for an empty self-generated stock check.
+8. Settings' push-notification switch and FAQs are placeholders.
+
+See [[Warehouse app - Integration Gaps]] for the cross-repo list.
+
+## Open questions
+
+- Is the `dio`/`mqtt_client` dependency left for a planned feature (an MQTT verification invite exists on a branch)?
+- Will Packing Check replace Stock Verification on sites that have both?
+- Should the stock movement queue move to SQLite like Stock Take?
