@@ -8,7 +8,7 @@ status: active
 
 Stock Movement (module code `WMA-SM`) lets an operator log ad-hoc **Stock In** and **Stock Out** entries for one stock code at one bin, collect them in an upload queue, and post them to the server, which numbers each entry and writes one `sc_stock_movement` row per entry. There is no server document to claim: every entry is new. The queue lives **only in provider memory**, so it does not survive an app restart. Business rules, the running number and the bin-registration side effect are in [[warehouse-api Module - Stock Movement]].
 
-Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Take]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-mobile]] · [[Warehouse Management]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Take]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse Management - Core Workflows]] · [[Warehouse Management - Integration Gaps]]
 
 Last checked against source: 2026-11-17 (mobile `15d7a74`, backend `f0db4dd`)
 

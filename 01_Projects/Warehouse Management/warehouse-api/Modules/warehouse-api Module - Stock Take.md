@@ -8,7 +8,7 @@ status: active
 
 Stock Take uploads physical counts per stock, location and bin, plus stock that moved in or out while the count was running. Counts go to `SC_Stock_Take_Adhoc`. Stock in and stock out during the count go to `sc_stock_movement` with `StkMove` numbers, the same table as [[warehouse-api Module - Stock Movement|Stock Movement]]. Each row is validated alone and reported back alone, so one bad row never fails the batch. The old `SC_Stock_Take` table and its once-per-day duplicate rule were removed in 2026-09/10.
 
-Related: [[warehouse-api]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Stock Take]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Stock Take]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

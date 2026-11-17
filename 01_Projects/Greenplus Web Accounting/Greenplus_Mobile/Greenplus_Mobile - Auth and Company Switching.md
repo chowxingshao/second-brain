@@ -22,7 +22,7 @@ Secure storage keeps tokens and remembered credentials. Profile data supplies th
 
 The repository's [security guide](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873/docs/06-security-and-auth.md) still calls the interactive picker a placeholder. The current source implements it; follow the sheet and company-list data source rather than that older description.
 
-This is Greenplus's own OAuth/session flow through [[Greenplus Web Accounting]]'s backend. It is different from [[Despatch - Cloud Verification Integration]], where Despatch proxies login through Cloud Verification.
+This is Greenplus's own OAuth/session flow through [[Greenplus Web Accounting]]'s backend. It is different from [[Despatch Management - Cloud Verification Integration]], where Despatch proxies login through Cloud Verification.
 
 ## Session lifecycle
 

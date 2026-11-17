@@ -8,7 +8,7 @@ status: active
 
 The Progress Tracker follows each outbound document through four stages: **PICK → CHECK → PACK → DESPATCH**. It feeds the warehouse TV display. A worker scans a document, sees each stage's state, and starts or ends the stage they are assigned to. Every write is a guarded SQL `UPDATE` on one row of `dbo.SC_PICK_DESPATCH_TV`, so the stage order and the one-holder-per-stage lock hold even when two phones act at once. [[warehouse-api Module - Picking|Picking]] drives PICK and [[warehouse-api Module - Stock Verification|Stock Verification]] drives CHECK automatically. PACK and DESPATCH are driven from the tracker screen. Added 2026-08-24, reworked through 2026-11-14.
 
-Related: [[warehouse-api]] · [[warehouse-api Module - Picking]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Picking]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[Warehouse Management - Integration Gaps]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

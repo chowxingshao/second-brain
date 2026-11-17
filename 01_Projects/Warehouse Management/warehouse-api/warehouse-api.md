@@ -8,7 +8,7 @@ tags: [warehouse, warehouse-backend, dotnet, repo]
 
 The ASP.NET Core 8 API behind the [[warehouse-mobile]] handheld app. It lets warehouse operators pick, receive returns, check, verify, move and count stock against a customer's existing VB6-era SQL Server database, and tracks each outbound document through pick → check → pack → despatch for the warehouse TV display. Login is delegated to [[Cloud Verification]], which also tells the API which tenant database to open.
 
-Related: [[Warehouse app]] · [[warehouse-mobile]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] · [[Backend]]
+Related: [[Warehouse Management]] · [[warehouse-mobile]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] · [[Backend]]
 
 **Repository**: https://github.com/LaiGreenstem/Warehouse-Application-Backend
 

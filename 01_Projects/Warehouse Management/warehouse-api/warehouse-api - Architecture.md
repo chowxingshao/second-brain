@@ -8,7 +8,7 @@ tags: [warehouse, warehouse-backend, architecture]
 
 An ASP.NET Core 8 Web API over the customer's own legacy SQL Server databases, which the VB6 desktop system also uses. There is no database of its own and no connection string in config. Each request reaches its tenant database through an in-memory session created at login. Controllers run their work through a few helpers in `BaseController` that open a fresh EF Core context, catch exceptions and wrap the result in one response envelope. Repositories are stateless and receive the context as a parameter.
 
-Related: [[warehouse-api]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[warehouse-mobile - Architecture]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[warehouse-mobile - Architecture]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

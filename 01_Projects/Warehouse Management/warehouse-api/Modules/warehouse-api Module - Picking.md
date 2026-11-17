@@ -8,7 +8,7 @@ status: active
 
 Picking lets a warehouse operator claim an outbound picking document (a job order, "JO"), pick its lines on the phone, and upload the picked quantities. The server sets the final status (Complete, Partial or No Stock) from the uploaded lines. A single upload also adjusts stock through a legacy stored procedure. Claim, release and upload also drive the PICK stage of the [[warehouse-api Module - Progress Tracker|Progress Tracker]] on sites that have the TV display switched on. Tables: `AR_PICKING_Main_tbl` and `AR_PICKING_Detail_tbl`. Any signed-in mobile user of the tenant with a Check By code can call every endpoint.
 
-Related: [[warehouse-api]] · [[warehouse-api - Architecture]] · [[warehouse-api Module - Picking Return]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Picking and Returns]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api - Architecture]] · [[warehouse-api Module - Picking Return]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Picking and Returns]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

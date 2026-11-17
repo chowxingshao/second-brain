@@ -8,7 +8,7 @@ status: active
 
 Physical stock counting per stock code, location and bin, plus stock that moves in or out while the count is running. The operator queues entries on the phone; they are saved in SQLite, so the queue survives a restart. The operator then uploads one, a selection or all. The server answers per row, and only rows it accepted leave the queue. A search screen lists counts already uploaded.
 
-Related: [[warehouse-mobile]] · [[warehouse-api Module - Stock Take]] · [[warehouse-mobile Feature - Stock Movement]] · [[warehouse-mobile Feature - Utility]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-mobile]] · [[warehouse-api Module - Stock Take]] · [[warehouse-mobile Feature - Stock Movement]] · [[warehouse-mobile Feature - Utility]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `15d7a74`.
 

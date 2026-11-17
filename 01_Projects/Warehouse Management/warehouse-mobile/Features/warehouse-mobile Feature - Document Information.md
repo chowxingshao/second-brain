@@ -8,7 +8,7 @@ status: active
 
 Document Information (module code `WMA-DI`, feature prefix `DI`) lets an operator open any of eight legacy document types (sales order, delivery order, invoice, stock receive, stock transfer, PO receive, picking, purchase invoice), list documents of that type, open one document's stock lines, and tick the lines off as a **paper-free check**. The tick marks and remarks are a device-only convenience: nothing is uploaded, nothing on the server changes, and the progress expires at midnight. The feature only reads server data through three `Utility` routes.
 
-Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Information]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-mobile]] · [[Warehouse Management]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Information]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse Management - Integration Gaps]]
 
 Last checked against source: 2026-11-17 (mobile `15d7a74`, backend `f0db4dd`)
 

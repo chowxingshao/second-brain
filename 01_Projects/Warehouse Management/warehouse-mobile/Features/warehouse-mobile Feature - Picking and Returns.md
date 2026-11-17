@@ -8,7 +8,7 @@ status: active
 
 The `stock_pick` slice covers two jobs that share screens: **Pick List** (outbound picking jobs, `AR_PICKING` tables) and **Pick Return** (goods coming back, `SC_Tagging` tables). An operator claims a document from the server list, and its header and lines are saved to SQLite. The operator then picks line by line or with **Quick Add** scanning into baskets, optionally prints pick sheets and labels, and uploads. The server sets the final status; the phone deletes its local copy after a successful upload.
 
-Related: [[warehouse-mobile]] · [[warehouse-api Module - Picking]] · [[warehouse-api Module - Picking Return]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Bluetooth Printer]] · [[warehouse-mobile Feature - Progress Tracker]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-mobile]] · [[warehouse-api Module - Picking]] · [[warehouse-api Module - Picking Return]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Bluetooth Printer]] · [[warehouse-mobile Feature - Progress Tracker]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `15d7a74`.
 

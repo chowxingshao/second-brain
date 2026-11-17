@@ -8,7 +8,7 @@ tags: [warehouse, warehouse-mobile, flutter, repo]
 
 The Flutter handheld app warehouse operators use for picking, returns, stock checks, verification, packing checks, stock movement, stock take, stage tracking and stock and document lookups. It is a client of [[warehouse-api]], which forwards login to [[Cloud Verification]]. Claimed work is kept in SQLite so operators can keep scanning through weak Wi-Fi, then upload explicitly. It supports camera, OCR and hardware scanners, prints to Bluetooth thermal printers, and runs in English, Bahasa Melayu and Simplified Chinese. The app code is `WMA`.
 
-Related: [[Warehouse app]] · [[warehouse-api]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]] · [[Flutter]] · [[Mobile Release]]
+Related: [[Warehouse Management]] · [[warehouse-api]] · [[Warehouse Management - Core Workflows]] · [[Warehouse Management - Integration Gaps]] · [[Flutter]] · [[Mobile Release]]
 
 **Repository**: https://github.com/WeiYuanGreenStem/warehouse_application (vault name `warehouse-mobile`)
 
@@ -70,7 +70,7 @@ Found by reading the code on 2026-11-17. None was confirmed by running the app.
 7. "Upload all" fails for an empty self-generated stock check.
 8. Settings' push-notification switch and FAQs are placeholders.
 
-See [[Warehouse app - Integration Gaps]] for the cross-repo list.
+See [[Warehouse Management - Integration Gaps]] for the cross-repo list.
 
 ## Open questions
 

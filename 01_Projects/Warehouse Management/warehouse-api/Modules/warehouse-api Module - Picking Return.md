@@ -8,7 +8,7 @@ status: active
 
 Picking Return lets an operator claim a goods-return document (stock coming back to the warehouse), count what was received on the phone, and upload the received quantities. It mirrors [[warehouse-api Module - Picking|Picking]] almost line for line, on the tables `SC_Tagging_Main` and `SC_Tagging_Detail`. Two differences: the claim field is `ReceiveBy`, and an upload changes no stock balance. It has no Progress Tracker stage. Any signed-in mobile user of the tenant can call every endpoint.
 
-Related: [[warehouse-api]] · [[warehouse-api Module - Picking]] · [[warehouse-mobile Feature - Picking and Returns]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Picking]] · [[warehouse-mobile Feature - Picking and Returns]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14). This controller has not changed since 2026-08.
 
@@ -28,7 +28,7 @@ Route prefix `api/StockPickReturn`.
 | `PUT upload` | Submit one counted return | `{ main, detail[] }` | Yes |
 | `PUT batch-upload` | Submit several returns | list of `{ main, detail[] }` | Service method exists, no screen calls it |
 
-There is no `fetch-by-user` here. The mobile code notes that restoring a phone's taken returns needs one (see [[Warehouse app - Integration Gaps]]).
+There is no `fetch-by-user` here. The mobile code notes that restoring a phone's taken returns needs one (see [[Warehouse Management - Integration Gaps]]).
 
 ## Status
 

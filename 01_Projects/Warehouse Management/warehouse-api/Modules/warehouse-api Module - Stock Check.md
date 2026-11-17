@@ -8,7 +8,7 @@ status: active
 
 Stock Check records a physical check of what sits in a location and bin. A supervisor can issue a check document from the desktop system for an operator to take, or the operator can create a new one on the phone. Either way the phone uploads the counted lines, and the server stores them as a completed check. Lines can add stock codes that were not on the original document. Tables: `SC_Check_Pre_Main` (with the database trigger `TG_SCCheck_MobileInsert`) and `SC_Check_Pre_Detail`. Nothing here changes stock balances.
 
-Related: [[warehouse-api]] · [[warehouse-api - Architecture]] · [[warehouse-mobile Feature - Stock Check]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api - Architecture]] · [[warehouse-mobile Feature - Stock Check]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14). This controller has not changed since 2026-08.
 

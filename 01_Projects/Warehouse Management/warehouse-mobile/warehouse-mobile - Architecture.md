@@ -8,7 +8,7 @@ tags: [warehouse, warehouse-mobile, flutter, architecture]
 
 How the Flutter handheld app is built below the screens: feature slices, startup and dependency injection, networking and token refresh, local SQLite, storage, notifications, navigation, theming and testing. The app is a thin client for [[warehouse-api]]. It keeps a local working set of claimed documents so operators can keep scanning through patchy warehouse Wi-Fi, then uploads explicitly.
 
-Related: [[warehouse-mobile]] · [[warehouse-api - Architecture]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[Warehouse app - Core Workflows]] · [[Flutter]]
+Related: [[warehouse-mobile]] · [[warehouse-api - Architecture]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[Warehouse Management - Core Workflows]] · [[Flutter]]
 
 Last checked against source: 2026-11-17, commit `15d7a74` on `main` (2026-11-04).
 

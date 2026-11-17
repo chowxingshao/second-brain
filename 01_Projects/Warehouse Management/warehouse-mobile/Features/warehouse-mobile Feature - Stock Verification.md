@@ -8,7 +8,7 @@ status: active
 
 Stock Verification (module code `WMA-SV`, prefix `SV`) checks that the goods packed for an invoice or picking document match what the document bills. The operator picks or scans a source document, the app downloads its lines as **expected quantities**, the operator scans or types what is actually in the box, and the app compares the two line by line. Everything is built and edited in local SQLite; one upload sends header, checked lines and the comparison to the backend, which stores them as a new `PACKCHK` document. Several related documents for the same customer can be grouped into one task. Saving a verification also claims the Progress Tracker `CHECK` stage for the source document.
 
-Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile - Architecture]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-mobile]] · [[Warehouse Management]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile - Architecture]] · [[Warehouse Management - Core Workflows]] · [[Warehouse Management - Integration Gaps]]
 
 Last checked against source: 2026-11-17 (mobile `15d7a74`, backend `f0db4dd`)
 
@@ -175,7 +175,7 @@ See [[warehouse-mobile Feature - Scanner]] for the shared scanner.
 
 ## Gotchas and known issues
 
-- `start-check`, `check-status`, `reference-options` and `ProgressTracker/cancel` all exist in API `f0db4dd`, and upload completes CHECK on the server (`CheckProgressService.EndOnUploadAsync`). They were missing only from the stale checkout read on 2026-11-16. The legacy `release` call is the remaining dead route. See [[Warehouse app - Integration Gaps]].
+- `start-check`, `check-status`, `reference-options` and `ProgressTracker/cancel` all exist in API `f0db4dd`, and upload completes CHECK on the server (`CheckProgressService.EndOnUploadAsync`). They were missing only from the stale checkout read on 2026-11-16. The legacy `release` call is the remaining dead route. See [[Warehouse Management - Integration Gaps]].
 - **Claim and release address different keys.** Start sends the header and expects the server to resolve the tracker row from the reference fields; cancel sends the local `document_no` plus the source `transaction_type`. If the server resolves the two differently, a released CHECK stays locked.
 - **The `PACKCHK` number never reaches the device.** The backend's success message is built before the running number is assigned, and the app discards it anyway. Users find uploads in History by reference number.
 - **History search** on the backend matches document number, transaction type, SO No, DO No, customer code/name and supplier name, but **not** Inv No, GR No or Pick No. Searching history for an invoice or pick number therefore misses most verifications.

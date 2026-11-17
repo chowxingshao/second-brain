@@ -8,7 +8,7 @@ status: active
 
 Counting what actually sits in one location and bin. There are two ways in: take a check a supervisor issued from the desktop system, or start a **self-generated** check on the phone for any location and bin. Either way the operator enters the counted quantity per stock code, can add stock found in the bin that was not listed, and uploads. Taken and self-generated checks live in SQLite until upload succeeds.
 
-Related: [[warehouse-mobile]] · [[warehouse-api Module - Stock Check]] · [[warehouse-mobile Feature - Utility]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-mobile]] · [[warehouse-api Module - Stock Check]] · [[warehouse-mobile Feature - Utility]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `15d7a74`.
 

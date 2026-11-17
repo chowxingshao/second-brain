@@ -8,7 +8,7 @@ status: active
 
 Stock Verification checks a packed order against its source document, usually an invoice, before it leaves. The phone builds the whole verification locally: the header, the lines it scanned and an expected-versus-scanned comparison. It then uploads all three, and the server stores them under a new `PACKCHK` number in `SC_Packing_Main`, `SC_Packing_Detail` and `SC_Packing_Compare`. Verification also owns the CHECK stage of the [[warehouse-api Module - Progress Tracker|Progress Tracker]]: creating a verification starts CHECK, uploading it ends CHECK. A newer server-driven variant of the same tables, where VB6 creates the jobs, is [[warehouse-api Module - Packing Check]].
 
-Related: [[warehouse-api]] · [[warehouse-api Module - Packing Check]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Stock Verification]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Packing Check]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Stock Verification]] · [[Warehouse Management - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
