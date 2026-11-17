@@ -84,7 +84,7 @@ The auth middleware writes its own `401`, `403` and `409` responses before any c
 
 ## Deployment
 
-The production settings point at an IIS site (`DespatchAppAPI` under `inetpub`) and the hosts `dispatched-api.onlinestar.com.my` and `dispatched-web.onlinestar.com.my`. The Production CORS policy names the `greenstem.com.my` hosts instead. There is no pipeline; deployment is by hand.
+The production settings point at an IIS site named `DespatchAppAPI` and the hosts `dispatched-api.onlinestar.com.my` and `dispatched-web.onlinestar.com.my`. The Production CORS policy names the `greenstem.com.my` hosts instead. There is no pipeline; deployment is by hand.
 
 ## Known issues
 
