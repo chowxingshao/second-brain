@@ -1,49 +1,137 @@
 ---
 created: 2026-11-16
 status: active
-tags: [warehouse, backend, architecture]
+tags: [warehouse, warehouse-backend, architecture]
 ---
 
 # Warehouse-Application-Backend - Architecture
 
-This API layers HTTP controllers over warehouse services/repositories and creates a tenant SQL Server context for each request. Related: [[Warehouse-Application-Backend]], [[Warehouse-Application-Backend - Authentication and Tenant Sessions]], [[warehouse_application - Architecture]].
+An ASP.NET Core 8 Web API over the customer's own legacy SQL Server databases, which the VB6 desktop system also uses. There is no database of its own and no connection string in config. Each request reaches its tenant database through an in-memory session created at login. Controllers run their work through a few helpers in `BaseController` that open a fresh EF Core context, catch exceptions and wrap the result in one response envelope. Repositories are stateless and receive the context as a parameter.
+
+Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend - Authentication and Tenant Sessions]] · [[warehouse_application - Architecture]] · [[Warehouse app - Core Workflows]]
+
+Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
+
+Source: [Program.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Program.cs) · [BaseController](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Controllers/BaseController.cs) · [ApplicationDbContext](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Context/ApplicationDbContext.cs) · [DbContextFactory](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Services/DbContextFactory/DbContextFactory.cs) · [RunningNumberService](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Services/VB6RunningNumberService/RunningNumberService.cs) · [QueryableExtension](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Extensions/QueryableExtension.cs) · [repo CLAUDE.md](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/CLAUDE.md)
+
+## Stack
+
+| Piece | Version / choice |
+| --- | --- |
+| Runtime | .NET 8 (`net8.0`) |
+| Data access | EF Core 9.0.10 (SQL Server) for most work; Dapper 2.1 for stored procedures and running numbers |
+| Mapping | AutoMapper 12, profiles in `MapperProfile/`, registered from all loaded assemblies |
+| HTTP to Cloud Verification | Typed `HttpClient` with Polly retry (3 tries, exponential backoff) |
+| Logging | Serilog: console for everything, a JSON file for user actions |
+| API docs | Swashbuckle, Swagger UI on in every environment |
+| Tests | None. No test project |
+| CI/CD | None. `.github/` holds no workflow |
+
+Local URLs: `http://localhost:5005` and `https://localhost:7097` (IIS Express `11617`). Without `ASPNETCORE_ENVIRONMENT` the app runs as Production.
+
+## Folder layout
+
+| Folder | Holds |
+| --- | --- |
+| `Controllers/` | 11 controllers, all extending `BaseController` |
+| `Services/` | Domain logic per module, session store, context factory, Cloud Verification client, running numbers, tracker, middleware, log compression |
+| `Repositories/` | One interface + class per table; every method takes `ApplicationDbContext` first |
+| `Models/` | EF entities mapped to legacy table and column names (`[Table]`, `[Column("Pick By")]`) |
+| `Dtos/` | Request and response shapes per entity (`*ReadDto`, `*CreateDto`, `*UpdateDto`), shared paging DTOs |
+| `Context/` | `ApplicationDbContext` and model-builder extensions for picking and stock check |
+| `Enums/` | Status codes and helpers (`PickingOption`, `ProgressStage`, `StockMovementActionType`, `DocType`) |
+| `Filters/` | `UserActionLogFilter` |
+| `docs/` | Design specs, tenant upgrade SQL, test-data SQL, `.http` samples |
 
 ## Request path
 
 ```text
-Flutter request + AccessToken/RefreshToken headers
-  → token middleware (refresh on expiry)
-  → controller / BaseController
-  → access-token session lookup → tenant database credential
-  → DbContextFactory → ApplicationDbContext
-  → repository/service → legacy SQL Server tables
-  → ApiResponseDto or PagedResponseDto
+Phone request (AccessToken + RefreshToken headers)
+  → Middleware: refresh when the JWT has expired (409 + new tokens)
+  → Controller action → BaseController.ExecuteAsync / ExecutePagedAsync
+      → CreateDbContext(): session lookup by AccessToken → tenant credential
+      → DbContextFactory → new ApplicationDbContext (retry ×3, compat level 120)
+      → repository / service → legacy tables, views, stored procedures
+  → ApiResponseDto { success, message, data, statusCode }
 ```
 
-`Program.cs` registers controllers, AutoMapper, Swagger, Serilog action logging, repositories, domain services, singleton session and context-factory services, and a typed Cloud Verification HTTP client with retries. `BaseController.CreateDbContext()` uses the `AccessToken` request header to find the credential and creates/disposes a context in each execute helper. There is no one global tenant context. [Program](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Program.cs) · [Base controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/BaseController.cs)
+The context factory sets SQL Server **compatibility level 120**. The tenant databases run below SQL Server 2016, which has no `OPENJSON`. Without this, EF Core 9 turns `list.Contains(x)` into `OPENJSON` and fails with "Incorrect syntax near '$'".
 
-## Database model
+## Response envelope and errors
 
-`ApplicationDbContext` maps existing warehouse tables such as `ARPickingMainTbl`/`ARPickingDetailTbl`, `SCTaggingMain`/`SCTaggingDetail`, `SCCheckPreMain`/`SCCheckPreDetail`, packing main/detail/compare, movement and stock take. Keep legacy table and composite-key relationships in view when changing repository queries. The factory configures SQL Server retries and compatibility level 120 because the warehouse databases use an older SQL compatibility level that cannot run EF's `OPENJSON` collection translation. [EF context](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Context/ApplicationDbContext.cs) · [Context factory](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/DbContextFactory/DbContextFactory.cs)
+Every helper returns `ApiResponseDto<T>`. Paged calls return `PagedResponseDto<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`) with the message `Page n of m — k total record(s)`. Null fields are left out of the JSON, and enums serialise as strings.
 
-| Record family | Primary role | Key shape in EF |
-| --- | --- | --- |
-| `ARPickingMainTbl` / `ARPickingDetailTbl` | Outbound claim and picked lines | Document plus transaction type; detail adds line. |
-| `SCTaggingMain` / `SCTaggingDetail` | Return receiving | Document plus transaction type; detail adds line. |
-| `SCCheckPreMain` / `SCCheckPreDetail` | Assigned or self-created physical checks | Legacy main/detail mapping. |
-| `SCPackingMain` / `SCPackingDetail` / `SCPackingCompare` | Verification document and expected-vs-checked data | Main document; details and comparisons include line/type. |
-| `SCStockMovement` | Individually numbered stock movement | Document number. |
-| `SCStockTake` | Individual physical-count row | Row ID. |
+`HandleError` maps exceptions:
 
-The API targets .NET 8 and uses EF Core's SQL Server provider for most data access. Dapper also appears where the picking service invokes a legacy stock-quantity stored procedure. That mixed access style reflects the existing warehouse schema, not two separate systems of record. [Project file](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Warehouse%20Application%20Backend.csproj) · [Picking service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/StockPickService/StockPickService.cs)
+| Exception | Status |
+| --- | --- |
+| `UnauthorizedAccessException` | 401 |
+| `KeyNotFoundException` | 404 |
+| `ArgumentException`, `InvalidOperationException` | 400 |
+| `ConflictException` | 409 |
+| `SqlException` 241 (date conversion) | 400 with a hint about date columns |
+| `SqlException` 207/208 (bad column or table) | 500 "Database schema mismatch ... Run the pending DDL script for this tenant" |
+| `SqlException` 4405/4406/4436 (view not updatable) | 500 explaining the write must target the base table or an `INSTEAD OF` trigger |
+| `DbUpdateException` | 400 with the innermost message |
+| anything else | 500 "An unexpected error occurred" |
 
-## Controller conventions
+The full exception is printed to the console. `AuthController` does not use these helpers, so its failures are bare `500`s.
 
-- Controllers generally use `ExecuteAsync` or `ExecutePagedAsync`, which open a context, call a repository/service and return the shared API envelope. Auth is exceptional: login calls Cloud Verification and creates a tenant session.
-- Query DTOs carry pagination, search, sorting, filters and date ranges. Data history routes are server reads, whereas mobile drafts are device records. [Paged query](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/Shared/PagedQueryDto.cs)
-- `take` actions for picking, returns and checks use repository atomic check-and-set methods to avoid two users claiming one document. `remove` releases the assignment. Upload writes the worked document and completion state. [Picking](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockPickController.cs) · [Stock check](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockCheckController.cs)
-- Movement and verification create new server-numbered documents; Stock Take handles a list with per-row validation results. The different upload shapes are part of the contract. [Movement](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockMovementController.cs) · [Verification](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockVerificationController.cs) · [Stock Take](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockTakeController.cs)
+Model validation: one error returns its message; all-"required" errors return `Please fill in all required fields: a, b`; otherwise `Validation failed: ...`. Most endpoints pass `skipValidation: true`.
 
-## Operational implications
+## Paging and filtering
 
-Tenant credentials reside in process memory keyed by access token. API restart or routing a later request to a process without that dictionary can invalidate database access until login recreates the session. The declared eight-hour cleanup methods are not wired into the active request path at this commit. See [[Warehouse app - Integration Gaps]]. [Session service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/ConnectionSessionService/ConnectionSessionService.cs)
+`PagedQueryDto`: `page` (min 1), `pageSize` (default 100, 1–1,000), `search`, `sortBy`, `sortAscending` (default true), `filter1`–`filter4`, `fromDate`, `toDate`. What each filter means differs per endpoint (zone, picker, document no...); each module note lists them. `ApplySearch`, `ApplySort`, `ApplyFilters`, `ApplyDateRange` and `ToPagedResultAsync` are used only inside repositories.
+
+## Data model
+
+Main/detail table pairs keyed by `Document No` + `Transaction Type` (+ `Line` on detail). Status codes are one or two letters; use the enum helpers.
+
+| Area | Tables |
+| --- | --- |
+| Picking | `AR_PICKING_Main_tbl`, `AR_PICKING_Detail_tbl` |
+| Picking return | `SC_Tagging_Main`, `SC_Tagging_Detail` |
+| Stock check | `SC_Check_Pre_Main` (trigger `TG_SCCheck_MobileInsert`), `SC_Check_Pre_Detail` |
+| Verification / packing check | `SC_Packing_Main`, `SC_Packing_Detail`, `SC_Packing_Compare` |
+| Movement / stock take | `sc_stock_movement`, `SC_Stock_Take_Adhoc` |
+| Progress | `SC_PICK_DESPATCH_TV` |
+| Invoices (read) | `AR_Invoice_Main/_Detail` and posted `AR_Invoice_Main_Hist/_Detail_Hist` |
+| Masters (read, some writes) | `Stock`, `Stock_Location`, `Stock_Loc_Bin`, `Stock_BinNo`, `Shelf_Tbl`, `Location`, `Mobile_User_tbl`, `Company` |
+| Views (read) | `View_StockMaster_LocBinShelf`, `View_StockMaster_Loc` |
+| Numbers | `DocNo_setting_tbl` + stored procedure `Sp_GetDocumentNo` |
+
+### Tenant schema upgrades
+
+New features need schema changes on each customer database. `docs/superpowers/specs/upgrade-tenant-db.sql` is the stock-take merge upgrade: back up, run the check part and read its output, **stop the API**, run the change, deploy the new build, start and verify. The old build cannot read the new decimal quantity column, so the stop, upgrade and deploy must happen in one window. A tenant that missed an upgrade surfaces as SQL errors 207/208 ("schema mismatch").
+
+## Document numbers
+
+`RunningNumberService.GetRunningNumberAsync(dept, tranType)` copies the VB6 numbering:
+
+1. Opens its **own** connection and a Serializable transaction.
+2. Reads `DocNo_setting_tbl` for `DEPT` + `Transaction Type` with `UPDLOCK, ROWLOCK, HOLDLOCK`.
+3. Builds prefix + next number, padded to the stored length, and passes it to `Sp_GetDocumentNo`, which returns the final number.
+4. Writes the incremented running number and commits.
+
+| Use | `DEPT` / type |
+| --- | --- |
+| Stock check (new) | `SCCHECK1` / `SCCHECK` |
+| Stock movement and stock in/out | `StkMove1` / `StkMove` |
+| Stock verification | `PACKCHK` / `PACKCHK` |
+
+Because the number commits in its own transaction, a document write that fails afterwards leaves a **gap**. Missing settings give `400 "Document number settings not found"`.
+
+## Transactions
+
+Most writes are **not** transactional. Repositories call `SaveChanges` per row, and stored procedures run on the context's connection outside any transaction. The exceptions are Stock Verification upload (one `SaveChanges` for header, lines and comparison) and Packing Check completion (an explicit transaction inside EF's retry strategy). Claims (`take`) are safe against races through single guarded `UPDATE ... WHERE` statements.
+
+## Logging
+
+- Console: everything at Information and above, including full exception dumps from `HandleError`.
+- File: `UserActionLogFilter` logs every `POST`/`PUT`/`DELETE` (configurable via `Serilog:LoggedMethods`) with endpoint, status, elapsed time, **tokens**, request body and response body to `Logs/user-actions-WarehouseBackend-<yyyyMMdd>.json`. `LogCompressionService` zips past days after midnight. See [[Warehouse-Application-Backend - Authentication and Tenant Sessions#Security findings]].
+
+## Operational notes
+
+- Sessions are in memory: a restart signs everyone out of the database side, and the API cannot scale out without sticky sessions.
+- No tests and no CI. Changes are verified by hand against a tenant database (`docs/` has PowerShell check scripts and SQL test data).
+- `PTStageColumns.Validate()` and `PTDocumentQuery.Validate()` run at startup and stop the app if the tracker column map is inconsistent.
