@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, stock-verification]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Stock Verification
+# warehouse-api Module - Stock Verification
 
-Stock Verification checks a packed order against its source document, usually an invoice, before it leaves. The phone builds the whole verification locally: the header, the lines it scanned and an expected-versus-scanned comparison. It then uploads all three, and the server stores them under a new `PACKCHK` number in `SC_Packing_Main`, `SC_Packing_Detail` and `SC_Packing_Compare`. Verification also owns the CHECK stage of the [[Warehouse-Application-Backend Module - Progress Tracker|Progress Tracker]]: creating a verification starts CHECK, uploading it ends CHECK. A newer server-driven variant of the same tables, where VB6 creates the jobs, is [[Warehouse-Application-Backend Module - Packing Check]].
+Stock Verification checks a packed order against its source document, usually an invoice, before it leaves. The phone builds the whole verification locally: the header, the lines it scanned and an expected-versus-scanned comparison. It then uploads all three, and the server stores them under a new `PACKCHK` number in `SC_Packing_Main`, `SC_Packing_Detail` and `SC_Packing_Compare`. Verification also owns the CHECK stage of the [[warehouse-api Module - Progress Tracker|Progress Tracker]]: creating a verification starts CHECK, uploading it ends CHECK. A newer server-driven variant of the same tables, where VB6 creates the jobs, is [[warehouse-api Module - Packing Check]].
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend Module - Packing Check]] · [[Warehouse-Application-Backend Module - Progress Tracker]] · [[Warehouse-Application-Backend Module - Utility Lookups]] · [[warehouse_application Feature - Stock Verification]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Packing Check]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Stock Verification]] · [[Warehouse app - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
@@ -49,7 +49,7 @@ Returns one `RelatedDocMainResponseDto` (`currentInvoice`, `invoiceList`, `picki
 
 ### `GET reference-options`
 
-`search` = document type (`SO`, `DO`, `INV`, `REC`, `TRF`, `POREC`, `PICK`, `PIR`), `filter1` = document-no keyword. It runs the same paged document query as [[Warehouse-Application-Backend Module - Utility Lookups#Document information|Utility GetDocInfo]], then adds `checkCompleted`, `checkCompletedBy` and `checkCompletedAt` per row from the tracker.
+`search` = document type (`SO`, `DO`, `INV`, `REC`, `TRF`, `POREC`, `PICK`, `PIR`), `filter1` = document-no keyword. It runs the same paged document query as [[warehouse-api Module - Utility Lookups#Document information|Utility GetDocInfo]], then adds `checkCompleted`, `checkCompletedBy` and `checkCompletedAt` per row from the tracker.
 
 ### `POST check-status`
 

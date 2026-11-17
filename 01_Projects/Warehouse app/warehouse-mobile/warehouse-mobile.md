@@ -4,24 +4,24 @@ status: active
 tags: [warehouse, mobile, flutter]
 ---
 
-# warehouse_application
+# warehouse-mobile
 
-[Git repository](https://github.com/WeiYuanGreenStem/warehouse_application) · Source checked at `c26b8a5` on 2026-11-16. This Flutter app serves warehouse operators through task lists, scanners, local work queues, uploads and server history. It talks to [[Warehouse-Application-Backend]] for tenant data and indirectly to [[Cloud Verification]] through backend authentication. Related: [[Warehouse app]], [[Warehouse app - Core Workflows]].
+[Git repository](https://github.com/WeiYuanGreenStem/warehouse_application) · Source checked at `c26b8a5` on 2026-11-16. This Flutter app serves warehouse operators through task lists, scanners, local work queues, uploads and server history. It talks to [[warehouse-api]] for tenant data and indirectly to [[Cloud Verification]] through backend authentication. Related: [[Warehouse app]], [[Warehouse app - Core Workflows]].
 
 ## Start here
 
-[[warehouse_application - Architecture]] explains startup, networking, state and SQLite. Feature notes follow the durable operator workflow rather than screen-by-screen implementation:
+[[warehouse-mobile - Architecture]] explains startup, networking, state and SQLite. Feature notes follow the durable operator workflow rather than screen-by-screen implementation:
 
 | Feature | Note |
 | --- | --- |
-| Login and session | [[warehouse_application Feature - Authentication]] |
-| Picking and returns | [[warehouse_application Feature - Picking and Returns]] |
-| Stock check | [[warehouse_application Feature - Stock Check]] |
-| Stock verification | [[warehouse_application Feature - Stock Verification]] |
-| Stock movement | [[warehouse_application Feature - Stock Movement]] |
-| Stock take | [[warehouse_application Feature - Stock Take]] |
-| Information and scanning | [[warehouse_application Feature - Information and Scanning]] |
-| Progress Tracker | [[warehouse_application Feature - Progress Tracker]] |
+| Login and session | [[warehouse-mobile Feature - Authentication]] |
+| Picking and returns | [[warehouse-mobile Feature - Picking and Returns]] |
+| Stock check | [[warehouse-mobile Feature - Stock Check]] |
+| Stock verification | [[warehouse-mobile Feature - Stock Verification]] |
+| Stock movement | [[warehouse-mobile Feature - Stock Movement]] |
+| Stock take | [[warehouse-mobile Feature - Stock Take]] |
+| Information and scanning | [[warehouse-mobile Feature - Information and Scanning]] |
+| Progress Tracker | [[warehouse-mobile Feature - Progress Tracker]] |
 
 ## What persists
 

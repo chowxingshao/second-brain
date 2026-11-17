@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, progress-tracker]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Progress Tracker
+# warehouse-api Module - Progress Tracker
 
-The Progress Tracker follows each outbound document through four stages: **PICK → CHECK → PACK → DESPATCH**. It feeds the warehouse TV display. A worker scans a document, sees each stage's state, and starts or ends the stage they are assigned to. Every write is a guarded SQL `UPDATE` on one row of `dbo.SC_PICK_DESPATCH_TV`, so the stage order and the one-holder-per-stage lock hold even when two phones act at once. [[Warehouse-Application-Backend Module - Picking|Picking]] drives PICK and [[Warehouse-Application-Backend Module - Stock Verification|Stock Verification]] drives CHECK automatically. PACK and DESPATCH are driven from the tracker screen. Added 2026-08-24, reworked through 2026-11-14.
+The Progress Tracker follows each outbound document through four stages: **PICK → CHECK → PACK → DESPATCH**. It feeds the warehouse TV display. A worker scans a document, sees each stage's state, and starts or ends the stage they are assigned to. Every write is a guarded SQL `UPDATE` on one row of `dbo.SC_PICK_DESPATCH_TV`, so the stage order and the one-holder-per-stage lock hold even when two phones act at once. [[warehouse-api Module - Picking|Picking]] drives PICK and [[warehouse-api Module - Stock Verification|Stock Verification]] drives CHECK automatically. PACK and DESPATCH are driven from the tracker screen. Added 2026-08-24, reworked through 2026-11-14.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend Module - Picking]] · [[Warehouse-Application-Backend Module - Stock Verification]] · [[warehouse_application Feature - Progress Tracker]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Picking]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[Warehouse app - Integration Gaps]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
@@ -100,7 +100,7 @@ When Picking or Stock Verification drives a stage, it uses owner mode, which ski
 
 ## When a stage is written automatically
 
-[[Warehouse-Application-Backend Module - Picking|Picking]] (`take` → start PICK, `remove` → cancel, `upload` → end) and [[Warehouse-Application-Backend Module - Stock Verification|Stock Verification]] (`start-check` → start CHECK, `upload` → end) write the tracker only when:
+[[warehouse-api Module - Picking|Picking]] (`take` → start PICK, `remove` → cancel, `upload` → end) and [[warehouse-api Module - Stock Verification|Stock Verification]] (`start-check` → start CHECK, `upload` → end) write the tracker only when:
 
 - the document has a tracker row under that exact key, and
 - the Company switch for its source type is on: `SO/DO/INV/Cash Generate To TV Display`. Job orders (`JO`) are always tracked because Company has no switch for them.

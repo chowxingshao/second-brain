@@ -4,9 +4,9 @@ tags: [warehouse, mobile, authentication]
 status: active
 ---
 
-# warehouse_application Feature - Authentication
+# warehouse-mobile Feature - Authentication
 
-The app logs in to the warehouse backend, which in turn calls Cloud Verification. A completed login gives the app a token pair, available modules and an operator profile; the backend retains the tenant database credential. Related: [[Warehouse-Application-Backend - Authentication and Tenant Sessions]], [[warehouse_application - Architecture]].
+The app logs in to the warehouse backend, which in turn calls Cloud Verification. A completed login gives the app a token pair, available modules and an operator profile; the backend retains the tenant database credential. Related: [[warehouse-api - Authentication and Tenant Sessions]], [[warehouse-mobile - Architecture]].
 
 ## Operator flow
 

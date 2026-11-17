@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, stock-take]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Stock Take
+# warehouse-api Module - Stock Take
 
-Stock Take uploads physical counts per stock, location and bin, plus stock that moved in or out while the count was running. Counts go to `SC_Stock_Take_Adhoc`. Stock in and stock out during the count go to `sc_stock_movement` with `StkMove` numbers, the same table as [[Warehouse-Application-Backend Module - Stock Movement|Stock Movement]]. Each row is validated alone and reported back alone, so one bad row never fails the batch. The old `SC_Stock_Take` table and its once-per-day duplicate rule were removed in 2026-09/10.
+Stock Take uploads physical counts per stock, location and bin, plus stock that moved in or out while the count was running. Counts go to `SC_Stock_Take_Adhoc`. Stock in and stock out during the count go to `sc_stock_movement` with `StkMove` numbers, the same table as [[warehouse-api Module - Stock Movement|Stock Movement]]. Each row is validated alone and reported back alone, so one bad row never fails the batch. The old `SC_Stock_Take` table and its once-per-day duplicate rule were removed in 2026-09/10.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend Module - Stock Movement]] · [[warehouse_application Feature - Stock Take]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Stock Take]] · [[Warehouse app - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
@@ -56,7 +56,7 @@ There is **no duplicate check**: the same count can be uploaded twice. The respo
 ## Known issues
 
 1. **Stock in and stock out never come back from `records`.** It reads only `SC_Stock_Take_Adhoc`, while IN and OUT rows are written to `sc_stock_movement`. Filtering by entry type 2 or 3 returns nothing.
-2. **IN and OUT here skip the bin balance.** Unlike [[Warehouse-Application-Backend Module - Stock Movement#Upload step by step|Stock Movement upload]], these rows do not change `Stock_Loc_Bin.[Movement Qty]` and do not register bins. The same physical event updates the balance or not depending on which screen recorded it.
+2. **IN and OUT here skip the bin balance.** Unlike [[warehouse-api Module - Stock Movement#Upload step by step|Stock Movement upload]], these rows do not change `Stock_Loc_Bin.[Movement Qty]` and do not register bins. The same physical event updates the balance or not depending on which screen recorded it.
 3. No duplicate protection.
 4. A running number is used even when the insert then fails.
 

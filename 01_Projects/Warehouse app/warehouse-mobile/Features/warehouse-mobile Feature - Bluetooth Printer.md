@@ -1,14 +1,14 @@
 ---
 created: 2026-11-16
-tags: [warehouse, warehouse_application, mobile, feature, printing]
+tags: [warehouse, warehouse-mobile, mobile, feature, printing]
 status: active
 ---
 
-# warehouse_application Feature - Bluetooth Printer
+# warehouse-mobile Feature - Bluetooth Printer
 
 The Bluetooth printer feature prints labels and pick lists on a paired thermal printer. It is a generic print engine: a calling feature converts its own data into `PrintJobModel`s, opens the printer page, and the operator connects a printer, chooses jobs and copies, and prints in **TSPL** (label printers) or **ESC/POS** (receipt printers). At this commit the only caller is Picking and Returns. Nothing is sent to the backend.
 
-Related: [[warehouse_application]] · [[warehouse_application - Architecture]] · [[warehouse_application Feature - Picking and Returns]] · [[warehouse_application Feature - Settings]] · [[warehouse_application Feature - Scanner]]
+Related: [[warehouse-mobile]] · [[warehouse-mobile - Architecture]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile Feature - Settings]] · [[warehouse-mobile Feature - Scanner]]
 
 Last checked against source: 2026-11-16 (mobile `c26b8a5`)
 
@@ -33,7 +33,7 @@ Slice `lib/features/bluetooth_printer/`.
   - Bottom bar: **Print (n)** where n is the total copies, enabled only when connected, something is selected and no print or test is running.
   - Error banner with **Dismiss** and, for Bluetooth-off or missing-permission errors, a shortcut to Bluetooth settings or app settings.
 - **`LabelTemplateEditorPage`**: template name, preset chips (50 x 30, 58 x 40, 80 x 50 mm), width, height, X and Y padding; **Save** pops the new template.
-- **Printer Settings** (owned by the Settings feature, route `PrinterSettingsPage.routeName`): command mode, template editor, and three "paper sizes" (small, medium, large). See [[warehouse_application Feature - Settings]].
+- **Printer Settings** (owned by the Settings feature, route `PrinterSettingsPage.routeName`): command mode, template editor, and three "paper sizes" (small, medium, large). See [[warehouse-mobile Feature - Settings]].
 - **`DesignScreen`** (`printing_design_page.dart`): a drag-and-drop label designer on a grid. Not reachable from any route.
 
 ## State

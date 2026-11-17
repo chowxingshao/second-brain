@@ -13,8 +13,8 @@ The warehouse system joins a Flutter operator app to an ASP.NET Core API over co
 
 | Repository | Responsibility |
 | --- | --- |
-| [Warehouse-Application-Backend](https://github.com/LaiGreenstem/Warehouse-Application-Backend) | Authentication proxy, tenant sessions, document APIs and persistence. See [[Warehouse-Application-Backend]]. |
-| [warehouse_application](https://github.com/WeiYuanGreenStem/warehouse_application) | Flutter workflows, scanning, local working sets, uploads and history. See [[warehouse_application]]. |
+| [warehouse-api](https://github.com/LaiGreenstem/Warehouse-Application-Backend) | Authentication proxy, tenant sessions, document APIs and persistence. See [[warehouse-api]]. |
+| [warehouse-mobile](https://github.com/WeiYuanGreenStem/warehouse_application) | Flutter workflows, scanning, local working sets, uploads and history. See [[warehouse-mobile]]. |
 
 Checked against backend commit `5a2600d` and mobile commit `c26b8a5` on 2026-11-16. The project changes often; these notes prioritize data ownership, task lifecycle and API boundaries over screen copy and short-lived controls.
 
@@ -32,14 +32,14 @@ See [[Warehouse app - Core Workflows]] for the cross-repo contract and [[Warehou
 
 | Workflow | Backend | Mobile |
 | --- | --- | --- |
-| Architecture and login | [[Warehouse-Application-Backend - Architecture]], [[Warehouse-Application-Backend - Authentication and Tenant Sessions]] | [[warehouse_application - Architecture]] |
-| Picking and returns | [[Warehouse-Application-Backend Module - Picking]], [[Warehouse-Application-Backend Module - Picking Return]] | [[warehouse_application Feature - Picking and Returns]] |
-| Stock check | [[Warehouse-Application-Backend Module - Stock Check]] | [[warehouse_application Feature - Stock Check]] |
-| Verification | [[Warehouse-Application-Backend Module - Stock Verification]] | [[warehouse_application Feature - Stock Verification]] |
-| Movement | [[Warehouse-Application-Backend Module - Stock Movement]] | [[warehouse_application Feature - Stock Movement]] |
-| Stock take | [[Warehouse-Application-Backend Module - Stock Take]] | [[warehouse_application Feature - Stock Take]] |
-| Lookups | [[Warehouse-Application-Backend Module - Utility Lookups]] | [[warehouse_application Feature - Information and Scanning]] |
-| Progress Tracker | [[Warehouse app - Integration Gaps]] | [[warehouse_application Feature - Progress Tracker]] |
+| Architecture and login | [[warehouse-api - Architecture]], [[warehouse-api - Authentication and Tenant Sessions]] | [[warehouse-mobile - Architecture]] |
+| Picking and returns | [[warehouse-api Module - Picking]], [[warehouse-api Module - Picking Return]] | [[warehouse-mobile Feature - Picking and Returns]] |
+| Stock check | [[warehouse-api Module - Stock Check]] | [[warehouse-mobile Feature - Stock Check]] |
+| Verification | [[warehouse-api Module - Stock Verification]] | [[warehouse-mobile Feature - Stock Verification]] |
+| Movement | [[warehouse-api Module - Stock Movement]] | [[warehouse-mobile Feature - Stock Movement]] |
+| Stock take | [[warehouse-api Module - Stock Take]] | [[warehouse-mobile Feature - Stock Take]] |
+| Lookups | [[warehouse-api Module - Utility Lookups]] | [[warehouse-mobile Feature - Information and Scanning]] |
+| Progress Tracker | [[Warehouse app - Integration Gaps]] | [[warehouse-mobile Feature - Progress Tracker]] |
 
 ## Important boundaries
 

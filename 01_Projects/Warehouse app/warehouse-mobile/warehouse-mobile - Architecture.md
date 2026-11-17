@@ -4,9 +4,9 @@ status: active
 tags: [warehouse, mobile, flutter, architecture]
 ---
 
-# warehouse_application - Architecture
+# warehouse-mobile - Architecture
 
-The app is organized by feature, with a shared networking, storage and presentation core. Most business paths are **page → provider → repository → service/API or SQLite**. Related: [[warehouse_application]], [[Warehouse-Application-Backend - Architecture]], [[Warehouse app - Core Workflows]].
+The app is organized by feature, with a shared networking, storage and presentation core. Most business paths are **page → provider → repository → service/API or SQLite**. Related: [[warehouse-mobile]], [[warehouse-api - Architecture]], [[Warehouse app - Core Workflows]].
 
 ## Startup and dependencies
 

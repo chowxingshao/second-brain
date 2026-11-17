@@ -4,9 +4,9 @@ tags: [warehouse, mobile, picking]
 status: active
 ---
 
-# warehouse_application Feature - Picking and Returns
+# warehouse-mobile Feature - Picking and Returns
 
-One app feature supports two related document families. Outbound picking uses `ARPickingMainTbl`/`ARPickingDetailTbl`; return receiving uses `SCTaggingMain`/`SCTaggingDetail`. The backend keeps separate routes and tables. Related: [[Warehouse-Application-Backend Module - Picking]], [[Warehouse-Application-Backend Module - Picking Return]].
+One app feature supports two related document families. Outbound picking uses `ARPickingMainTbl`/`ARPickingDetailTbl`; return receiving uses `SCTaggingMain`/`SCTaggingDetail`. The backend keeps separate routes and tables. Related: [[warehouse-api Module - Picking]], [[warehouse-api Module - Picking Return]].
 
 ## Operator lifecycle
 

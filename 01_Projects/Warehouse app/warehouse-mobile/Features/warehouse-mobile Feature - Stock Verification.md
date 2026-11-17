@@ -1,14 +1,14 @@
 ---
 created: 2026-11-16
-tags: [warehouse, warehouse_application, mobile, feature, stock-verification]
+tags: [warehouse, warehouse-mobile, mobile, feature, stock-verification]
 status: active
 ---
 
-# warehouse_application Feature - Stock Verification
+# warehouse-mobile Feature - Stock Verification
 
 Stock Verification (module code `WMA-SV`, prefix `SV`) checks that the goods packed for an invoice or picking document match what the document bills. The operator picks or scans a source document, the app downloads its lines as **expected quantities**, the operator scans or types what is actually in the box, and the app compares the two line by line. Everything is built and edited in local SQLite; one upload sends header, checked lines and the comparison to the backend, which stores them as a new `PACKCHK` document. Several related documents for the same customer can be grouped into one task. Saving a verification also claims the Progress Tracker `CHECK` stage for the source document.
 
-Related: [[warehouse_application]] · [[Warehouse app]] · [[Warehouse-Application-Backend Module - Stock Verification]] · [[warehouse_application Feature - Progress Tracker]] · [[warehouse_application Feature - Utility]] · [[warehouse_application Feature - Scanner]] · [[warehouse_application Feature - Picking and Returns]] · [[warehouse_application - Architecture]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Progress Tracker]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile - Architecture]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
 
 Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
 
@@ -26,7 +26,7 @@ Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
 | Delete a local verification or group | My Verifications, Grouped Documents | `PUT /ProgressTracker/cancel` (CHECK release) |
 | Browse uploaded verifications and open their detail and compare | `SVVerificationHistoryPage`, `SVDetailPage` (read-only) | `GET /StockVerification/history`, `GET /StockVerification/detail-compare-by-docNo` |
 
-Any operator whose account carries the `WMA-SV` module sees the tile; the app applies no further role check. See [[warehouse_application Feature - Dashboard]] for module gating.
+Any operator whose account carries the `WMA-SV` module sees the tile; the app applies no further role check. See [[warehouse-mobile Feature - Dashboard]] for module gating.
 
 ## Screens
 
@@ -65,7 +65,7 @@ All calls go through `SVService` (`BaseApiService`, `AccessToken`/`RefreshToken`
 | GET | `/StockVerification/history` | Paged query (`page`, `pageSize`, `search`, `sortBy=documentDate`, `sortAscending=false`) | History list | `PagedResponse<SCPackingMain>`. |
 | GET | `/StockVerification/detail-compare-by-docNo` | `search` = document number, `page=1`, `pageSize=1000` | Read-only detail page | Paged list wrapping one combine; the app picks the item whose `documentNo` matches, otherwise the first. |
 | PUT | `/ProgressTracker/cancel` (via `PTRepository`) | `documentNo`, `transactionType` (the source type stored locally), `stage=CHECK`, `confirmTakeOver=false` | Release `CHECK` when a local verification is deleted | Failure only warns ("Progress Tracker: CHECK not released"). Skipped when the local record has no transaction type. **Route absent in the checked backend.** |
-| GET | `/Utility/GetDocTypes`, `/Utility/GetDocInfo`, `/Utility/GetDocInfoDetail` (via `UtilityProvider`) | Detail: `search` = transaction type, `filter1` = document number, `pageSize=500` | Transaction-type and reference dropdowns; expected lines | See [[warehouse_application Feature - Utility]] and [[Warehouse-Application-Backend Module - Utility Lookups]]. |
+| GET | `/Utility/GetDocTypes`, `/Utility/GetDocInfo`, `/Utility/GetDocInfoDetail` (via `UtilityProvider`) | Detail: `search` = transaction type, `filter1` = document number, `pageSize=500` | Transaction-type and reference dropdowns; expected lines | See [[warehouse-mobile Feature - Utility]] and [[warehouse-api Module - Utility Lookups]]. |
 | GET | `/Utility/getStockInfoBinControl`, `/Utility/getStock/{code}`, `/Utility/getAllBinShelf` | Stock and bin lookups | Line form type-ahead, validation, bin dropdown | Shared Utility widgets. |
 
 Upload payload preparation (`_toUploadPayload`):
@@ -101,7 +101,7 @@ The local `document_no` is the **source document number** (the invoice or pick n
 
 **Grouped creation** (`createGroupedVerifications`) runs the steps above per selected document, all sharing a `group_id` of `SVG<microseconds><first two document numbers, alphanumerics only>` and a `group_order` of 1..n. For each document it tries a list of candidate types in order (normalised type, raw type, `PICK`/`PK` for pickings, `INV` for invoices, then the form's type). It moves to the next candidate only when the error is "no detail rows" or a Utility load failure. An "already exists locally" error counts as **skipped**. The result reports created, skipped and failed counts; the form treats "nothing created and nothing skipped" as an error.
 
-**Related documents** come from the backend: the current invoice (live table first, posted history as fallback), other invoices of the same customer dated from the day before the invoice date to the end of that date (live and posted, live wins), and pickings of the same customer in that window that are not option `K` or `X` and have no invoice number yet. The backend throws `404 Invoice not found` when the scanned document is not an invoice. The form then warns "Unable to check related documents now. Continuing with a single task." and saves a single verification. See [[Warehouse-Application-Backend Module - Stock Verification]].
+**Related documents** come from the backend: the current invoice (live table first, posted history as fallback), other invoices of the same customer dated from the day before the invoice date to the end of that date (live and posted, live wins), and pickings of the same customer in that window that are not option `K` or `X` and have no invoice number yet. The backend throws `404 Invoice not found` when the scanned document is not an invoice. The form then warns "Unable to check related documents now. Continuing with a single task." and saves a single verification. See [[warehouse-api Module - Stock Verification]].
 
 ## Checked lines and the compare logic
 
@@ -159,7 +159,7 @@ There is **no completeness gate**: a verification with `Not Check`, `Partial Sup
 - **Line form**: the stock code and bin/shelf fields have their own scanner buttons (`StockTextField`, `BinShelfDropdown`); a scanned stock fills the description and a default bin from the Utility lookup.
 - **Quick scan +1** (`ScannerPage` with camera/text switching, `popAfterScan: false`): scans are queued and applied one at a time; a refused scan plays the warning sound (`457c60d`). On exit a snackbar reports added and ignored counts.
 
-See [[warehouse_application Feature - Scanner]] for the shared scanner.
+See [[warehouse-mobile Feature - Scanner]] for the shared scanner.
 
 ## Validation and edge cases
 

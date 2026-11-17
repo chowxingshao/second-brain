@@ -1,14 +1,14 @@
 ---
 created: 2026-11-16
-tags: [warehouse, warehouse_application, mobile, feature, stock-movement]
+tags: [warehouse, warehouse-mobile, mobile, feature, stock-movement]
 status: active
 ---
 
-# warehouse_application Feature - Stock Movement
+# warehouse-mobile Feature - Stock Movement
 
-Stock Movement (module code `WMA-SM`) lets an operator log ad-hoc **Stock In** and **Stock Out** entries for one stock code at one bin, collect them in an upload queue, and post them to the server, which numbers each entry and writes one `sc_stock_movement` row per entry. There is no server document to claim: every entry is new. The queue lives **only in provider memory**, so it does not survive an app restart. Business rules, the running number and the bin-registration side effect are in [[Warehouse-Application-Backend Module - Stock Movement]].
+Stock Movement (module code `WMA-SM`) lets an operator log ad-hoc **Stock In** and **Stock Out** entries for one stock code at one bin, collect them in an upload queue, and post them to the server, which numbers each entry and writes one `sc_stock_movement` row per entry. There is no server document to claim: every entry is new. The queue lives **only in provider memory**, so it does not survive an app restart. Business rules, the running number and the bin-registration side effect are in [[warehouse-api Module - Stock Movement]].
 
-Related: [[warehouse_application]] · [[Warehouse app]] · [[warehouse_application - Architecture]] · [[Warehouse-Application-Backend Module - Stock Movement]] · [[warehouse_application Feature - Utility]] · [[warehouse_application Feature - Scanner]] · [[warehouse_application Feature - Stock Take]] · [[warehouse_application Feature - Dashboard]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Take]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
 
 Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
 
@@ -21,7 +21,7 @@ Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
 | Review, remove, upload one or upload all queued entries | Same | `SMUploadPage` |
 | Search uploaded movements by stock, bin, action, user, date | Same | `SMHistoryPage` |
 
-There is no role gate inside the feature. Access is decided by whether the login response lists the `WMA-SM` module (see [[warehouse_application Feature - Dashboard]]).
+There is no role gate inside the feature. Access is decided by whether the login response lists the `WMA-SM` module (see [[warehouse-mobile Feature - Dashboard]]).
 
 ## Screens
 
@@ -104,7 +104,7 @@ The server returns one object for a one-item upload and an array for a batch. Th
 - Stock code: scanner button in `StockTextField`, plus typing with suggestions (2+ characters, 300 ms debounce, from `getStockInfoBinControl`). Success and warning sounds come from `ScannerAudio`.
 - Bin / shelf: scanned value is checked against `GET /Utility/getAllBinShelf?search=` and the master spelling is adopted.
 - Reference No: barcode or text recognition through `ScannerPage`.
-See [[warehouse_application Feature - Scanner]] and [[warehouse_application Feature - Utility]].
+See [[warehouse-mobile Feature - Scanner]] and [[warehouse-mobile Feature - Utility]].
 
 ## History filters
 

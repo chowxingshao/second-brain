@@ -4,11 +4,11 @@ status: active
 tags: [warehouse, warehouse-backend, dotnet, repo]
 ---
 
-# Warehouse-Application-Backend
+# warehouse-api
 
-The ASP.NET Core 8 API behind the [[warehouse_application]] handheld app. It lets warehouse operators pick, receive returns, check, verify, move and count stock against a customer's existing VB6-era SQL Server database, and tracks each outbound document through pick → check → pack → despatch for the warehouse TV display. Login is delegated to [[Cloud Verification]], which also tells the API which tenant database to open.
+The ASP.NET Core 8 API behind the [[warehouse-mobile]] handheld app. It lets warehouse operators pick, receive returns, check, verify, move and count stock against a customer's existing VB6-era SQL Server database, and tracks each outbound document through pick → check → pack → despatch for the warehouse TV display. Login is delegated to [[Cloud Verification]], which also tells the API which tenant database to open.
 
-Related: [[Warehouse app]] · [[warehouse_application]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] · [[Backend]]
+Related: [[Warehouse app]] · [[warehouse-mobile]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] · [[Backend]]
 
 **Repository**: https://github.com/LaiGreenstem/Warehouse-Application-Backend
 
@@ -29,17 +29,17 @@ Last checked against source: 2026-11-17, at commit `f0db4dd` on `main` (2026-11-
 
 | Note | Covers |
 | --- | --- |
-| [[Warehouse-Application-Backend - Architecture]] | Stack, layout, request path, envelope and errors, paging, tables, document numbers, transactions, logging |
-| [[Warehouse-Application-Backend - Authentication and Tenant Sessions]] | Login through Cloud Verification, tenant sessions, refresh by `409`, Check By, security findings |
-| [[Warehouse-Application-Backend Module - Picking]] | `api/StockPick`: claim, pick, upload, stock update, PICK stage |
-| [[Warehouse-Application-Backend Module - Picking Return]] | `api/StockPickReturn`: claim and receive returns |
-| [[Warehouse-Application-Backend Module - Stock Check]] | `api/StockCheck`: issued and phone-created bin checks |
-| [[Warehouse-Application-Backend Module - Stock Verification]] | `api/StockVerification`: phone-built verification against invoices, CHECK stage |
-| [[Warehouse-Application-Backend Module - Packing Check]] | `api/PackingCheck`: VB6-created packing jobs checked on the phone |
-| [[Warehouse-Application-Backend Module - Stock Movement]] | `api/StockMovement`: stock in/out with bin balance |
-| [[Warehouse-Application-Backend Module - Stock Take]] | `api/StockTake`: counts and in/out during a count |
-| [[Warehouse-Application-Backend Module - Progress Tracker]] | `api/ProgressTracker`: four-stage pipeline, claims, roles |
-| [[Warehouse-Application-Backend Module - Utility Lookups]] | `api/Utility`: stock, bins, locations, users, document search |
+| [[warehouse-api - Architecture]] | Stack, layout, request path, envelope and errors, paging, tables, document numbers, transactions, logging |
+| [[warehouse-api - Authentication and Tenant Sessions]] | Login through Cloud Verification, tenant sessions, refresh by `409`, Check By, security findings |
+| [[warehouse-api Module - Picking]] | `api/StockPick`: claim, pick, upload, stock update, PICK stage |
+| [[warehouse-api Module - Picking Return]] | `api/StockPickReturn`: claim and receive returns |
+| [[warehouse-api Module - Stock Check]] | `api/StockCheck`: issued and phone-created bin checks |
+| [[warehouse-api Module - Stock Verification]] | `api/StockVerification`: phone-built verification against invoices, CHECK stage |
+| [[warehouse-api Module - Packing Check]] | `api/PackingCheck`: VB6-created packing jobs checked on the phone |
+| [[warehouse-api Module - Stock Movement]] | `api/StockMovement`: stock in/out with bin balance |
+| [[warehouse-api Module - Stock Take]] | `api/StockTake`: counts and in/out during a count |
+| [[warehouse-api Module - Progress Tracker]] | `api/ProgressTracker`: four-stage pipeline, claims, roles |
+| [[warehouse-api Module - Utility Lookups]] | `api/Utility`: stock, bins, locations, users, document search |
 
 ## How to run
 
@@ -48,7 +48,7 @@ dotnet build
 dotnet run    # http://localhost:5005, Swagger at /swagger
 ```
 
-The default launch profile sets `ASPNETCORE_ENVIRONMENT=Development`. Calls beyond `api/Auth` need a real login through Cloud Verification, because the tenant database comes from there. New features may also need the tenant upgrade SQL in `docs/` run on the customer database first (see [[Warehouse-Application-Backend - Architecture#Tenant schema upgrades]]).
+The default launch profile sets `ASPNETCORE_ENVIRONMENT=Development`. Calls beyond `api/Auth` need a real login through Cloud Verification, because the tenant database comes from there. New features may also need the tenant upgrade SQL in `docs/` run on the customer database first (see [[warehouse-api - Architecture#Tenant schema upgrades]]).
 
 ## Possible issues
 
@@ -79,6 +79,6 @@ Found by reading the code on 2026-11-17. None was confirmed by running it. Detai
 
 - Is `SC_PICK_DESPATCH_TV` a table or a view on each tenant, and which tenants have the TV display switched on?
 - Who should be allowed to force-release a tracker stage?
-- Will [[Warehouse-Application-Backend Module - Packing Check|Packing Check]] replace phone-built Stock Verification?
+- Will [[warehouse-api Module - Packing Check|Packing Check]] replace phone-built Stock Verification?
 - Does the desktop system move completed stock checks from `C` to `P`?
 - Is there a deployment target and process (IIS, Windows service, container)? The repo does not say.

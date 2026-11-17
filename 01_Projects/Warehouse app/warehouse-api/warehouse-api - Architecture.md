@@ -4,11 +4,11 @@ status: active
 tags: [warehouse, warehouse-backend, architecture]
 ---
 
-# Warehouse-Application-Backend - Architecture
+# warehouse-api - Architecture
 
 An ASP.NET Core 8 Web API over the customer's own legacy SQL Server databases, which the VB6 desktop system also uses. There is no database of its own and no connection string in config. Each request reaches its tenant database through an in-memory session created at login. Controllers run their work through a few helpers in `BaseController` that open a fresh EF Core context, catch exceptions and wrap the result in one response envelope. Repositories are stateless and receive the context as a parameter.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend - Authentication and Tenant Sessions]] · [[warehouse_application - Architecture]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[warehouse-mobile - Architecture]] · [[Warehouse app - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
@@ -128,7 +128,7 @@ Most writes are **not** transactional. Repositories call `SaveChanges` per row, 
 ## Logging
 
 - Console: everything at Information and above, including full exception dumps from `HandleError`.
-- File: `UserActionLogFilter` logs every `POST`/`PUT`/`DELETE` (configurable via `Serilog:LoggedMethods`) with endpoint, status, elapsed time, **tokens**, request body and response body to `Logs/user-actions-WarehouseBackend-<yyyyMMdd>.json`. `LogCompressionService` zips past days after midnight. See [[Warehouse-Application-Backend - Authentication and Tenant Sessions#Security findings]].
+- File: `UserActionLogFilter` logs every `POST`/`PUT`/`DELETE` (configurable via `Serilog:LoggedMethods`) with endpoint, status, elapsed time, **tokens**, request body and response body to `Logs/user-actions-WarehouseBackend-<yyyyMMdd>.json`. `LogCompressionService` zips past days after midnight. See [[warehouse-api - Authentication and Tenant Sessions#Security findings]].
 
 ## Operational notes
 

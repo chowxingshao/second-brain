@@ -10,7 +10,7 @@ We use [[Cloud Verification]] as the central authentication and authorization sy
 
 We give each product its own backend because that backend owns the product API and the connection to its selected tenant database. We let Cloud Verification decide identity, company, subscription and device access. On a complete login, our product backend receives the tenant credential from Cloud Verification, creates its own tenant session and returns only the client data needed by its app. We can change a product's session implementation without changing this boundary.
 
-Related: [[Cloud Verification Ecosystem - Login Handoffs]] · [[Cloud Verification Ecosystem - Sessions and Refresh]] · [[Despatch - Cloud Verification Integration]] · [[Warehouse-Application-Backend - Authentication and Tenant Sessions]].
+Related: [[Cloud Verification Ecosystem - Login Handoffs]] · [[Cloud Verification Ecosystem - Sessions and Refresh]] · [[Despatch - Cloud Verification Integration]] · [[warehouse-api - Authentication and Tenant Sessions]].
 
 ## Architecture diagram
 
@@ -78,5 +78,5 @@ We keep Cloud Verification's `SessionCode` separate from each product backend's 
 | [Despatch_Backend](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391) | `ef73391` | Product auth bridge and Despatch session. |
 | [Despatch_Mobile](https://github.com/greenstem-web/Despatch_Mobile/tree/5bff3be) | `5bff3be` | Dispatcher login and token retry. |
 | [Despatch_Frontend](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb) | `92225eb` | Operations website login. |
-| [Warehouse-Application-Backend](https://github.com/LaiGreenstem/Warehouse-Application-Backend/tree/5a2600d) | `5a2600d` | Product auth bridge and warehouse session. |
-| [warehouse_application](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5) | `c26b8a5` | Warehouse mobile login and token retry. |
+| [warehouse-api](https://github.com/LaiGreenstem/Warehouse-Application-Backend/tree/5a2600d) | `5a2600d` | Product auth bridge and warehouse session. |
+| [warehouse-mobile](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5) | `c26b8a5` | Warehouse mobile login and token retry. |

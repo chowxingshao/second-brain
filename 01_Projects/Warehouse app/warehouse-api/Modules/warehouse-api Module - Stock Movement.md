@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, stock-movement]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Stock Movement
+# warehouse-api Module - Stock Movement
 
-Stock Movement records stock put into or taken out of a location and bin outside a sales or purchase document. Each row is an operator-created entry. The phone queues entries and uploads them in one call. The server gives each IN or OUT row its own running number, keeps a running bin balance in `Stock_Loc_Bin.[Movement Qty]`, and registers new bins on IN. A third action type, STOCKTAKE, is accepted here too and is stored apart in `SC_Stock_Take_Adhoc` (see [[Warehouse-Application-Backend Module - Stock Take]]).
+Stock Movement records stock put into or taken out of a location and bin outside a sales or purchase document. Each row is an operator-created entry. The phone queues entries and uploads them in one call. The server gives each IN or OUT row its own running number, keeps a running bin balance in `Stock_Loc_Bin.[Movement Qty]`, and registers new bins on IN. A third action type, STOCKTAKE, is accepted here too and is stored apart in `SC_Stock_Take_Adhoc` (see [[warehouse-api Module - Stock Take]]).
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend Module - Stock Take]] · [[Warehouse-Application-Backend Module - Utility Lookups]] · [[warehouse_application Feature - Stock Movement]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Stock Take]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Stock Movement]] · [[Warehouse app - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

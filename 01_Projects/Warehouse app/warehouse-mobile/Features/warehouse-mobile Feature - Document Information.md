@@ -1,14 +1,14 @@
 ---
 created: 2026-11-16
-tags: [warehouse, warehouse_application, mobile, feature, document-information]
+tags: [warehouse, warehouse-mobile, mobile, feature, document-information]
 status: active
 ---
 
-# warehouse_application Feature - Document Information
+# warehouse-mobile Feature - Document Information
 
 Document Information (module code `WMA-DI`, feature prefix `DI`) lets an operator open any of eight legacy document types (sales order, delivery order, invoice, stock receive, stock transfer, PO receive, picking, purchase invoice), list documents of that type, open one document's stock lines, and tick the lines off as a **paper-free check**. The tick marks and remarks are a device-only convenience: nothing is uploaded, nothing on the server changes, and the progress expires at midnight. The feature only reads server data through three `Utility` routes.
 
-Related: [[warehouse_application]] · [[Warehouse app]] · [[warehouse_application - Architecture]] · [[Warehouse-Application-Backend Module - Utility Lookups]] · [[warehouse_application Feature - Scanner]] · [[warehouse_application Feature - Stock Information]] · [[warehouse_application Feature - Dashboard]] · [[Warehouse app - Integration Gaps]]
+Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Information]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse app - Integration Gaps]]
 
 Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
 
@@ -24,7 +24,7 @@ Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
 | Tick lines, scan a line to tick it, add per-line remarks | `DIStockPage` | none (saved locally) |
 | Resume or delete today's progress | `DIHistoryPage`, Recent Progress card | `GetDocInfoDetail` again on resume |
 
-Entry points: the module tile `WMA-DI` on the module selection page and the named route `/document-information`; both build `DIPage`. See [[warehouse_application Feature - Dashboard]].
+Entry points: the module tile `WMA-DI` on the module selection page and the named route `/document-information`; both build `DIPage`. See [[warehouse-mobile Feature - Dashboard]].
 
 ## Screens
 
@@ -127,7 +127,7 @@ DI does not use the shared `ScannerPage`. `DIBarcodePage` is a separate `qr_code
 | `DIStockPage` search-bar **Scan** | code equals some line's stock code (trimmed, case-insensitive) | Clears the text filter, scrolls to the first matching row and highlights it amber for 2 seconds. Does **not** tick the row. |
 | `DIStockPage` row scan button | code equals **that** row's stock code | Ticks the row. |
 
-There is no hardware-scanner handler in this feature. A keyboard-wedge scanner works only when a search field has focus; on `DIDetailPage` the Enter key submits the search immediately, otherwise typing is debounced by 350 ms. See [[warehouse_application Feature - Scanner]].
+There is no hardware-scanner handler in this feature. A keyboard-wedge scanner works only when a search field has focus; on `DIDetailPage` the Enter key submits the search immediately, otherwise typing is debounced by 350 ms. See [[warehouse-mobile Feature - Scanner]].
 
 ## Validation and edge cases
 

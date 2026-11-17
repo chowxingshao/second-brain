@@ -6,7 +6,7 @@ tags: [warehouse, architecture, workflow]
 
 # Warehouse app - Core Workflows
 
-The recurring pattern is **discover → claim or capture → work locally → upload → review server history**. It applies across the two repositories even when pages and controls change. Related: [[Warehouse app]], [[Warehouse-Application-Backend - Architecture]], [[warehouse_application - Architecture]].
+The recurring pattern is **discover → claim or capture → work locally → upload → review server history**. It applies across the two repositories even when pages and controls change. Related: [[Warehouse app]], [[warehouse-api - Architecture]], [[warehouse-mobile - Architecture]].
 
 ## Data ownership
 

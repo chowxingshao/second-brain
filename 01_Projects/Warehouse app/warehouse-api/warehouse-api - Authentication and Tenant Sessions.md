@@ -4,11 +4,11 @@ status: active
 tags: [warehouse, warehouse-backend, authentication, cloud-verification]
 ---
 
-# Warehouse-Application-Backend - Authentication and Tenant Sessions
+# warehouse-api - Authentication and Tenant Sessions
 
 The warehouse API does not authenticate anyone itself. It forwards login to [[Cloud Verification]], which checks the user, company, subscription and device. On a completed login it receives the tenant's database credential, which it keeps in memory keyed by the access token. Every later request finds its tenant database through that token. Token refresh happens inside a middleware that answers `409` with new tokens in headers. This follows the company-wide rule in [[Cloud Verification Ecosystem]]: an app logs in through its own backend, never directly with Cloud Verification.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend - Architecture]] · [[Cloud Verification Ecosystem - Login Handoffs]] · [[Cloud Verification Ecosystem - Sessions and Refresh]] · [[cloudverification-api - Mobile Login Flow]] · [[warehouse_application Feature - Authentication]]
+Related: [[warehouse-api]] · [[warehouse-api - Architecture]] · [[Cloud Verification Ecosystem - Login Handoffs]] · [[Cloud Verification Ecosystem - Sessions and Refresh]] · [[cloudverification-api - Mobile Login Flow]] · [[warehouse-mobile Feature - Authentication]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 

@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, packing-check]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Packing Check
+# warehouse-api Module - Packing Check
 
-Packing Check (module code WMA-PK) is the server-driven way to check a packed invoice. The desktop VB6 system creates a waiting job in `SC_Packing_Main` and `SC_Packing_Detail`. A checker claims it on the phone, counts each line, and completes it. The server then writes counts, comparison rows and reasons back in one database transaction. It works on the same three tables as [[Warehouse-Application-Backend Module - Stock Verification|Stock Verification]], which is the older phone-driven flow. Added 2026-10-19.
+Packing Check (module code WMA-PK) is the server-driven way to check a packed invoice. The desktop VB6 system creates a waiting job in `SC_Packing_Main` and `SC_Packing_Detail`. A checker claims it on the phone, counts each line, and completes it. The server then writes counts, comparison rows and reasons back in one database transaction. It works on the same three tables as [[warehouse-api Module - Stock Verification|Stock Verification]], which is the older phone-driven flow. Added 2026-10-19.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend Module - Stock Verification]] · [[Warehouse-Application-Backend - Architecture]] · [[warehouse_application]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-api - Architecture]] · [[warehouse-mobile]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
@@ -16,7 +16,7 @@ Source: [PackingCheckController](https://github.com/LaiGreenstem/Warehouse-Appli
 
 ## Who can do what
 
-Every write uses the **session's Check By code**, never a value from the client (`401` when the user has none, see [[Warehouse-Application-Backend - Authentication and Tenant Sessions#Check By]]). No role is checked: any user with a Check By code can take, release and complete jobs.
+Every write uses the **session's Check By code**, never a value from the client (`401` when the user has none, see [[warehouse-api - Authentication and Tenant Sessions#Check By]]). No role is checked: any user with a Check By code can take, release and complete jobs.
 
 ## Endpoints
 

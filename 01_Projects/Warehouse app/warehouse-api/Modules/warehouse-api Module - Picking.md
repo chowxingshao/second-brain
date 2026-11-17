@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, picking]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Picking
+# warehouse-api Module - Picking
 
-Picking lets a warehouse operator claim an outbound picking document (a job order, "JO"), pick its lines on the phone, and upload the picked quantities. The server sets the final status (Complete, Partial or No Stock) from the uploaded lines. A single upload also adjusts stock through a legacy stored procedure. Claim, release and upload also drive the PICK stage of the [[Warehouse-Application-Backend Module - Progress Tracker|Progress Tracker]] on sites that have the TV display switched on. Tables: `AR_PICKING_Main_tbl` and `AR_PICKING_Detail_tbl`. Any signed-in mobile user of the tenant with a Check By code can call every endpoint.
+Picking lets a warehouse operator claim an outbound picking document (a job order, "JO"), pick its lines on the phone, and upload the picked quantities. The server sets the final status (Complete, Partial or No Stock) from the uploaded lines. A single upload also adjusts stock through a legacy stored procedure. Claim, release and upload also drive the PICK stage of the [[warehouse-api Module - Progress Tracker|Progress Tracker]] on sites that have the TV display switched on. Tables: `AR_PICKING_Main_tbl` and `AR_PICKING_Detail_tbl`. Any signed-in mobile user of the tenant with a Check By code can call every endpoint.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend - Architecture]] · [[Warehouse-Application-Backend Module - Picking Return]] · [[Warehouse-Application-Backend Module - Progress Tracker]] · [[Warehouse-Application-Backend Module - Stock Verification]] · [[warehouse_application Feature - Picking and Returns]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api - Architecture]] · [[warehouse-api Module - Picking Return]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Stock Verification]] · [[warehouse-mobile Feature - Picking and Returns]] · [[Warehouse app - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
 
@@ -16,7 +16,7 @@ Source: [StockPickController](https://github.com/LaiGreenstem/Warehouse-Applicat
 
 ## Endpoints
 
-Route prefix `api/StockPick`. All calls need the `AccessToken` and `RefreshToken` headers (see [[Warehouse-Application-Backend - Authentication and Tenant Sessions]]). Responses use the `ApiResponseDto` envelope.
+Route prefix `api/StockPick`. All calls need the `AccessToken` and `RefreshToken` headers (see [[warehouse-api - Authentication and Tenant Sessions]]). Responses use the `ApiResponseDto` envelope.
 
 | Method and route | Purpose | Input | Mobile calls it |
 | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ Route prefix `api/StockPick`. All calls need the `AccessToken` and `RefreshToken
 
 ### `PUT take`
 
-1. Needs a session user with a Check By code (`401` otherwise, see [[Warehouse-Application-Backend - Authentication and Tenant Sessions#Check By]]). `main` is required.
+1. Needs a session user with a Check By code (`401` otherwise, see [[warehouse-api - Authentication and Tenant Sessions#Check By]]). `main` is required.
 2. Starts the PICK stage on the Progress Tracker first (owner mode, no role check). A tracker conflict stops the take with `409`.
 3. One atomic `UPDATE ... WHERE DocumentNo, TransactionType AND Option = ''` sets `Option = T`, `PickBy` = **the session's Check By** (the client value is ignored), `DateStart = now` and `TimeStart` as 12-hour text such as `03:15 PM`. There is no separate read first, so two phones cannot both win.
 4. If nothing changed, the tracker claim is cancelled again (best effort; a failure is only logged). The row is re-read and the call returns `404` if it does not exist, otherwise `400 "has already been taken by '<PickBy>'"`.
@@ -106,7 +106,7 @@ Same as `upload` for each item. Each item needs `documentNo` and at least one li
 | `SC_PICK_DESPATCH_TV` | Document no + type | PICK stage columns, through the tracker |
 | Stock balances | `SP_Update_JOPick_Qty_StockCode` | Picked quantity per stock, location and bin |
 
-Picking lines also supply the basket shown during [[Warehouse-Application-Backend Module - Stock Verification|stock verification]].
+Picking lines also supply the basket shown during [[warehouse-api Module - Stock Verification|stock verification]].
 
 ## Errors
 

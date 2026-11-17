@@ -4,11 +4,11 @@ tags: [warehouse, warehouse-backend, module, picking-return]
 status: active
 ---
 
-# Warehouse-Application-Backend Module - Picking Return
+# warehouse-api Module - Picking Return
 
-Picking Return lets an operator claim a goods-return document (stock coming back to the warehouse), count what was received on the phone, and upload the received quantities. It mirrors [[Warehouse-Application-Backend Module - Picking|Picking]] almost line for line, on the tables `SC_Tagging_Main` and `SC_Tagging_Detail`. Two differences: the claim field is `ReceiveBy`, and an upload changes no stock balance. It has no Progress Tracker stage. Any signed-in mobile user of the tenant can call every endpoint.
+Picking Return lets an operator claim a goods-return document (stock coming back to the warehouse), count what was received on the phone, and upload the received quantities. It mirrors [[warehouse-api Module - Picking|Picking]] almost line for line, on the tables `SC_Tagging_Main` and `SC_Tagging_Detail`. Two differences: the claim field is `ReceiveBy`, and an upload changes no stock balance. It has no Progress Tracker stage. Any signed-in mobile user of the tenant can call every endpoint.
 
-Related: [[Warehouse-Application-Backend]] · [[Warehouse-Application-Backend Module - Picking]] · [[warehouse_application Feature - Picking and Returns]] · [[Warehouse app - Core Workflows]]
+Related: [[warehouse-api]] · [[warehouse-api Module - Picking]] · [[warehouse-mobile Feature - Picking and Returns]] · [[Warehouse app - Core Workflows]]
 
 Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14). This controller has not changed since 2026-08.
 

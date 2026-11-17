@@ -4,9 +4,9 @@ tags: [warehouse, mobile, stock-check]
 status: active
 ---
 
-# warehouse_application Feature - Stock Check
+# warehouse-mobile Feature - Stock Check
 
-Stock Check works with `SCCheckPreMain` and `SCCheckPreDetail` to compare physical counts with planned rows. A check can be server-assigned or locally self-generated. Related: [[Warehouse-Application-Backend Module - Stock Check]], [[Warehouse app - Core Workflows]].
+Stock Check works with `SCCheckPreMain` and `SCCheckPreDetail` to compare physical counts with planned rows. A check can be server-assigned or locally self-generated. Related: [[warehouse-api Module - Stock Check]], [[Warehouse app - Core Workflows]].
 
 ## Assigned work
 

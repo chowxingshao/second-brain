@@ -1,14 +1,14 @@
 ---
 created: 2026-11-16
-tags: [warehouse, warehouse_application, mobile, feature, scanning]
+tags: [warehouse, warehouse-mobile, mobile, feature, scanning]
 status: active
 ---
 
-# warehouse_application Feature - Scanner
+# warehouse-mobile Feature - Scanner
 
 The scanner feature turns something physical into a string: a barcode or QR code through the camera, printed text through ML Kit OCR, or keystrokes from a rugged handheld's built-in scanner. It only returns that string. Each calling feature decides what the string means (stock code, bin, basket, document number) and whether to validate it, beep and write anything. The feature makes no API calls and stores nothing except the camera-or-handheld preference.
 
-Related: [[warehouse_application]] · [[warehouse_application - Architecture]] · [[warehouse_application Feature - Settings]] · [[warehouse_application Feature - Utility]] · [[warehouse_application Feature - Picking and Returns]] · [[warehouse_application Feature - Stock Check]] · [[warehouse_application Feature - Stock Verification]] · [[warehouse_application Feature - Stock Movement]] · [[warehouse_application Feature - Stock Take]] · [[warehouse_application Feature - Stock Information]] · [[warehouse_application Feature - Document Information]] · [[warehouse_application Feature - Progress Tracker]]
+Related: [[warehouse-mobile]] · [[warehouse-mobile - Architecture]] · [[warehouse-mobile Feature - Settings]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile Feature - Stock Check]] · [[warehouse-mobile Feature - Stock Verification]] · [[warehouse-mobile Feature - Stock Movement]] · [[warehouse-mobile Feature - Stock Take]] · [[warehouse-mobile Feature - Stock Information]] · [[warehouse-mobile Feature - Document Information]] · [[warehouse-mobile Feature - Progress Tracker]]
 
 Last checked against source: 2026-11-16 (mobile `c26b8a5`)
 
@@ -79,16 +79,16 @@ Every other feature ignores the handheld preference and opens the camera when **
 | Caller | Mode and options | Result handling |
 | --- | --- | --- |
 | `AppScaffold` search bar (`showScanner: true`): Stock Check lists, details, add and edit pages; Picking "My Pick" details and history; Stock Information search; Stock Movement and Stock Take entry forms; Verification detail form | Barcode, switchable, pops | Passed to the page's `onScannerResult`, normally written into the search box. |
-| `StockTextField` (Utility widget used by entry forms) | Barcode, switchable, `playCaptureSound: false` | Written into the field and verified against the server stock master (`getStockByCode`); success or warning beep by result. See [[warehouse_application Feature - Utility]]. |
+| `StockTextField` (Utility widget used by entry forms) | Barcode, switchable, `playCaptureSound: false` | Written into the field and verified against the server stock master (`getStockByCode`); success or warning beep by result. See [[warehouse-mobile Feature - Utility]]. |
 | `BinShelfDropdown` (Utility) | Barcode, switching configurable, beep suppressed when validating | With `validateOnScan`: checks the bin exists, then beeps; otherwise selects it directly. |
-| Picking Quick Add (`QuickAddScannerPage`) | Two `ScannerActionMode`s, **Basket** and **Item**, starts in Item, continuous, own beeps | Basket mode sets the active basket; Item mode adds one quantity to the matching line. Back runs a save-and-leave flow. See [[warehouse_application Feature - Picking and Returns]]. |
+| Picking Quick Add (`QuickAddScannerPage`) | Two `ScannerActionMode`s, **Basket** and **Item**, starts in Item, continuous, own beeps | Basket mode sets the active basket; Item mode adds one quantity to the matching line. Back runs a save-and-leave flow. See [[warehouse-mobile Feature - Picking and Returns]]. |
 | Picking edit page | Barcode, switchable | Fills the basket field ("Basket scanned: …"). |
 | Stock Check "My Check" details | Barcode, switchable | Fills the search box and runs the line search. |
 | Stock Movement entry form | Barcode, switchable to text | Fills **Reference No**. |
 | Stock Verification `SVScannerPage` | Barcode only, continuous | Resolves a scanned verification document while a spinner overlays the camera. |
 | Stock Verification detail tab Quick Add | Switchable, continuous | Each scan queues +1 quantity; a summary snackbar reports added and ignored scans on exit. |
 | Progress Tracker | Barcode, switchable | Resolves the scanned document and its stage. |
-| Document Information | Own `DIBarcodePage`, not `ScannerPage` | See [[warehouse_application Feature - Document Information]]. |
+| Document Information | Own `DIBarcodePage`, not `ScannerPage` | See [[warehouse-mobile Feature - Document Information]]. |
 
 ## Permissions
 

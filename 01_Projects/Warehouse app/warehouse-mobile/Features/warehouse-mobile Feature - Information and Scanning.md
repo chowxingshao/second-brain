@@ -4,9 +4,9 @@ tags: [warehouse, mobile, lookup, scanning]
 status: active
 ---
 
-# warehouse_application Feature - Information and Scanning
+# warehouse-mobile Feature - Information and Scanning
 
-Stock Information and Document Information are read-oriented tools over the tenant warehouse database. Scanner input helps find a code or enter a line; it does not itself commit stock. Related: [[Warehouse-Application-Backend Module - Utility Lookups]], [[warehouse_application - Architecture]].
+Stock Information and Document Information are read-oriented tools over the tenant warehouse database. Scanner input helps find a code or enter a line; it does not itself commit stock. Related: [[warehouse-api Module - Utility Lookups]], [[warehouse-mobile - Architecture]].
 
 ## Stock information
 

@@ -4,9 +4,9 @@ tags: [warehouse, mobile, progress-tracker]
 status: active
 ---
 
-# warehouse_application Feature - Progress Tracker
+# warehouse-mobile Feature - Progress Tracker
 
-The mobile feature models a document moving through role-based stages, with server-owned locks and a small local activity mirror. Its API routes are absent from the checked Warehouse backend, so this note describes the mobile contract only. Related: [[Warehouse app - Integration Gaps]], [[warehouse_application - Architecture]].
+The mobile feature models a document moving through role-based stages, with server-owned locks and a small local activity mirror. Its API routes are absent from the checked Warehouse backend, so this note describes the mobile contract only. Related: [[Warehouse app - Integration Gaps]], [[warehouse-mobile - Architecture]].
 
 ## Intended mobile flow
 

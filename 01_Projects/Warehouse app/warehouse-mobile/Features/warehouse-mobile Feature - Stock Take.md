@@ -4,9 +4,9 @@ tags: [warehouse, mobile, stock-take]
 status: active
 ---
 
-# warehouse_application Feature - Stock Take
+# warehouse-mobile Feature - Stock Take
 
-Stock Take is a SQLite-backed pending count queue. The app currently also models Stock In and Stock Out adjustments, but those additional routes are absent from the checked backend. Related: [[Warehouse-Application-Backend Module - Stock Take]], [[Warehouse app - Integration Gaps]].
+Stock Take is a SQLite-backed pending count queue. The app currently also models Stock In and Stock Out adjustments, but those additional routes are absent from the checked backend. Related: [[warehouse-api Module - Stock Take]], [[Warehouse app - Integration Gaps]].
 
 ## Local capture
 
