@@ -6,7 +6,7 @@ tags: [despatch, frontend, screens, workflow]
 
 # despatch-web - Operations Screens
 
-Source: [pages at `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/pages), reviewed 2026-11-14. Related: [[despatch-web]] · [[despatch-api - API Reference]].
+Source: [pages at `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb/src/pages), reviewed 2026-11-14. Related: [[despatch-web]] · [[despatch-api]].
 
 | Screen | Main source | Backend data or action |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Source: [pages at `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/
 
 ## Assignment handoff
 
-The operator selects a dispatcher for a **return consignment**. [useConsignment](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useConsignment.js) sends the assignment to [[despatch-api]]. The backend rejects an ordinary consignment, updates an eligible return in the selected tenant, and asks [[Cloud Verification]] to send a `DPA` notification. The dispatcher then sees the work through [[despatch-mobile]]. See [[despatch-api - Consignment and Route Flow]].
+The operator selects a dispatcher for a **return consignment**. [useConsignment](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/hooks/useConsignment.js) sends the assignment to [[despatch-api]]. The backend rejects an ordinary consignment, updates an eligible return in the selected tenant, and asks [[Cloud Verification]] to send a `DPA` notification. The dispatcher then sees the work through [[despatch-mobile]]. See [[despatch-api Module - Consignment]].
 
 The [customer page](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/CustomerPage.js) is a separate token-based delivery view, described in [[despatch-web - Auth and Customer Access]].
 

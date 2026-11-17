@@ -6,7 +6,7 @@ tags: [despatch, mobile, delivery, routes]
 
 # despatch-mobile - Delivery Workflow
 
-Source: [features at `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features), reviewed 2026-11-14. Related: [[despatch-mobile]] · [[despatch-api - Consignment and Route Flow]] · [[Despatch Management - Maps and Route Planning]].
+Source: [features at `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features), reviewed 2026-11-14. Related: [[despatch-mobile]] · [[despatch-api Module - Consignment]] · [[Despatch Management - Maps and Route Planning]].
 
 ## Dispatcher screens
 

@@ -1,43 +1,85 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, backend, dotnet, cloud-verification]
+tags: [despatch, despatch-api, dotnet, repo]
 ---
 
 # despatch-api
 
-Repository: [despatch-api](https://github.com/greenstem-web/Despatch_Backend). Source reviewed at [`ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391) on 2026-11-14.
+The ASP.NET Core 8 API behind [[despatch-mobile]] (dispatchers' phone app) and [[despatch-web]] (operations website and customer tracking page). It runs the delivery lifecycle: reserve, collect, start, complete. It also orders a dispatcher's run with Google Maps, stores GPS breadcrumbs, and reports dispatcher performance. Data lives in each customer's own SQL Server database, reached through DevExpress XPO. Login and the choice of database come from [[Cloud Verification]].
+
+Related: [[Despatch Management]] · [[despatch-mobile]] · [[despatch-web]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] · [[Backend]]
+
+**Repository**: https://github.com/greenstem-web/Despatch_Backend (vault name `despatch-api`)
+
+Last checked against source: 2026-11-17, at commit `ef73391` on `main` (2026-06-20, the latest; the checkout matched `origin/main`). Written from the code. Nothing was built or run.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Stack | .NET 8, DevExpress XPO 22.2, AutoMapper, JWT bearer, Google Routes and Distance Matrix |
+| Database | The customer's SQL Server, chosen per session; Despatch tables must already exist |
+| Auth | Cloud Verification login; `Authorization: Bearer` + `X-Session-Id`; mobile refresh by `409` |
+| Endpoints | 10 controllers, 49 routes |
+| Application code | `DPA` |
+| Tests / CI | None / none |
 
 ## Notes
 
-- [[despatch-api - Architecture]] - layers, request pipeline, tenant selection and external services.
-- [[despatch-api - Data Model]] - consignment, dispatcher, route, stop and breadcrumb records.
-- [[despatch-api - Auth and Sessions]] - Cloud Verification login bridge and request sessions.
-- [[despatch-api - Consignment and Route Flow]] - delivery state changes, route generation and notifications.
-- [[despatch-api - API Reference]] - grouped controller route map.
-- [[despatch-api - Tracking and Persistence]] - tenant unit-of-work lifecycle, breadcrumb ingestion and reads.
+| Note | Covers |
+| --- | --- |
+| [[despatch-api - Architecture]] | Stack, layout, request path, unit of work, errors, configuration, deployment |
+| [[despatch-api - Auth and Sessions]] | Login bridge, sessions, middleware chain, claims, security findings |
+| [[despatch-api - Data Model]] | Tables, consignment fields, routes, breadcrumbs |
+| [[despatch-api Module - Consignment]] | `api/Consignment`, `api/ConsignmentDetail`: lifecycle, proof photos, customer link, returns |
+| [[despatch-api Module - Route]] | Optimize, confirm and read multi-stop routes |
+| [[despatch-api Module - Tracking]] | GPS breadcrumb upload and read |
+| [[despatch-api Module - Dispatcher]] | Dispatcher CRUD and status |
+| [[despatch-api Module - Report]] | Dispatcher performance summary |
+| [[despatch-api Module - Customer and User]] | Customer location fix, profile photo |
+| [[despatch-api Module - MQTT]] | Disabled MQTT controller |
 
-The ASP.NET Core API behind [[despatch-mobile]] and [[despatch-web|Despatch Web]]. It handles consignments, dispatchers, route confirmation and optimization, tracking breadcrumbs, reports and customer data. Its data layer uses DevExpress XPO against the selected customer's database.
+Shared notes: [[Despatch Management - End-to-End Delivery]] · [[Despatch Management - Maps and Route Planning]] · [[Despatch Management - Cloud Verification Integration]].
 
-Google Distance Matrix and Routes APIs are central to delivery planning; see [[Despatch Management - Maps and Route Planning]].
+## How to run
 
-## Cloud Verification connection
+```bash
+dotnet build Despatch_Backend.sln
+dotnet run --project DespatchAPI
+```
 
-This repository is Despatch's direct bridge to [[Cloud Verification]]. Its [auth controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/AuthController.cs) forwards mobile login, auto-login, logout and website login to Cloud Verification. Password reset steps are forwarded too. The [mobile login request](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Dtos/AuthenticationDtos/MobileLoginRequestDto.cs) defaults `ApplicationCode` to `DPA`.
+A real Cloud Verification login is needed for anything beyond `api/auth`, and the target customer database must already have the Despatch tables. `appsettings.Development.json` points uploads at a developer's local folder; change it first.
 
-Cloud Verification's step flags are returned to Mobile for company selection, device registration or approval, and force login. On full success, the backend turns the returned database credential into an in-memory [connection session](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs) and returns its ID with the token. The session selects the tenant database for later requests. The backend also creates the dispatcher in that database if absent; registration failure is nonfatal.
+## Possible issues
 
-For protected requests, [authentication middleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/AuthenticationMiddleware.cs) requires a token and `X-Session-Id`. [User middleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/UserMiddleware.cs) refreshes expired mobile access tokens through Cloud Verification. [Consignment assignment](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConsignmentService/ConsignmentService.cs) sends a Cloud Verification notification for `DPA` to the selected dispatcher's email.
+Found by reading the code on 2026-11-17. None was confirmed by running it.
 
-See [[Despatch Management - Cloud Verification Integration]] for the full flow and [[cloudverification-api - Mobile Login Flow]] for Cloud Verification's checks.
+**Security**
 
-## Business API
+1. **Cloud Verification's JWT signing key is committed here** (same value as Cloud Verification's), so anyone with repo access can mint trusted tokens.
+2. The MQTT broker password is committed.
+3. **128 real delivery proof photos** are committed under `wwwroot/delivery/1/Consignment/`.
+4. No endpoint checks roles: a dispatcher token can create, edit or delete consignments and dispatchers.
+5. A token and a session id are never checked against each other.
+6. The company's Google Maps API key travels in every user's JWT.
 
-- [Consignments](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/ConsignmentController.cs): CRUD, reserve, collect, start, complete, optimize route and assign eligible returns.
-- [Routes](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/RouteController.cs): confirm and fetch an active route.
-- [Tracking](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/TrackingController.cs): upload and read location breadcrumbs.
-- [Reports](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/ReportController.cs): dispatcher summary.
+**Correctness**
 
-## Operational note
+7. The customer tracking link needs an operator's token and session, so customers cannot open it.
+8. Every error is HTTP 500.
+9. "Optimize route" sorts stops by distance from the start, not by a real route.
+10. The `LastMonth`/`LastYear` report periods drop the last day.
+11. The MQTT controller fails on every call (service registration commented out).
+12. `Returned`, `Cancelled` and the route `Completed` status are never set.
 
-Connection sessions are held in process memory and expire after eight hours without access. A restart or a request routed to another backend instance without shared session state can make an otherwise valid Cloud Verification token unusable until the user logs in again.
+**Operations**
+
+13. Sessions in memory with an 8-hour idle timeout; a restart signs everyone out.
+14. No static-file middleware for proof photos; CORS host names differ from the configured website host.
+
+## Open questions
+
+- Where is the DDL for the Despatch tables in customer databases?
+- Which host names serve the website and API in production?
+- Should returns be created and finished through the API (the `Returned` status and reasons exist but are never used)?

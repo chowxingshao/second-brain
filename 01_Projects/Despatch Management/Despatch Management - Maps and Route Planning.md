@@ -32,7 +32,7 @@ If Distance Matrix is denied or fails, Backend uses straight-line Haversine dist
 
 Cloud Verification stores company Google Maps settings and includes map values in auth data; [[cloudverification-api - Auth and Access Control]] records map claims in mobile tokens. Backend reads the key from a token claim. The web [map utility](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/utils/mapUtils.js) reads the company's map key and map ID from the logged-in company object. The [map component](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/Map.js) currently logs the key in the browser console. Review API key restrictions and remove that logging if the key is meant to be controlled; no key value is recorded in this vault.
 
-Related detail: [[despatch-api - Consignment and Route Flow]] · [[despatch-web - Live Tracking]] · [[despatch-mobile - Tracking and Sync]].
+Related detail: [[despatch-api Module - Consignment]] · [[despatch-web - Live Tracking]] · [[despatch-mobile - Tracking and Sync]].
 
 ## What Google contributes at each stage
 

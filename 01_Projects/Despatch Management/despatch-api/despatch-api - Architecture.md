@@ -1,57 +1,100 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, backend, architecture]
+tags: [despatch, despatch-api, architecture, dotnet]
 ---
 
 # despatch-api - Architecture
 
-Source: [repository at `ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391), reviewed 2026-11-14. Related: [[despatch-api]] · [[Despatch Management - Cloud Verification Integration]].
+An ASP.NET Core 8 Web API using DevExpress **XPO** against each customer's own SQL Server database. Each request picks that database through an in-memory session created at login. Controllers run their work through helpers in `BaseController`, each of which opens one XPO `UnitOfWork` and commits it once. A large shared Greenstem library, `BLOCore`, is in the solution, but the API uses only a few of its pieces.
 
-## Shape and dependencies
+Related: [[despatch-api]] · [[despatch-api - Auth and Sessions]] · [[despatch-api - Data Model]] · [[despatch-mobile - Architecture]] · [[despatch-web - Architecture]]
 
-The [ASP.NET Core startup](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Program.cs) registers controllers, scoped repositories and business services, AutoMapper profiles, an XPO unit-of-work factory, a singleton connection-session service and an HTTP client pointed at Cloud Verification. The main API project is `DespatchAPI`; `BLOCore` supplies shared database and utility code.
+Last checked against source: 2026-11-17, commit `ef73391` (2026-06-20).
 
-The request path is **controller → service or repository → XPO UnitOfWork → selected customer database**. [BaseController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) gets the session ID from request context, retrieves its database credential and creates a unit of work. Its execution helpers dispose the unit of work and commit mutating operations. Controllers use DTOs and AutoMapper to avoid returning persistent XPO objects directly.
+Source: [Program.cs](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Program.cs) · [BaseController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) · [XpoUnitOfWorkFactory](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Xpo/XpoUnitOfWorkFactory.cs) · [DataLayerConfig](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Data/DataLayerConfig.cs) · [ApiClient](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ApiClient/ApiClient.cs) · [appsettings.Production.json](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/appsettings.Production.json)
 
-| Layer          | Main code                                                                                                                                                                                            | Job                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| HTTP           | [Controllers](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Controllers)                                                                                                | Routes, request binding and response handling               |
-| Business logic | [Services](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Services)                                                                                                      | Consignment state changes, routes, Cloud Verification calls |
-| Persistence    | [Repositories](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Repositories), [Models](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Models) | XPO queries and tenant entities                             |
-| Wire contracts | [DTOs](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391/DespatchAPI/Dtos)                                                                                                              | Requests and responses for Mobile and Web                   |
+## Stack
 
-## Request pipeline and tenant selection
+| Piece | Choice |
+| --- | --- |
+| Runtime | .NET 8; the project is named `DispatchAPI` (with an "i") |
+| Data | DevExpress XPO 22.2 (`XPLiteObject` classes), `ThreadSafeDataLayer`, `AutoCreateOption.None` |
+| Auth | JWT bearer (`System.IdentityModel.Tokens.Jwt` 8.15) plus custom middleware |
+| Mapping | AutoMapper 13 |
+| HTTP | Typed `HttpClient` to Cloud Verification, 30 s timeout, no retry |
+| External | Google Routes `computeRoutes`, Google Distance Matrix |
+| Messaging | MQTTnet 4.3 (wired up but disabled) |
+| Other | `BCrypt.Net-Next` (unused), request decompression for gzip uploads, Swagger |
+| Tests / CI | None (`.github/workflows` is empty) |
 
-[Program.cs](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Program.cs) decompresses gzipped request bodies, applies CORS, then applies custom authentication middleware outside `/api/auth` and `/swagger`. [AuthenticationMiddleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/AuthenticationMiddleware.cs) requires a bearer token and a valid `X-Session-Id`, extracts the token role, then branches to user or company middleware. The user branch can refresh an expired access token through Cloud Verification and asks the client to retry with the new token. The tenant database is chosen from the session, not from a client-supplied connection string.
+## Solution layout
 
-The [connection-session service](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConnectionSessionService/ConnectionSessionService.cs) uses a process-memory dictionary with an eight-hour idle timeout. This is an operational constraint for restarts and multiple API instances.
+| Project / folder | Holds |
+| --- | --- |
+| `DespatchAPI/Controllers` | 11 controllers (Auth, Consignment, ConsignmentDetail, Customer, Dispatcher, Mqtt, Report, Route, Tracking, User, plus `BaseController`) |
+| `DespatchAPI/Services` | Consignment and Route domain logic, sessions, tokens, claims, Cloud Verification client, MQTT, XPO factory, middleware |
+| `DespatchAPI/Repositories` | One repo per area; each method takes the `UnitOfWork` |
+| `DespatchAPI/Models` | XPO classes, see [[despatch-api - Data Model]] |
+| `DespatchAPI/Dtos`, `MapperProfile` | Request/response shapes and AutoMapper profiles |
+| `DespatchAPI/wwwroot/delivery` | Uploaded proof photos (128 real ones are committed) |
+| `BLOCore` | Shared Greenstem library: about 800 generated XPO classes for the full Greenplus company database, managers (files, e-mail, encryption, document numbers), `AppSettings`. The API uses `FileManager`, `AppSettings` and a few extensions |
 
-## External systems
+## Request path
 
-- [[Cloud Verification]] handles mobile and website identity, subscriptions, device approval, token refresh and assignment notifications. See [[despatch-api - Auth and Sessions]].
-- [Google Distance Matrix and Routes](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/RouteService/RouteService.cs) drive delivery ordering and route geometry; Haversine estimates are used if Google cannot supply them. See [[Despatch Management - Maps and Route Planning]].
-- Mobile uploads GPS breadcrumbs through the [tracking controller](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/TrackingController.cs). Live location also travels through MQTT from Mobile to Web.
+```text
+Client (Authorization: Bearer, X-Session-Id, X-Refresh-Token on mobile)
+  → CORS (Development: any origin; Production: two named origins)
+  → AuthenticationMiddleware → UserMiddleware (role User) | CompanyMiddleware (role Company)
+  → JWT bearer authentication → [Authorize]
+  → Controller → BaseController.Execute* → CreateUnitOfWork()
+      → session id → tenant credential → XpoUnitOfWorkFactory (one cached data layer per connection string)
+  → repository / service → customer SQL Server
+  → ApiResponseDto { success, message, data, statusCode, canRetry }
+```
 
-## Configuration and verification
+`XpoUnitOfWorkFactory` caches one `ThreadSafeDataLayer` per connection string for the life of the process. The first connection to each database logs the server, database and user name, but not the password, to the console.
 
-Startup reads standard and environment-specific appsettings plus environment variables. `CloudVerification:BaseUrl` configures the central API HTTP client. Swagger is enabled in both development and production branches of the current [startup](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Program.cs). This note is based on reading source; no build or running API was used to verify behavior.
+## Execute helpers
 
-## Startup ordering and scopes
+| Helper | Use |
+| --- | --- |
+| `Execute(action)` / `Execute<T>(func)` | Reads; no commit; returns the value wrapped in `ApiResponseDto` |
+| `ExecuteCommit(func)` / `ExecuteCommitAsync(func)` | Writes; one `CommitChanges()` at the end, so a request's changes are **atomic** |
 
-[Program.cs](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Program.cs) loads base and environment appsettings, then environment variables. It registers controllers with null JSON fields omitted, request decompression for mobile's gzipped breadcrumbs, dev and production CORS policies exposing `X-Session-Id` and `X-New-Access-Token`, JWT validation, Swagger, AutoMapper and XPO. Repositories and business services are scoped per request; the connection-session service is a singleton. The Cloud Verification API client is configured from `CloudVerification:BaseUrl` with a 30-second timeout.
+Unlike [[warehouse-api]], writes here are transactional per request: a consignment's status, its dispatcher's status and route rows commit together.
 
-The request pipeline routes, decompresses, applies CORS, and uses custom middleware outside `/api/auth` and `/swagger`. [AuthenticationMiddleware](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Middleware/AuthenticationMiddleware.cs) requires bearer and session headers, validates the stored session and token signature, and extracts a role. The later role-specific middleware handles user/company access. This path is independent of a controller's `[Authorize]` attribute, which is why the tokenized customer endpoint needs special scrutiny.
+## Errors
 
-## Unit of work boundary
+`HandleError` logs the full exception and stack trace to the console and replies with **HTTP 500 for every failure**. The message is shown only for `ConfirmableOperationException`, `UnauthorizedAccessException`, `ArgumentException`, `InvalidOperationException` and `KeyNotFoundException`; anything else becomes "An error occurred". `ConfirmableOperationException` sets `canRetry: true`, which the phone uses to ask "continue anyway?" and resend with `force=true`. Clients cannot tell "not found" from "server crashed" by status code.
 
-[BaseController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) reads the session ID from request context, resolves the database credential, creates an XPO `UnitOfWork`, and disposes it after each action. `Execute` is for read-only work; `ExecuteCommit` and `ExecuteCommitAsync` commit mutations after the delegate returns. Read responses use `ApiResponseDto<T>`. A new endpoint must choose the correct helper; calling a read helper for a mutation would skip the commit.
+The auth middleware writes its own `401`, `403` and `409` responses before any controller runs.
 
-No tenant database credential is accepted from an operations request. The credential originates in Cloud Verification login and lives in the Despatch connection-session store. See [[despatch-api - Tracking and Persistence]] and [[despatch-api - Auth and Sessions]].
+## Configuration
 
-## Operational edges
+| Key | Meaning |
+| --- | --- |
+| `CloudVerification:BaseUrl` | Cloud Verification API (production host) |
+| `Jwt:Key`, `Issuer`, `Audience` | Shared signing key (**committed**, see [[despatch-api - Auth and Sessions#Security findings]]) |
+| `Mqtt:*` | Broker host, port, user, **committed password** |
+| `Settings:UploadPath`, `AppPath`, `UploadUrl`, `ImageUrl`, `AppUrl`, `FrontendUrl` | Where photos are saved and how their URLs are built |
+| `Settings:IsTestingServer`, `IsLocalHost` | Both `true` in `appsettings.Production.json` |
 
-- Session state is per-process; an API restart invalidates all Despatch sessions even if a Cloud Verification token remains valid.
-- `CloudVerification:BaseUrl`, JWT signing settings, CORS origins and tenant connection details are separate configuration concerns. The notes record names and flow, not values.
-- Google route requests are made server-side with a key obtained from authenticated claims. Web also needs its own browser map configuration from company data.
-- MQTT controller routes exist, but the MQTT service and hosted background service registrations are commented out in startup. The live Mobile → Web MQTT flow is a separate client-to-broker path.
+`appsettings.Development.json` hard-codes the original developer's local folder for uploads. Production saves photos under the IIS site folder.
+
+## Deployment
+
+The production settings point at an IIS site (`DespatchAppAPI` under `inetpub`) and the hosts `dispatched-api.onlinestar.com.my` and `dispatched-web.onlinestar.com.my`. The Production CORS policy names the `greenstem.com.my` hosts instead. There is no pipeline; deployment is by hand.
+
+## Known issues
+
+1. Every error is `500`.
+2. `Program.cs` has no `UseStaticFiles`. Proof photo URLs (`<UploadUrl>/<company>/Consignment/<file>`) are served only if IIS serves those files itself.
+3. Swagger is on in Production. `IsTestingServer` is `true` in Production settings.
+4. `BLOCore` carries about 800 generated classes the API does not use, which slows builds and reviews.
+5. Sessions in memory: a restart signs everyone out of the database side; no scale-out.
+
+## Open questions
+
+- Which host names serve the website in production, `greenstem.com.my` or `onlinestar.com.my`?
+- How are proof photos actually served, given there is no static-file middleware?
