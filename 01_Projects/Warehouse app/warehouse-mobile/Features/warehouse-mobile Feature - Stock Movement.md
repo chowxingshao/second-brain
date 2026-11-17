@@ -10,7 +10,7 @@ Stock Movement (module code `WMA-SM`) lets an operator log ad-hoc **Stock In** a
 
 Related: [[warehouse-mobile]] · [[Warehouse app]] · [[warehouse-mobile - Architecture]] · [[warehouse-api Module - Stock Movement]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Scanner]] · [[warehouse-mobile Feature - Stock Take]] · [[warehouse-mobile Feature - Dashboard]] · [[Warehouse app - Core Workflows]] · [[Warehouse app - Integration Gaps]]
 
-Last checked against source: 2026-11-16 (mobile `c26b8a5`, backend `5a2600d`)
+Last checked against source: 2026-11-17 (mobile `15d7a74`, backend `f0db4dd`)
 
 ## What it does
 
@@ -79,7 +79,7 @@ A summary card echoes action, stock, description, current quantity, bin and quan
 | `ReferenceNo` | Typed reference, else `""`. |
 | `Reason` | Selected reason. |
 | `StockCode` | Verified code. |
-| `Quantity` | Integer, always positive. The direction is carried by `ActionType`, not by sign. |
+| `Quantity` | Number, always positive (decimal since 2026-10; the server column is decimal). The direction is carried by `ActionType`, not by sign. |
 | `ActionType` | `IN` or `OUT`. |
 | `PickBy` | First non-blank of the signed-in user's `issueBy`, `checkBy`, `userName`, `userCode`, else `Unknown`. Resolved **at upload time**, not at capture time. |
 | `Location` | The signed-in user's `branchCode` when it is set, **otherwise** the location chosen on the form. |
@@ -123,12 +123,13 @@ See [[warehouse-mobile Feature - Scanner]] and [[warehouse-mobile Feature - Util
 - Server: `DocumentNo`, `StockCode`, `ActionType`, `Location` are `[Required]`; model validation runs before the insert. An empty `Location` (no branch code and no form location) returns 400.
 - The server does not check that the stock, location or bin exist, and does not check quantity on hand for Stock Out.
 - Batch upload is **not transactional**: each entry is numbered and saved separately. If entry 3 of 5 fails, entries 1 and 2 are already committed, the app sees a failure and keeps all 5 queued, and a retry creates duplicates of 1 and 2.
-- `IN` entries register the bin in `Shelf_Tbl` and the stock/bin/location in `Stock_BinNo` when missing. `OUT` entries do not touch bin tables. Neither updates stock quantities.
+- `IN` entries register the bin in `Shelf_Tbl` and the stock/bin/location in `Stock_BinNo` when missing. Since 2026-10 both `IN` and `OUT` also move `Stock_Loc_Bin.[Movement Qty]` by the quantity (`OUT` can take it negative). See [[warehouse-api Module - Stock Movement]].
 
 ## Gotchas
 
 - **The Location dropdown is overridden at upload** whenever the user profile has a `branchCode`. The queue card shows the chosen location; the server stores the branch code, and `IN` bin registration uses it too.
 - `PickBy` follows whoever is signed in when Upload is pressed.
+- History rows are labelled by `SMActionType` (`IN`, `OUT`, `STOCKTAKE`). History reads `sc_stock_movement`, so it also shows the stock in and stock out rows uploaded from [[warehouse-mobile Feature - Stock Take|Stock Take]], with their own `StkMove` numbers. Stock take counts live in another table and never appear here.
 - Recent history searches with `search=<code>` (contains-match), keeps exact stock-code matches, and falls back to **all** returned rows when none match exactly. A short code can therefore show another stock's movements.
 - `SMHistoryPage` seeds its bin text box from `filter1` but applies the bin filter on `filter2`.
 - `SMHistoryProvider` calls `initialize()` when the app starts, before login, so the first history request can fail until the tab is refreshed.
@@ -138,13 +139,13 @@ See [[warehouse-mobile Feature - Scanner]] and [[warehouse-mobile Feature - Util
 
 - Should the queue move to SQLite like Stock Take, so entries survive a restart?
 - Is overriding the chosen location with `branchCode` intended, or a leftover from before the Location dropdown existed?
-- Should Stock Out be checked against stock on hand, and should either action update `Stock_Loc_Bin` quantities? The checked backend only records the movement.
+- Should Stock Out be checked against stock on hand? The server now moves `Stock_Loc_Bin.[Movement Qty]` but lets it go negative.
 - Should the device capture time be sent and kept, as Stock Take now does?
 
 ## Source
 
-- [Provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/providers/sm_provider.dart) · [History provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/providers/sm_history_provider.dart) · [Service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/services/sm_service.dart)
-- [Entry form](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/presentation/forms/sm_entry_form.dart) · [Log page](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/presentation/pages/sm_log_movement_page.dart) · [Upload page](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/presentation/pages/sm_upload_page.dart) · [History page](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/presentation/pages/sm_history_page.dart)
-- [Queue item model](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/models/stock_movement_item.dart) · [History model](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/models/sc_stock_movement.dart)
-- Operator guides in the repo: [User Guide (EN)](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/docs/Stock_Movement_User_Guide_EN.md) · [Simple Guide (EN)](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/docs/Stock_Movement_Simple_Guide_EN.md)
-- Backend: [Controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Controllers/StockMovementController.cs) · [Service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Services/StockMovementService/StockMovementService.cs) · [Repository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Repositories/SCStockMovementRepository/SCStockMovementRepository.cs) · [Create DTO](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/5a2600d/Dtos/SCStockMovementDtos/SCStockMovementCreateDto.cs)
+- [Provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/providers/sm_provider.dart) · [History provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/providers/sm_history_provider.dart) · [Service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/services/sm_service.dart)
+- [Entry form](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/presentation/forms/sm_entry_form.dart) · [Log page](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/presentation/pages/sm_log_movement_page.dart) · [Upload page](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/presentation/pages/sm_upload_page.dart) · [History page](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/presentation/pages/sm_history_page.dart)
+- [Queue item model](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/models/stock_movement_item.dart) · [History model](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_movement/models/sc_stock_movement.dart)
+- Operator guides in the repo: [User Guide (EN)](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/docs/Stock_Movement_User_Guide_EN.md) · [Simple Guide (EN)](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/docs/Stock_Movement_Simple_Guide_EN.md)
+- Backend: [Controller](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Controllers/StockMovementController.cs) · [Service](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Services/StockMovementService/StockMovementService.cs) · [Repository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Repositories/SCStockMovementRepository/SCStockMovementRepository.cs) · [Create DTO](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Dtos/SCStockMovementDtos/SCStockMovementCreateDto.cs)

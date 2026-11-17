@@ -10,7 +10,7 @@ The scanner feature turns something physical into a string: a barcode or QR code
 
 Related: [[warehouse-mobile]] · [[warehouse-mobile - Architecture]] · [[warehouse-mobile Feature - Settings]] · [[warehouse-mobile Feature - Utility]] · [[warehouse-mobile Feature - Picking and Returns]] · [[warehouse-mobile Feature - Stock Check]] · [[warehouse-mobile Feature - Stock Verification]] · [[warehouse-mobile Feature - Stock Movement]] · [[warehouse-mobile Feature - Stock Take]] · [[warehouse-mobile Feature - Stock Information]] · [[warehouse-mobile Feature - Document Information]] · [[warehouse-mobile Feature - Progress Tracker]]
 
-Last checked against source: 2026-11-16 (mobile `c26b8a5`)
+Last checked against source: 2026-11-17 (mobile `15d7a74`)
 
 ## Building blocks
 
@@ -46,7 +46,10 @@ Empty or whitespace results are ignored. The page returns the trimmed string whe
 
 ## Barcode behaviour
 
-- **Formats**: the app passes no format filter, so every symbology the plugin decodes (1D codes such as Code 128, EAN, UPC, Code 39, plus QR and Data Matrix) is accepted.
+- **Formats** (since 2026-10, `barcode_selection.dart`): decoding is restricted to the label formats the warehouse uses: Code 128, Code 39, Code 93, EAN-13, EAN-8, UPC-A, UPC-E, ITF-14, Codabar and QR. This keeps the detector fast and ignores stray Data Matrix or PDF417 codes.
+- **Several codes in one frame**: empty values are dropped, then a 1D barcode wins over QR; otherwise the first code is used.
+- **Scan window**: a rectangle drawn by `ScanWindowOverlay` is also passed to `MobileScanner.scanWindow`, so only what is inside the drawn frame is decoded. Everything outside is dimmed.
+- **Zoom hunt**: `ZoomHuntController` zooms in to read distant codes. It starts when the camera zooms by itself (ML Kit's Android `autoZoom` found a code it cannot decode yet), or after 1.5 s with nothing decoded. It steps up every 350 ms, rests 10 s between hunts, and `ZoomGlide` ramps smoothly between steps instead of snapping.
 - **One scan at a time**: while a result is being handled (including any dialog the caller opens, because the callback is awaited), further reads are ignored.
 - **Cooldown**: in continuous mode the same code is ignored for 1.5 s after handling ends; a different code is accepted at once.
 - **Pause**: the camera is paused only when the page is about to pop, to avoid a close/reopen race that used to strand the preview.
@@ -56,9 +59,12 @@ Empty or whitespace results are ignored. The page returns the trimmed string whe
 ## Text (OCR) behaviour
 
 1. On open, the text scanner immediately launches the camera capture; **Camera** and **Gallery** buttons re-run it.
-2. ML Kit returns blocks of lines of elements. The service builds two candidate lists in reading order: **sentences** (each line) and **words** (each element), each de-duplicated case-insensitively. There is no ranking or scoring; order is the order on the page.
-3. No text: warning snackbar "No text detected. Try another image." Otherwise a success beep (when enabled) and a bottom sheet "Select Text" with Sentences/Words tabs and a search box.
-4. Picking a candidate sets it as the selection; **Use Text** or the pick itself returns it to the caller. Errors show an "Error" dialog.
+2. ML Kit returns blocks of lines of word pieces.
+3. No text: warning snackbar "No text detected. Try another image." Otherwise a success beep (when enabled) and `TextScanSelectionSheet` (since 2026-10):
+   - every **line exactly as read** comes first, so whatever is printed on the label can always be picked as is;
+   - then **suggestions**: code-like text from `ocr_code_candidates.dart`. These are digit-bearing pieces, with neighbours ML Kit split apart re-joined ("26 22" → "2622"), and a short bracketed tag kept as part of the code ("000 043 206 56 (G)");
+   - "Show all words" adds every single word, with a search box.
+4. Picking a text returns it to the caller. **Retake** reopens the camera. Swiping the sheet away returns nothing.
 
 Text mode exists for references printed without a barcode, such as PO, SO or DO numbers on a document.
 
@@ -71,6 +77,7 @@ Rugged handhelds type the scanned code as key events and finish with Enter. The 
 | Focused text field | Any search bar or `AppTextField` | The scan lands in the field; Enter fires `onSubmitted`. `StockTextField` verifies the code after a 500 ms debounce. |
 | Global `HardwareKeyboard` handler | Stock Information search page | Buffers characters when **no** editable field has focus; Enter routes the buffer into the search. The buffer resets if Enter does not arrive within 500 ms. |
 | Global handler plus dedicated page | Picking Quick Add (`QuickAddHandheldPage`) | Same buffering; used instead of the camera Quick Add when Settings has **Handheld barcode scanner** on (`ScannerSettingsProvider.isHandheld`). Basket is optional. |
+| Shared `HardwareScanBuffer` (`hardware_scan_listener.dart`, since 2026-10) | Packing Check (check page and quantity sheet), Stock Verification (My Verifications and detail page) | A pure buffer with an explicit clock, unit-tested: characters collect until Enter, and a pause over 500 ms discards the buffer so a stray key never joins the next scan. My Verifications accepts a scanned **document** number to open or create a verification. |
 
 Every other feature ignores the handheld preference and opens the camera when **Scan** is tapped. The preference is stored in secure user preferences, so it survives restarts but not a reinstall.
 
@@ -104,20 +111,17 @@ Every other feature ignores the handheld preference and opens the camera when **
 
 ## Gotchas and known issues
 
-- **Two camera scanner implementations.** `DIBarcodePage` in Document Information duplicates `BarcodeScanner` with its own match/no-match banner and no cooldown. Fixes to one do not reach the other.
-- `BarcodeScanner.dispose` cancels the stream and drops the controller without calling `dispose()` on it, unlike `DIBarcodePage`; the plugin's platform view teardown is relied on.
-- `TextScanner` accepts `popAfterScan` but does not use it; popping is done by `ScannerPage`.
-- Only Stock Information and Picking Quick Add listen for unfocused handheld input. On other pages a handheld scan with no focused field is lost.
+- Since 2026-10 Document Information's `DIBarcodePage` embeds the shared `BarcodeScanner`, so there is one camera scanner implementation.
+- Unfocused handheld input is handled on Stock Information, Picking Quick Add, Packing Check and Stock Verification. On other pages a handheld scan with no focused field is lost.
 - The repository guide `CLAUDE.md` lists scanning features but not the handheld mode; follow the code.
 
 ## Open questions
 
 - Should the handheld preference also switch Stock Check, Stock Take, Stock Movement and Verification to keyboard capture instead of the camera?
-- Is restricting barcode formats worth it (fewer misreads from nearby QR codes on labels)?
 
 ## Source
 
-- [scanner/](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5/lib/features/scanner) · [scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/scanner/presentation/pages/scanner_page.dart) · [barcode_scanner.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/scanner/presentation/widgets/barcode_scanner.dart) · [text_scanner.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/scanner/presentation/widgets/text_scanner.dart) · [text_scanner_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/scanner/services/text_scanner_service.dart) · [scanner_audio_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/scanner/services/scanner_audio_service.dart)
-- [scanner_settings_provider.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/providers/scanner_settings_provider.dart) · [app_scaffold.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/presentation/widgets/layouts/app_scaffold.dart)
-- Handheld input: [si_search_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_information/presentation/pages/si_search_page.dart) · [quick_add_handheld_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_pick/presentation/pages/quick_add_handheld_page.dart) · [stock_text_field.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/utility/presentation/widgets/stock_text_field.dart)
-- Callers: [quick_add_scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_pick/presentation/pages/quick_add_scanner_page.dart) · [sv_scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/presentation/pages/sv_scanner_page.dart) · [sv_detail_tab.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_verification/presentation/tabs/sv_detail_tab.dart) · [bin_shelf_dropdown.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/utility/presentation/widgets/bin_shelf_dropdown.dart) · [AndroidManifest.xml](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/android/app/src/main/AndroidManifest.xml)
+- [scanner/](https://github.com/WeiYuanGreenStem/warehouse_application/tree/15d7a74/lib/features/scanner) · [scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/scanner/presentation/pages/scanner_page.dart) · [barcode_scanner.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/scanner/presentation/widgets/barcode_scanner.dart) · [text_scanner.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/scanner/presentation/widgets/text_scanner.dart) · [text_scanner_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/scanner/services/text_scanner_service.dart) · [scanner_audio_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/scanner/services/scanner_audio_service.dart)
+- [scanner_settings_provider.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/providers/scanner_settings_provider.dart) · [app_scaffold.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/presentation/widgets/layouts/app_scaffold.dart)
+- Handheld input: [si_search_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_information/presentation/pages/si_search_page.dart) · [quick_add_handheld_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_pick/presentation/pages/quick_add_handheld_page.dart) · [stock_text_field.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/utility/presentation/widgets/stock_text_field.dart)
+- Callers: [quick_add_scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_pick/presentation/pages/quick_add_scanner_page.dart) · [sv_scanner_page.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/presentation/pages/sv_scanner_page.dart) · [sv_detail_tab.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/stock_verification/presentation/tabs/sv_detail_tab.dart) · [bin_shelf_dropdown.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/features/utility/presentation/widgets/bin_shelf_dropdown.dart) · [AndroidManifest.xml](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/android/app/src/main/AndroidManifest.xml)

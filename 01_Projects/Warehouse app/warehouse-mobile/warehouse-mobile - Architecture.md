@@ -1,38 +1,142 @@
 ---
 created: 2026-11-16
 status: active
-tags: [warehouse, mobile, flutter, architecture]
+tags: [warehouse, warehouse-mobile, flutter, architecture]
 ---
 
 # warehouse-mobile - Architecture
 
-The app is organized by feature, with a shared networking, storage and presentation core. Most business paths are **page → provider → repository → service/API or SQLite**. Related: [[warehouse-mobile]], [[warehouse-api - Architecture]], [[Warehouse app - Core Workflows]].
+How the Flutter handheld app is built below the screens: feature slices, startup and dependency injection, networking and token refresh, local SQLite, storage, notifications, navigation, theming and testing. The app is a thin client for [[warehouse-api]]. It keeps a local working set of claimed documents so operators can keep scanning through patchy warehouse Wi-Fi, then uploads explicitly.
 
-## Startup and dependencies
+Related: [[warehouse-mobile]] · [[warehouse-api - Architecture]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[Warehouse app - Core Workflows]] · [[Flutter]]
 
-`main.dart` initializes Firebase, background messaging, dependency registration and notifications, then builds a `MultiProvider` tree. `RouteConfig` and a startup gate choose the initial screen. GetIt in `injection_container.dart` registers storage, `DatabaseHelper`, API services and repositories; UI state is exposed through providers. These are important integration points when adding a feature, but the exact widget tree is changeable. [Startup](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/main.dart) · [DI](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/injection_container.dart) · [Routes](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/constants/route_config.dart)
+Last checked against source: 2026-11-17, commit `15d7a74` on `main` (2026-11-04).
 
-## Network boundary
+Source: [main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/main.dart) · [injection_container.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/injection_container.dart) · [base_api_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/services/base_api_service.dart) · [database_helper.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/database/database_helper.dart) · [route_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/constants/route_config.dart) · [api_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/constants/api_config.dart) · [repo CLAUDE.md](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/CLAUDE.md)
 
-Feature services extend `BaseApiService` and use the warehouse API's `ApiResponse`/paged response format. Authenticated requests attach `AccessToken` and `RefreshToken`. A `409` with new-token headers means the backend rotated the pair; the client saves it and retries once. A `409` without those headers remains a business conflict. A relevant `401` clears authentication and prompts re-login. The current `ApiConfig` selects its non-local base URL; use the code when diagnosing environments. [Base API service](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/services/base_api_service.dart) · [API config](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/constants/api_config.dart)
+## Stack
 
-## Local storage
+| Concern | Choice |
+| --- | --- |
+| Framework | Flutter, Dart SDK `^3.12.0`, app version `2.3.1+41` |
+| State | `provider` (`ChangeNotifier`), about 30 providers in `MultiProvider` |
+| DI | `get_it` service locator (`sl`) for services, storage and repositories |
+| HTTP | `package:http` through `BaseApiService` (`dio` is a dependency but not the client) |
+| Local DB | `sqflite`, one database `warehouse.db`, schema version 11 |
+| Secure storage | `flutter_secure_storage` for tokens and saved credentials |
+| Preferences | `shared_preferences` for theme, language, scanner mode, auto-fill |
+| Scanning | `mobile_scanner` (camera), ML Kit text recognition (OCR), hardware scanner keyboard input |
+| Printing | `print_bluetooth_thermal` + `esc_pos_utils_plus` (ESC/POS), `barcode` |
+| Push | Firebase Messaging + `flutter_local_notifications` |
+| Biometrics | `local_auth` |
+| JSON | `json_serializable` with committed `*.g.dart` files |
+| Languages | English (keys), Bahasa Melayu, Simplified Chinese |
+| Tests | 52 files under `test/` (widget and unit) |
+| CI | None |
 
-`DatabaseHelper` opens `warehouse.db` (schema version 9). It creates check, picking, return, packing/verification, stock take and Progress Tracker tables. Natural-key unique indexes protect picking/return documents and PT stage activity from duplicate local rows; stock take deliberately has no such index. `GenericRepository<T>` supplies common SQLite CRUD, while feature repositories add document-specific queries and remote calls. [Database helper](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/database/database_helper.dart) · [Generic repository](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/database/generic_repository.dart)
+`mqtt_client` and `dio` are declared but not used by any code on `main`.
 
-SQLite is a working set, not a background replica of the whole tenant database. Taking a task downloads a specific header and its lines; saving a verification/count creates local pending work; successful upload deletes accepted local records. Stock Movement is an exception: its current pending queue is provider memory and does not survive process restart. [Pick local provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_pick/providers/sp_local_provider.dart) · [Movement provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_movement/providers/sm_provider.dart)
+App identifiers: Android `applicationId` and iOS bundle id are both `my.com.greenstem.warehouseApp`. The Cloud Verification application code is `WMA`.
 
-| Feature | Local table or queue | Remote operation that establishes final state |
+## Feature slices
+
+Each folder under `lib/features/` is a vertical slice:
+
+```text
+Service (remote)  →  Repository (remote + SQLite)  →  Provider (state)  →  Page / widget
+```
+
+- **Service** extends `BaseApiService`, one per backend controller (`SPService` → `/StockPick`).
+- **Repository** wraps the service and extends `GenericRepository<T>` for local CRUD and multi-word search.
+- **Provider** is a `ChangeNotifier` with `ViewState` (`initial`, `loading`, `success`, `empty`, `error`) and `errorMessage`. Data-heavy features usually have three: a remote list provider, a `*LocalProvider` for the offline working set, and a `*HistoryProvider`.
+- Two-letter prefixes name each feature's classes: SP pick, SC check, SV verification, SM movement, ST take, SI stock information, DI document information, PK packing check, PT progress tracker.
+
+| Folder | Lines | Note |
 | --- | --- | --- |
-| Picking / return | Main and detail SQLite tables, with natural-key indexes | `take` claims; `upload` updates the document. |
-| Stock check | Main and detail SQLite tables | `take` claims existing work; `upload` completes or creates a check. |
-| Stock verification | Packing main, detail and compare SQLite tables | `upload` creates a numbered verification. |
-| Stock take | `ScStockTake` SQLite rows | `upload` validates each row separately. |
-| Stock movement | Provider-memory list | `upload` creates numbered movement rows. |
-| Progress Tracker | `PTTaskSession` activity mirror | Planned stage endpoints are missing from the checked backend. |
+| `core/` | 12,100 | This note |
+| `authentication` | 3,300 | [[warehouse-mobile Feature - Authentication]] |
+| `dashboard` | 400 | [[warehouse-mobile Feature - Dashboard]] |
+| `stock_pick` | 8,700 | [[warehouse-mobile Feature - Picking and Returns]] |
+| `stock_check` | 5,400 | [[warehouse-mobile Feature - Stock Check]] |
+| `stock_verification` | 9,500 | [[warehouse-mobile Feature - Stock Verification]] |
+| `packing_check` | 5,200 | [[warehouse-mobile Feature - Packing Check]] |
+| `stock_movement` | 3,300 | [[warehouse-mobile Feature - Stock Movement]] |
+| `stock_take` | 2,900 | [[warehouse-mobile Feature - Stock Take]] |
+| `progress_tracker` | 4,100 | [[warehouse-mobile Feature - Progress Tracker]] |
+| `stock_information` | 700 | [[warehouse-mobile Feature - Stock Information]] |
+| `document_information` | 3,500 | [[warehouse-mobile Feature - Document Information]] |
+| `scanner` | 2,400 | [[warehouse-mobile Feature - Scanner]] |
+| `bluetooth_printer` | 3,500 | [[warehouse-mobile Feature - Bluetooth Printer]] |
+| `utility` | 4,000 | [[warehouse-mobile Feature - Utility]] |
+| `setting` | 600 | [[warehouse-mobile Feature - Settings]] |
 
-The local database uses replacement and natural-key indexes for picking/return rows so a repeated download does not duplicate the same document and line. Stock Take deliberately allows repeated local rows at the schema level; the form and checked backend apply narrower duplicate checks for baseline counts. [Database helper](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/core/database/database_helper.dart) · [Stock Take provider](https://github.com/WeiYuanGreenStem/warehouse_application/blob/c26b8a5/lib/features/stock_take/providers/st_local_provider.dart)
+## Startup
 
-## Cross-cutting operator tools
+`main()` initialises Firebase and the background message handler, runs `initializeDependencies()` (GetIt), starts notifications, then `runApp` with a `MultiProvider`. `SVProvider` is a `ChangeNotifierProxyProvider<UtilityProvider, SVProvider>` because verification reuses utility lookups. The initial route `/` is `StartupGatePage`, which decides between login and the module list from stored tokens. It also has an offline path (`startup_gate_offline_test.dart`).
 
-Stock and document information are remote lookups; scanner input can populate a search or line item. Firebase messaging supports notifications; Bluetooth printing and biometric login are optional device integrations. These assist workflows without changing server authority over claims and uploaded records. [Scanner feature](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5/lib/features/scanner) · [Printer feature](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5/lib/features/bluetooth_printer) · [Authentication services](https://github.com/WeiYuanGreenStem/warehouse_application/tree/c26b8a5/lib/features/authentication/services)
+Pages register in `RouteConfig.getPage(routeName, ...)` through `MaterialApp.onGenerateRoute`, with typed argument classes. `NavigatorService` owns the global navigator key, so services and providers can navigate and show dialogs without a `BuildContext`.
+
+## Networking
+
+`BaseApiService`:
+
+- Base URL from `ApiConfig.baseUrl`, which picks `localUrl` (a tunnel to a developer machine) or `prodUrl` by the constant `isLocal`. **On `main`, `isLocal = true`.** A release built from `main` without flipping it talks to the developer URL.
+- Headers: `Content-Type: application/json`, `AccessToken`, `RefreshToken`. Not `Authorization`.
+- 30-second timeout for JSON calls, 60 seconds for multipart uploads. A timeout returns `ApiResponse(success: false, message: 'Request timeout')`. Nothing is thrown.
+- **Token rotation:** a `409` that carries `x-new-access-token` saves the new pair and retries the request **once**. Any other `409` is a business conflict and is returned to the caller. The code warns never to widen this to every `409`.
+- **Dead session:** a `401` whose message contains phrases like "session expired" or "please log in again" clears auth and shows one re-login dialog, guarded so it never stacks.
+- Every response is wrapped as `ApiResponse<T>` (`success`, `message`, `data`, `statusCode`). Callers check `success`; they do not catch.
+- Each response's `Date` header feeds `ServerClock`, which measures how far the handheld's clock runs ahead of the server. The Progress Tracker timer subtracts it, so a stage started on the server opens at `00:00:00`, not at the clock skew.
+- Request logging masks the token headers (`safeHeaders`) but prints bodies in debug output.
+
+## Local database
+
+`DatabaseHelper` opens `warehouse.db`, schema version **11**. A schema change must bump `_databaseVersion` and add an `_onUpgrade` step (`_addColumnIfMissing` for additive columns).
+
+| Table (model) | Holds | Added |
+| --- | --- | --- |
+| `SCCheckPreMain` / `SCCheckPreDetail` | Taken and self-created stock checks | v1 |
+| `ARPickingMainTbl` / `ARPickingDetailTbl` | Taken picking jobs and lines | v1 |
+| `SCTaggingMain` / `SCTaggingDetail` | Taken returns | v1 |
+| `SCPackingMain` / `SCPackingDetail` / `SCPackingCompare` | Stock verifications built on the phone | v1–v5 |
+| `ScStockTake` | Pending stock take entries | v6 |
+| `PTTaskSession` | Progress Tracker recent activity | v9 |
+| `PKJob` / `PKJobLine` | Taken packing-check jobs and counts | v11 |
+
+The database is a **working set**, not a replica. Taking a task downloads that document; uploading removes it. History screens always read the server. The stock movement queue is the exception: it lives only in provider memory (see [[warehouse-mobile Feature - Stock Movement]]).
+
+## Storage
+
+| Store | Keys |
+| --- | --- |
+| Secure storage (`AuthenticationStorage`) | access token, refresh token, session id, user JSON, device id, available modules, selected module, saved email, **saved password** (when "remember me" is on) |
+| Biometric storage | Whether biometric login is enabled |
+| Shared preferences (`UserPreferencesStorage`) | theme mode, language, scanner input mode, SV auto-fill |
+| Force-logout flag | Written by the background isolate, read on resume |
+
+## Modules and navigation
+
+After login, the dashboard lists the modules Cloud Verification returned in `availableModules`, in a fixed order: `WMA-PT`, `WMA-SP`, `WMA-SV`, `WMA-PK`, `WMA-SC`, `WMA-SC-NB`, `WMA-SM`, `WMA-ST`, `WMA-SI`, `WMA-DI`. A module the company does not subscribe to never appears. See [[warehouse-mobile Feature - Dashboard]].
+
+## Notifications and force logout
+
+- `NotificationService` asks for permission, listens to FCM and shows local notifications. It never touches auth or navigation.
+- `firebase_background_handler.dart` runs in a separate isolate when the app is closed. For a `force_logout` message it can only write a flag to shared preferences. On the next resume, `ForceLogoutService` sees the flag, clears the session and local storage, goes to `/login` and shows a snackbar.
+- `NotificationTray` keeps at most a small number of the app's notifications in the Android tray, well under the 25 that phones allow, and never removes the system summary card.
+
+## Theming, language and shared widgets
+
+Colours and text styles come from custom `ThemeExtension`s (`context.color`, `context.text`), spacing from `AppDimens`, and per-feature accents from `FeatureThemeWrapper`. Strings go through `context.tr('...')`, with translations in `assets/localization/{ms,zh}.json`. English is the key. Shared widgets live in `core/presentation/widgets/`: `AppDialog`, `AppSnackBar`, `AppButton`, `AppCardView` (renders list, empty, error and loading from `ViewState`) and form inputs.
+
+## Build and release
+
+- Android release signing reads `android/key.properties`, which is not committed. Firebase client config (`google-services.json`, `GoogleService-Info.plist`) is committed, which is normal for Firebase.
+- No CI. Releases are built by hand with `flutter build appbundle` / `flutter build ipa`. Follow [[Mobile Release - Android by Hand]] and [[Mobile Release - iOS by Hand]], and flip `isLocal` to `false` first.
+- After editing a `@JsonSerializable` model, run `dart run build_runner build --delete-conflicting-outputs`.
+- Files ending in ` 2.dart` are editor duplicates; edit the original.
+
+## Known issues
+
+1. `isLocal = true` on `main` makes every release from `main` risky.
+2. The saved password sits in secure storage when "remember me" is on.
+3. `dio` and `mqtt_client` are unused dependencies.
