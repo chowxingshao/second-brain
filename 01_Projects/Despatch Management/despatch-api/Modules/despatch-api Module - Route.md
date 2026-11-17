@@ -8,7 +8,7 @@ status: active
 
 Ordering a dispatcher's collected consignments into a delivery run and storing it as a versioned multi-stop route. The phone first asks for a suggested order (**optimize**). The dispatcher can change it, then **confirms** it, and the API asks Google Routes for one route through every stop in that order. The confirmed route, with per-leg geometry and running ETAs, is what the website's live tracking draws. Re-confirming replaces the route with a new version.
 
-Related: [[despatch-api]] · [[despatch-api Module - Consignment]] · [[despatch-api Module - Tracking]] · [[despatch-api - Data Model]] · [[Despatch Management - Maps and Route Planning]] · [[despatch-mobile - Delivery Workflow]] · [[despatch-web - Live Tracking]]
+Related: [[despatch-api]] · [[despatch-api Module - Consignment]] · [[despatch-api Module - Tracking]] · [[despatch-api - Data Model]] · [[Despatch Management - Maps and Route Planning]] · [[despatch-mobile Feature - Dispatch]] · [[despatch-web - Live Tracking]]
 
 Last checked against source: 2026-11-17, commit `ef73391`.
 

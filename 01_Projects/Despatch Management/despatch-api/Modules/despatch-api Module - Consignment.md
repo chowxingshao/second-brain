@@ -8,7 +8,7 @@ status: active
 
 A consignment is one delivery to one customer. Dispatchers **reserve** it on the phone, **collect** it at the warehouse, **start** it (which builds a Google route and a customer tracking link), and **complete** it with up to five proof photos. The operations website creates, edits and lists consignments and assigns return consignments to a dispatcher. Consignment lines (stock and quantity) live in `ConsignmentDetail`. Read endpoints join consignment, lines, customer and dispatcher into one "full details" shape.
 
-Related: [[despatch-api]] · [[despatch-api Module - Route]] · [[despatch-api Module - Dispatcher]] · [[despatch-api - Data Model]] · [[despatch-mobile - Delivery Workflow]] · [[despatch-web - Operations Screens]] · [[Despatch Management - End-to-End Delivery]]
+Related: [[despatch-api]] · [[despatch-api Module - Route]] · [[despatch-api Module - Dispatcher]] · [[despatch-api - Data Model]] · [[despatch-mobile Feature - Dispatch]] · [[despatch-web - Operations Screens]] · [[Despatch Management - End-to-End Delivery]]
 
 Last checked against source: 2026-11-17, commit `ef73391` (2026-06-20).
 

@@ -57,8 +57,7 @@ Conversation-list previews come from each device's local plaintext cache, keyed 
 3. **Soft revocation**: peers stop encrypting to a revoked device only after refreshing the roster.
 4. **Backup strength equals passphrase strength**; the backup includes the local database root key.
 5. **Device theft** relies on the OS keychain; no remote wipe.
-6. **Rollback risk**: the E2EE migration's `Down()` restores plaintext columns, so pre-E2EE database
-   backups are sensitive.
+6. **Rollback risk**: the E2EE migration's `Down()` restores plaintext columns, so pre-E2EE database backups are sensitive.
 
 ## Source docs
 

@@ -8,7 +8,7 @@ tags: [despatch, google-maps, routes, tracking]
 
 **Mapping is a defining part of Despatch.** Delivery planning depends on Google's routing and distance services, and the operations dashboard uses Google Maps to display the resulting plans beside live and recorded driver movement. [[Cloud Verification]] supplies identity and company context; Despatch uses that context to get map configuration and delivery data.
 
-Source reviewed on 2026-11-14: [backend `ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391), [web `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb), [mobile `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7). No map or route API was called while writing this note.
+Last checked against source: 2026-11-17. Source reviewed: [backend `ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391), [web `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb), [mobile `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7). No map or route API was called while writing this note.
 
 ## Which part uses Google
 
@@ -38,7 +38,7 @@ Related detail: [[despatch-api Module - Consignment]] · [[despatch-web - Live T
 
 The backend's [single-destination path](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/RouteService/RouteService.cs) posts a driving request to `directions/v2:computeRoutes` with traffic-aware routing and asks for duration, distance, encoded polyline and legs. It requires valid customer coordinates. A failed single-destination call currently throws; the multi-stop fallback described above is a separate code path.
 
-For a multi-stop plan, optimization obtains distance information from Google for destinations relative to the start. The confirmed order is then sent to Routes API with `optimizeWaypointOrder: false`: Google draws and measures the order the dispatcher confirmed, rather than reordering it. The backend stores the overall polyline and stop-leg information. This distinction matters when comparing the proposal with the saved route.
+For a multi-stop plan, optimization obtains distance information from Google for destinations relative to the start and sorts them nearest-first; it never weighs stop-to-stop distance (see [[despatch-api Module - Route#Optimize]]). The confirmed order is then sent to Routes API with `optimizeWaypointOrder: false`: Google draws and measures the order the dispatcher confirmed, rather than reordering it. The backend stores the overall polyline and stop-leg information. This distinction matters when comparing the proposal with the saved route.
 
 The web [LocationPage](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/pages/LocationPage.js) shows per-consignment route polylines, a selected dispatcher's confirmed overall route and the actual breadcrumb trail in different colours. It polls OnTheWay consignments every 30 seconds and selected route/breadcrumb data every 30 seconds. Its breadcrumb query uses a recent six-hour window and up to 5,000 points. [PlaybackOverlay](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb/src/components/maps/PlaybackOverlay.js) can replay up to 20,000 points for a consignment, with a planned path, faint full trail and highlighted travelled segment. These visual layers answer different questions; a live MQTT dot alone does not prove the driven path.
 

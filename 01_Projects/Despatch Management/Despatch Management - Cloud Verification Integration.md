@@ -10,14 +10,14 @@ Cross-project diagrams and the Warehouse comparison: [[Cloud Verification Ecosys
 
 [[despatch-api]] is the bridge between [[Cloud Verification]] and the two Despatch clients. [[despatch-mobile]] and [[despatch-web|Despatch Web]] authenticate through Despatch Backend; their authentication code does not call Cloud Verification directly.
 
-Source reviewed on 2026-11-14: [backend `ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391), [mobile `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7), [web `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb). This describes those commits, not a verified deployment.
+Last checked against source: 2026-11-17. Source reviewed: [backend `ef73391`](https://github.com/greenstem-web/Despatch_Backend/tree/ef73391), [mobile `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7), [web `92225eb`](https://github.com/greenstem-web/Despatch_Frontend/tree/92225eb). This describes those commits, not a verified deployment.
 
 ## Request paths
 
 | Event | Despatch client | Despatch Backend | Cloud Verification |
 | --- | --- | --- | --- |
 | Dispatcher login | Mobile posts credentials, device ID and optional FCM token to `/api/auth/mobile-login` | Forwards to `mobile/auth/login` with application code `DPA` by default | Checks subscription, company, device and session; returns step flags or tokens and tenant database details |
-| Mobile refresh and logout | Mobile sends its session ID and refresh token | Calls `mobile/auth/refresh-token` or `mobile/auth/logout` | Refreshes or ends the central mobile session |
+| Mobile refresh and logout | Mobile sends its session ID and refresh token | Calls `mobile/auth/refresh-token` or `mobile/auth/logout` | Refreshes or ends the central mobile session. The app never calls logout: sign-out only clears the phone (see [[despatch-mobile Feature - Auth#Sign-out]]) |
 | Operations login | Web posts credentials and optional company code to `/api/auth/website-login` | Forwards to `website/auth/login` | Returns company selection or a token and tenant database details |
 | Return-consignment assignment | Web assigns a dispatcher to a return through Despatch Backend | Validates that the consignment is marked as a return, updates it, then requests `notification/send` with application code `DPA` | Sends the notification to the assigned dispatcher |
 
@@ -53,3 +53,7 @@ Cloud Verification's token is not sufficient by itself for a data request. Backe
 ## Notification versus location
 
 On web assignment of a **return consignment**, [ConsignmentService](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ConsignmentService/ConsignmentService.cs) updates tenant work and invokes Cloud Verification `notification/send` for the dispatcher. Push delivery is requested after assignment; it is not the source of truth for the assignment. Mobile subsequently fetches work from Despatch Backend. Live MQTT location and uploaded breadcrumbs stay within Despatch's own tracking path, even though company identity originally came from Cloud Verification.
+
+## Shared signing key
+
+Despatch validates Cloud Verification’s JWTs with a symmetric key it shares with Cloud Verification, and that key is committed in the Despatch repository (`Jwt:Key`; the same value as Cloud Verification’s, compared by hash on 2026-11-17). Anyone who can read the Despatch repository can mint tokens Cloud Verification accepts. Rotate it in both services and load it from a secret store. See [[despatch-api - Auth and Sessions#Security findings]] and [[cloudverification-api]].

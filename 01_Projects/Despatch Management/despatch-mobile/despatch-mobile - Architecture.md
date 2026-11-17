@@ -1,56 +1,97 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, mobile, flutter, architecture]
+tags: [despatch, despatch-mobile, flutter, architecture]
 ---
 
 # despatch-mobile - Architecture
 
-Source: [Flutter code at `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib), reviewed 2026-11-14. Related: [[despatch-mobile]] · [[despatch-mobile - Delivery Workflow]] · [[despatch-mobile - Tracking and Sync]].
+How the dispatchers' Flutter app is built: feature-first slices with a light Clean Architecture, Riverpod 3 for state, GetIt for services, Dio through one `BaseApi` returning `Result<T>`, go_router with guards, Drift for the breadcrumb buffer, and a single long-lived tracking controller that owns GPS and MQTT. The app was migrated in 2026 from a `setState` + `get_it` + `http` design onto the company's `app_template` conventions, the same family as [[flutter-bedrock]]. The old code path has been deleted.
 
-## App shape
+Related: [[despatch-mobile]] · [[despatch-mobile - Tracking and Sync]] · [[despatch-mobile - Configuration and Release]] · [[despatch-mobile - UI and Theme]] · [[despatch-api - Architecture]] · [[Flutter]]
 
-The app starts in [main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main.dart) or an explicit dev/prod entry point. [bootstrap.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/bootstrap.dart) initializes Firebase, loads flavor configuration, builds dependencies, restores the saved session and starts the app. The [router](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/app/router) uses session and onboarding state to guard screens.
+Last checked against source: 2026-11-17, commit `503b7f7` on `master` (the latest pushed commit).
 
-The current stack includes Riverpod for screen state, GetIt for long-lived services, Dio for HTTP, `go_router` for navigation, Freezed DTOs, Drift for GPS breadcrumb storage and secure storage for credentials. These dependencies are declared in [pubspec.yaml](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/pubspec.yaml).
+Source: [bootstrap.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/bootstrap.dart) · [app_router.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/app/router/app_router.dart) · [routes.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/app/router/routes.dart) · [base_api.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/network/base_api.dart) · [interceptors](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/core/network/interceptors) · [session_manager.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/session/session_manager.dart) · [injector.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/di/injector.dart) · [repo CLAUDE.md](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/CLAUDE.md) · [repo docs](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/docs)
 
-| Layer | Current source | Responsibility |
-| --- | --- | --- |
-| UI | [features](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features) | Auth, onboarding, dashboard, collection, dispatch, history and profile screens/controllers |
-| Shared consignment domain and data | [features/consignment](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features/consignment) | Entities, repository, remote data sources and DTOs used across several screens |
-| Cross-cutting services | [core](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/core) | Session, networking, config, error/result, DI, tracking and MQTT |
-| Reusable UI | [shared](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/shared) | Theme and common widgets |
+## Stack
 
-The normal data path is **screen → Riverpod controller → repository interface → implementation → remote data source → Dio BaseApi → [[despatch-api]]**. [DI registrations](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/di/injector.dart) own long-lived services; [providers](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/di/providers.dart) expose them to controllers.
-
-## Source versus repository documentation
-
-The repository's [architecture document](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/02-architecture.md) still says shared consignment code lives in `core/consignment`; at this commit it lives in [`features/consignment`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features/consignment). The [README](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/README.md) says plain `flutter run` uses an obsolete entry point, but current [main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main.dart) boots the dev flavor. The vault follows current source.
-
-This was a source review only; no build or device run was performed.
-
-## Startup and navigation in detail
-
-[Bootstrap](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/bootstrap.dart) initializes Firebase before environment loading, dependency setup and session restoration. Firebase is mandatory here because login supplies a device FCM token; missing native configuration is a startup failure. The app has explicit dev/prod entry points, while `main.dart` currently defaults to dev.
-
-The [router](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/app/router/app_router.dart) reacts to splash, onboarding and session state. Authenticated navigation uses a four-branch `StatefulShellRoute`: Home, Collect, Dispatch, History. Profile, consignment detail and dispatch detail are pushed over the shell. [MainShell](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/app/shell/main_shell.dart) seeds the keep-alive tracking controller so navigation does not stop GPS capture during a delivery.
-
-## Layer and state rules
-
-The shared [consignment repository](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/features/consignment/domain/repositories/consignment_repository.dart) is used by dashboard, collect, dispatch and history. Its current location is `features/consignment`, even though old doc comments and the architecture guide still call it `core/consignment`. Profile and auth own separate repositories. Screens watch Riverpod providers; GetIt builds long-lived services such as storage, session, Dio/BaseApi, repositories, Drift and MQTT. Data sources return `Result<T>` rather than making screens catch Dio exceptions.
-
-List controllers map successful repository results into Riverpod async state. Action methods return `Result` directly so a screen can distinguish a `RetryableException` from a hard failure. [CollectScreen](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/features/collect/presentation/screens/collect_screen.dart) uses that distinction for a confirmation dialog and a `force: true` retry. A new action must preserve this envelope-driven behavior.
-
-## Long-lived tracking path
-
-[TrackingController](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/tracking/tracking_controller.dart) is a keep-alive Riverpod notifier, not screen state. It listens to `activeJobsProvider` and starts location capture when an OnTheWay consignment exists. It owns one stream, watchdog and app-lifecycle listener. Each fix goes to a durable Drift breadcrumb queue and a latest-only MQTT publisher. See [[despatch-mobile - Tracking and Sync]].
-
-## Change guide
-
-| Change | Touchpoints |
+| Concern | Choice |
 | --- | --- |
-| API contract | Endpoint/data source, DTO/entity mapping, repository, controller error branch and Backend counterpart |
-| New shell screen | Route constant, shell branch/nav, controller provider, localized strings and AppScaffold composition |
-| Login step | Cloud Verification response shape, auth repository/outcome, screen prompt, saved session and backend proxy |
-| Tracking behavior | Active-job detection, permission readiness, stream restart, local queue, sync worker and MQTT publisher |
-| Visual component | Theme extensions, component theme, shared widget and English/Malay/Chinese labels |
+| Flutter / Dart | 3.41.6 / 3.11.4, pinned in `.flutter-version` |
+| State | `flutter_riverpod` 3 with code generation (`riverpod_generator`) |
+| DI | GetIt owns services (`core/di/injector.dart`); Riverpod exposes them (`core/di/providers.dart`) |
+| Models | `freezed` + `json_serializable` |
+| HTTP | Dio, wrapped by `BaseApi`; results as `Result<T>` |
+| Routing | go_router 17 with a 4-tab `StatefulShellRoute` |
+| Local data | `flutter_secure_storage`, `shared_preferences`, Drift (breadcrumbs) |
+| Logging | Talker (+ Dio and Riverpod loggers) |
+| Config | `flutter_dotenv` with `.env.dev` / `.env.prod` |
+| Location and live data | `geolocator`, `mqtt_client`, `connectivity_plus` |
+| Other | Firebase Messaging, `local_auth`, `qr_code_scanner_plus`, `image_picker`, `map_launcher`, `skeletonizer`, `flutter_animate`, `lottie` |
+| Languages | English, Bahasa Melayu, Simplified Chinese (gen-l10n) |
+| Lints | `very_good_analysis` (a stale `flutter_lints` include prints one warning); baseline 15 issues |
+| Tests | None, by agreement |
+
+App id: `my.com.greenstem.despatch.despatchApp`. Version `3.4.0+15`. Cloud Verification application code `DPA`.
+
+## Folder layout
+
+| Folder | Holds |
+| --- | --- |
+| `app/` | `MaterialApp.router`, routes, guards, onboarding and splash gates, the tab shell |
+| `core/` | config and flavors, DI, errors and `Result`, network, session, security (biometrics), storage, permissions, logging, tracking, MQTT |
+| `features/` | `auth`, `onboarding`, `dashboard`, `collect`, `dispatch`, `history`, `profile`, plus `consignment`, the shared consignment data and domain used by the others |
+| `shared/` | Theme tokens, widgets, extensions, enums, utilities |
+| `l10n/` | ARB files and generated localisations |
+| `tool/` | `check_native_config.dart`, `check_release_readiness.dart`, `native_contract.json` |
+
+Each feature has `data/`, `domain/` and `presentation/`. Features talk only through providers or navigation; `features/consignment` is the deliberate shared exception.
+
+## Startup
+
+`main_dev.dart` / `main_prod.dart` → `bootstrap(flavor)`: `runZonedGuarded`, then Firebase (**unguarded**; a missing Firebase config stops the app), the `.env` file for the flavor, DI, error handlers, `SessionManager.restore()`, `runApp`. `main.dart` starts the dev flavor.
+
+## Routes
+
+| Path | Screen |
+| --- | --- |
+| `/` | Splash gate |
+| `/onboarding` | Onboarding and permissions |
+| `/login`, `/forgot-password`, `/verify-otp`, `/reset-password` | Auth |
+| `/register-device`, `/device-approval` | Device steps of Cloud Verification login |
+| `/home`, `/collect-consignment`, `/dispatch`, `/history`, `/profile` | Tabs and the collect screen |
+| `/consignment-detail`, `/dispatch-detail` | Pushed detail screens (consignment code passed as `extra`) |
+
+`guardRedirect` combines `SessionManager`, `OnboardingGate` and `SplashGate` as one `refreshListenable`: no session → login; onboarding not done → onboarding.
+
+## Networking
+
+`BaseApi` over Dio, base URL `API_BASE_URL` from the env file, timeouts 30 s by default. Interceptors, in order of effect:
+
+| Interceptor | Job |
+| --- | --- |
+| `AuthInterceptor` | Adds `Authorization: Bearer`, `X-Session-Id`, `X-Refresh-Token` when a session exists; a header flag skips it for login |
+| `TokenRefreshInterceptor` | A `409` with `x-new-access-token` → save the token and retry the request once |
+| `SessionExpiredInterceptor` | A `401` whose message says the session is dead → expire the session; the router redirects to login with a "Session Expired" dialog |
+| `ErrorInterceptor` | Turns Dio errors into typed `AppException`s |
+| `LoggingInterceptor` | Talker log, off in production (`ENABLE_LOGGING`) |
+
+`BaseApi` reads the API envelope: `success = false` becomes a failure carrying `message` and `canRetry`. Screens use `canRetry` to ask "continue anyway?" and resend with `force=true` (see [[despatch-api Module - Consignment#Dispatcher status side effects]]).
+
+The API's own HTTP status is always `500` on failure, so the app depends on the message text and flags, not on status codes (see [[despatch-api - Architecture#Errors]]).
+
+## Session and storage
+
+`SessionManager` keeps the access token, session id, refresh token and user in secure storage, under the **same keys as the pre-migration app** so upgrades stay signed in, and caches them in memory for the interceptors. `CredentialStore` keeps the remembered email and password for biometric re-login. Route suggestions and the confirmed route are stored in secure storage by `route_storage.dart`, so the dispatch list keeps its order across restarts. Details: [[despatch-mobile Feature - Auth]].
+
+## Push notifications
+
+Firebase is initialised, and the FCM token is sent with every login. **There are no message handlers** (`onMessage`, `onBackgroundMessage`, `onMessageOpenedApp`), and the declared `force_logout_pending` storage key is never used. Notifications with a display payload appear only through the operating system while the app is in the background. Pushes cannot refresh lists or force a logout, despite the repository guide saying the app relies on FCM for both.
+
+## Known issues
+
+1. No push handling (above).
+2. No tests, by decision.
+3. iOS signing is blocked: `project.pbxproj` hard-codes the team and signing style on the Runner target, which overrides the signing settings CI uses (see [[despatch-mobile - Configuration and Release]]).
+4. The env files are bundled into the app, including the MQTT password (see [[despatch-mobile - Tracking and Sync#Security]]).

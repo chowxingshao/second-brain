@@ -1,51 +1,73 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, flutter, mobile, cloud-verification]
+tags: [despatch, despatch-mobile, flutter, repo]
 ---
 
 # despatch-mobile
 
-Repository: [despatch-mobile](https://github.com/greenstem-web/Despatch_Mobile). Source reviewed at [`503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7) on 2026-11-14.
+The Flutter app delivery drivers (dispatchers) use. A driver signs in through [[Cloud Verification]], picks up consignments at the warehouse by scanning their QR code, gets a suggested delivery order, starts each delivery with turn-by-turn navigation in their map app, and completes it with remarks and proof photos. While a delivery is on the way, the phone streams GPS: a durable trail to [[despatch-api]] and a live position over MQTT to [[despatch-web]]. App code `DPA`, in English, Malay and Chinese.
+
+Related: [[Despatch Management]] · [[despatch-api]] · [[despatch-web]] · [[Despatch Management - End-to-End Delivery]] · [[Flutter]] · [[Mobile Release]]
+
+**Repository**: https://github.com/greenstem-web/Despatch_Mobile (vault name `despatch-mobile`; default branch `master`)
+
+Last checked against source: 2026-11-17, at commit `503b7f7` on `master` (the latest pushed commit). The local checkout has one more, unpushed commit, `5bff3be`, which raises Android `targetSdk` to 36. Written from the code. Nothing was built or run.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Stack | Flutter 3.41.6, Riverpod 3, go_router, Dio, Drift, geolocator, mqtt_client, Firebase Messaging |
+| Version | `3.4.0+15` |
+| App id | `my.com.greenstem.despatch.despatchApp` |
+| Size | About 25,000 lines in `lib/` (including generated localisation) |
+| Tests | None, by agreement |
+| CI | `release.yml` on `v*` tags; store uploads off until `ENABLE_STORE_UPLOAD` |
+| Repo docs | `CLAUDE.md` and 14 topic docs in `docs/` |
 
 ## Notes
 
-- [[despatch-mobile - Architecture]] - Flutter layers, DI, routing and current source layout.
-- [[despatch-mobile - Auth and Sessions]] - the Cloud Verification login steps through Backend.
-- [[despatch-mobile - Delivery Workflow]] - collect, route, navigate and complete.
-- [[despatch-mobile - Tracking and Sync]] - durable breadcrumbs and live MQTT fixes.
-- [[despatch-mobile - Configuration and Release]] - flavors, startup and release workflow.
-- [[despatch-mobile - Feature Guide]] - screens and actions for onboarding, dashboard, collection, dispatch, history and profile.
-- [[despatch-mobile - UI and Theme]] - themes, shared widgets, list states and navigation composition.
+| Note | Covers |
+| --- | --- |
+| [[despatch-mobile - Architecture]] | Stack, layout, start-up, routes, networking and interceptors, session, push |
+| [[despatch-mobile - Tracking and Sync]] | Tracking controller, breadcrumb queue and upload, MQTT live position, security |
+| [[despatch-mobile - Configuration and Release]] | Flavors, env files, native pins, release pipeline, release blockers |
+| [[despatch-mobile - UI and Theme]] | Theme tokens, shared widgets, screen composition |
+| [[despatch-mobile Feature - Auth]] | Login steps, device id, start-up refresh, biometrics, sign-out |
+| [[despatch-mobile Feature - Onboarding]] | Permissions and first-run setup |
+| [[despatch-mobile Feature - Dashboard]] | Home tab: waiting, reserved, collected, stats |
+| [[despatch-mobile Feature - Collect]] | QR or manual collect at the warehouse |
+| [[despatch-mobile Feature - Dispatch]] | Reserve, optimize, confirm, start, navigate, complete |
+| [[despatch-mobile Feature - History]] | Completed deliveries |
+| [[despatch-mobile Feature - Profile]] | Driver card, status, photo, sign-out |
 
-Flutter app for the dispatcher. It collects consignments, optimizes and confirms delivery routes, navigates to customers, records delivery proof, and shares live location with [[despatch-web|Despatch Web]]. The repository's [engineering docs](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/docs) cover architecture and deployment.
+## How to run
 
-The app gets route plans from Backend's Google APIs and opens an installed map app for navigation. See [[Despatch Management - Maps and Route Planning]].
+```bash
+flutter pub get
+dart run build_runner build -d
+flutter gen-l10n
+flutter run -t lib/main_dev.dart
+```
 
-## Cloud Verification connection
+Create `.env.dev` from `.env.example` first. Firebase config files are committed; without them the app does not start.
 
-The app calls [[despatch-api]] at `/auth/mobile-login` and `/auth/mobile-auto-login`; the backend forwards authentication to [[Cloud Verification]]. A login sends email, password, a stable device ID and, when available, a push token. The backend supplies Cloud Verification application code `DPA`. Cloud Verification can ask for company selection, device remarks, device approval or force login. Mobile's login UI handles those responses and retries with the requested information.
+## Possible issues
 
-On success, Mobile stores the access token, refresh token, Despatch session ID and user in secure storage. Its network interceptor sends `Authorization`, `X-Session-Id` and `X-Refresh-Token` to Despatch Backend; it does not receive the tenant database password. The token and session tie the dispatcher to the company database selected by Cloud Verification. See [[Despatch Management - Cloud Verification Integration]] and [[cloudverification-api - Mobile Login Flow]].
+Found by reading the code on 2026-11-17. None was confirmed by running the app.
 
-## Delivery and tracking
+1. **MQTT credentials are bundled in the app** (from `.env`), the same values the website exposes. Anyone can publish or read every driver's position.
+2. **No push handling:** the FCM token is sent at login, but the app has no message handlers, so return assignments do not refresh anything and force logout is not implemented.
+3. **Sign-out does not call the API's logout,** so server and Cloud Verification sessions stay open.
+4. **A CI release cannot build:** `.env.prod` is git-ignored and nothing in the workflow creates it.
+5. iOS signing is blocked by hard-coded team settings in the Xcode project.
+6. `targetSdk` 35 on GitHub; the fix to 36 is unpushed.
+7. The driver can set any dispatcher status from Profile and skip the optimize rule.
+8. The plain password stays on the phone for biometric re-login.
+9. History loads every completed delivery at once.
 
-- The [consignment features](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features) cover collection, dispatch and history through the Despatch API.
-- The app buffers GPS breadcrumbs for upload to Despatch Backend and [publishes live fixes](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/mqtt/live_location_publisher.dart) to the company and dispatcher MQTT topic. Despatch Web subscribes to that topic for the live map.
-- The [auth data source](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/features/auth/data/datasources/auth_remote_data_source.dart) contains the backend login, auto-login and password recovery calls; [security docs](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/06-security-and-auth.md) describe the login states.
+## Open questions
 
-## Documentation drift
-
-- The repository [README](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/README.md) says the default Flutter entry point is obsolete, while current [main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main.dart) boots the dev flavor. Its [architecture doc](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/02-architecture.md) places consignment code under `core`, while current source places it under `features/consignment`. See [[despatch-mobile - Architecture]].
-
-## Product boundaries
-
-This app has one signed-in role: dispatcher. It does not implement an operations admin role or an embedded route-planning map. [[Cloud Verification]] determines whether the user, company, device and session may log in; Despatch Backend returns business data and performs Google route requests. Mobile owns the driver's interaction flow and GPS capture/queue. Web consumes the resulting route and location data.
-
-## Maintenance priorities
-
-1. Preserve the multi-step Cloud Verification login protocol and Despatch session headers.
-2. Keep `canRetry` confirm-and-retry behavior on reserve and collect actions; do not convert a confirmable warning to a generic error.
-3. Treat live MQTT position and stored HTTP breadcrumbs separately. A driver should still leave an eventual trail after broker disruption.
-4. Test map-app launch with valid and missing delivery coordinates. Backend route geometry and installed turn-by-turn navigation are separate paths.
-5. Cross-check source against repository guides before moving code: the guides still mention the former `core/consignment` location.
+- Should live positions go through the API (authenticated) instead of a shared broker account?
+- Are push handlers planned, given the repository guide says the app relies on FCM?

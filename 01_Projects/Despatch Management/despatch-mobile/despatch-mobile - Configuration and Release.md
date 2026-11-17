@@ -1,39 +1,57 @@
 ---
 created: 2026-11-14
 status: active
-tags: [despatch, mobile, configuration, release]
+tags: [despatch, despatch-mobile, release, ci]
 ---
 
 # despatch-mobile - Configuration and Release
 
-Source: [repository at `503b7f7`](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7), reviewed 2026-11-14. Related: [[despatch-mobile]] · [[despatch-mobile - Architecture]].
+Flavors, environment files, the pinned native toolchain, and the tag-triggered GitHub Actions release that builds signed Android and iOS artifacts. Store uploads are wired but switched off. Generic store steps are in [[Mobile Release]]; this note covers what is specific to this repo, including two problems that stop a clean CI release today.
 
-## App startup
+Related: [[despatch-mobile]] · [[despatch-mobile - Architecture]] · [[Mobile Release - Through CI]] · [[Mobile Release - Versioning and Build Numbers]] · [[Mobile Release - iOS by Hand]]
 
-[main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main.dart) starts the dev flavor by default; [main_dev.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main_dev.dart) and [main_prod.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main_prod.dart) select flavors explicitly. [bootstrap.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/bootstrap.dart) initializes Firebase before loading environment configuration and restoring the session. A missing Firebase setup stops startup rather than merely disabling push.
+Last checked against source: 2026-11-17, commit `503b7f7`.
 
-The [environment loader](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/core/config/env.dart) reads the API base URL, MQTT connection settings, network timeouts and tracking thresholds for each flavor. Keep actual credentials out of notes; the [example configuration](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/.env.example) documents the keys. Despatch's map calculations run in Backend using a key obtained from authenticated claims; Mobile sends route requests to Backend.
+Source: [release.yml](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/.github/workflows/release.yml) · [native_contract.json](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/tool/native_contract.json) · [check_release_readiness.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/tool/check_release_readiness.dart) · [build.gradle.kts](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/android/app/build.gradle.kts) · [.env.example](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/.env.example) · [docs/13-deployment.md](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/13-deployment.md) · [docs/15-ci-cd.md](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/15-ci-cd.md) · [docs/ci-secrets/](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/docs/ci-secrets)
 
-## Checks and release path
+## Flavors and env files
 
-The repository pins Flutter through [`.flutter-version`](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/.flutter-version). [Deployment docs](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/13-deployment.md) describe Android and iOS app configuration, push setup and production build targets. [Release workflow](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/.github/workflows/release.yml) runs on version tags and prepares Android and iOS artifacts; store upload is opt-in. The repository docs say there is no PR-gate CI workflow.
+| Flavor | Entry point | Env file | Backend |
+| --- | --- | --- | --- |
+| `dev` | `lib/main_dev.dart` (also `main.dart`) | `.env.dev` | Tunnel to a local API |
+| `prod` | `lib/main_prod.dart` | `.env.prod` | Production API |
 
-The [README](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/README.md) and [deployment docs](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/13-deployment.md) disagree about the default Flutter entry point. The docs also mention an older version and an older `core/consignment` layout. For current code shape and version, check [main.dart](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/lib/main.dart), [pubspec.yaml](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/pubspec.yaml) and [[despatch-mobile - Architecture]].
+Keys (see `.env.example`): `API_BASE_URL`, `CONNECT_TIMEOUT_MS`, `RECEIVE_TIMEOUT_MS`, `ENABLE_LOGGING`, `MQTT_URL`, `MQTT_PORT`, `MQTT_USERNAME`, `MQTT_PASSWORD`, and the six `TRACKING_*` values (see [[despatch-mobile - Tracking and Sync#GPS settings]]). `.env.*` is git-ignored except `.env.example`, and both env files are declared as Flutter **assets**, so they ship inside the app.
 
-No build or release was run while writing this note.
+## Native toolchain contract
 
-## Release gates and current limits
+`tool/native_contract.json` pins Flutter 3.41.6, Dart 3.11.4, JDK 17, Gradle 8.14, Android Gradle Plugin 8.11.1, Kotlin 2.2.20, `minSdk` 24, Java 17, desugar libs 2.1.5 and iOS deployment target 15.0. `dart run tool/check_native_config.dart` fails on any drift. A deliberate upgrade edits the contract and the native file in one commit.
 
-The [CI/CD guide](https://github.com/greenstem-web/Despatch_Mobile/blob/503b7f7/docs/15-ci-cd.md) describes a tag-triggered release workflow, with no PR-gate `ci.yml`. Its preparation job derives build name from a `v*` tag, extracts the latest dated changelog entry and runs strict readiness checks before Android/iOS builds. The native contract file is checked against Gradle and iOS project settings. Store uploads are opt-in and should not be inferred from a GitHub Release.
+Android: `compileSdk` 36, `minSdk` max(24, Flutter's), **`targetSdk` 35 on GitHub**. A local, unpushed commit `5bff3be` ("fix: api level", 2026-09-28) raises it to 36, which Google Play now requires for new apps and updates (see [[Mobile Release - Android by Hand]]). Push that commit before the next Play release.
 
-The repo has prior Android version-code history. The guide says the `VERSION_CODE_OFFSET` repository variable must exceed the prior published code before the first new tagged release; otherwise the workflow's run-number-based build code can collide with an existing store build. Android signing is described as configured; iOS signing and store-upload setup are documented as incomplete in the guide. These are repository-documentation claims, not a verified current GitHub settings audit.
+## Release pipeline (`release.yml`)
 
-## Maintenance checks
+Trigger: a pushed tag `v*`, or a manual run naming an existing tag. There is no pull-request CI, by agreement.
 
-| Change | Verify |
-| --- | --- |
-| Flavor or endpoint | Correct dev/prod entry point, environment file, API/MQTT hosts and no production values in the vault |
-| Firebase | Native config present for both platforms; mandatory initialization succeeds before app start |
-| Location permissions | Android foreground service/notification and iOS location declarations match tracking behavior |
-| Release | Version and changelog, native contract, strict readiness gate, signing, build number and tagged artifacts |
-| Store deployment | Explicit opt-in variable and actual upload job behavior; a created GitHub Release alone is not store publication |
+1. **Prepare:** `build-name` = the tag without `v`; `build-number` = workflow run number + repository variable `VERSION_CODE_OFFSET` (default 0). The offset must exceed the highest version code already published, or Play rejects the upload (see [[Mobile Release - Versioning and Build Numbers]]). Notes come from the newest dated `CHANGELOG.md` section.
+2. **Gate:** `dart run tool/check_release_readiness.dart --strict` (missing Firebase config is blocking) and the native-contract check.
+3. **Android** (Ubuntu, Temurin 17): decode the upload keystore from `ANDROID_KEYSTORE_BASE64`, write `key.properties`, run `flutter build appbundle` and `flutter build apk` with `-t lib/main_prod.dart` and the build name and number, upload artifacts, delete the keystore.
+4. **iOS** (macOS 15): import the certificate and provisioning profile, build `ipa` with an export-options plist (`app-store-connect` by default), upload artifacts.
+5. **GitHub Release** with the artifacts.
+6. **Store uploads:** Google Play and TestFlight jobs run only when repository variable `ENABLE_STORE_UPLOAD` is `true`. The Play track is left as a per-project choice.
+
+Secrets used: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_EXPORT_METHOD`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_PRIVATE_KEY`, `PLAY_SERVICE_ACCOUNT_JSON`. `docs/ci-secrets/` has one runbook per secret: what it is, how to make it, how to set it. **They contain instructions only, no values** (checked 2026-11-17).
+
+## What blocks a release today
+
+1. **No env file on the runner.** `.env.prod` is git-ignored and listed as an asset, and nothing in `release.yml` writes it, so `flutter build` on a clean runner cannot find the asset. Add a step that writes `.env.prod` from repository secrets.
+2. **iOS signing is blocked.** `project.pbxproj` hard-codes `DEVELOPMENT_TEAM` and `CODE_SIGN_STYLE` on the Runner target, overriding `ios/Flutter/Signing.xcconfig`. It needs fixing in Xcode (Signing & Capabilities).
+3. `targetSdk` 35 on GitHub (above).
+
+## By hand
+
+Use the `prod` entry point: `flutter build appbundle --release -t lib/main_prod.dart`, after creating `.env.prod` and `android/key.properties` from the `.example` files. See [[Mobile Release - Android by Hand]] and [[Mobile Release - iOS by Hand]].
+
+## Firebase
+
+`android/app/google-services.json` and `ios/GoogleService-Info.plist` are committed (normal for Firebase client config). The app cannot start without them because Firebase initialisation is unguarded.

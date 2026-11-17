@@ -6,7 +6,11 @@ tags: [despatch, mobile, ui, theme]
 
 # despatch-mobile - UI and Theme
 
-Source: [theme resources](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/shared/theme), [shared widgets](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/shared/widgets) and [feature screens](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features) at `503b7f7`. Related: [[despatch-mobile - Architecture]] · [[despatch-mobile - Feature Guide]].
+Related: [[despatch-mobile]] · [[despatch-mobile - Architecture]] · [[despatch-mobile Feature - Dispatch]] · [[Design]]
+
+Last checked against source: 2026-11-17, commit `503b7f7`.
+
+Source: [theme resources](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/shared/theme), [shared widgets](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/shared/widgets) and [feature screens](https://github.com/greenstem-web/Despatch_Mobile/tree/503b7f7/lib/features) at `503b7f7`. Related: [[despatch-mobile - Architecture]] · [[despatch-mobile]].
 
 ## Theme boundary
 
