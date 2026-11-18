@@ -28,12 +28,12 @@ The [list action](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873
 
 ## API and data details
 
-| Operation | Endpoint / behavior |
-| --- | --- |
-| List and load | `/api/Appointment/list` and `/api/Appointment/Get`; `Get` supplies document defaults even for `id: 'new'` |
+| Operation       | Endpoint / behavior                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| List and load   | `/api/Appointment/list` and `/api/Appointment/Get`; `Get` supplies document defaults even for `id: 'new'`             |
 | Save and delete | `/api/Appointment/save` takes the appointment DTO as raw JSON with `id`/`del` in the query; `/delete` handles removal |
-| Status | `/api/Appointment/UpdateStatus` drives the Pending/Done action in the list |
-| Transfer | `/api/Appointment/GetForTransfer` supplies the job-order seed; `/LinkVehicle` connects a newly registered vehicle |
+| Status          | `/api/Appointment/UpdateStatus` drives the Pending/Done action in the list                                            |
+| Transfer        | `/api/Appointment/GetForTransfer` supplies the job-order seed; `/LinkVehicle` connects a newly registered vehicle     |
 
 The saved header includes `DocumentNo` on edit, `IssueBy`, vehicle registration, customer identity and contact, email, service type, remarks and `AppointmentDate`. `ModifiedDate` is carried for the backend's optimistic-lock check. The backend generates a new document number, but an existing one must round-trip on edit. See the [appointment field audit](https://github.com/greenstem-web/Greenplus_Mobile/blob/a9d3873/docs/workshop_field_audit/wk_appointment.md) for the read/write classification of every field; some older “not wired” statements in that audit predate the current transfer UI.
 
