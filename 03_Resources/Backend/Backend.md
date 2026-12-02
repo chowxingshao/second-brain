@@ -9,6 +9,8 @@ tags: [resource]
 
 <!-- Link the notes you write on this topic here, one idea per note -->
 
+- [[Backend - Database Indexes]]: what an index is, the types, the write cost, and EF Core `HasIndex`
+
 ## Sources worth keeping
 
 -
