@@ -107,10 +107,10 @@ python3 .scripts/sync_cloudverification_docs.py --api <path to cloudverification
 - [ ] Re-run the docs sync after the repos' docs change
 - [ ] Rotate the secrets still in the API's git history, or record that it was done ([[cloudverification-api#Possible issues]])
 
-Notes elsewhere that describe the old API (found 2026-12-08, not yet updated):
+Notes elsewhere that described the old API (found and updated 2026-12-08):
 
-- [ ] Update [[Despatch Management - Cloud Verification Integration]]: says operations login forwards to `website/auth/login`; the rebuilt API removed that login, and Despatch signs companies in through `POST /api/web/auth/company/login` as a key caller (see [[Cloud Verification - Decisions]])
-- [ ] Update [[despatch-api - Auth and Sessions]]: says `website-login` forwards to `website/auth/login` and website tokens have no refresh path; key callers now get a refresh token in the body, which the backend keeps in its session
-- [ ] Update [[despatch-web - Auth and Customer Access]] and [[despatch-web]]: describe company login through Despatch's `api/auth/website-login`, which the Despatch key-caller change replaces
-- [ ] Update [[Cloud Verification Ecosystem - Login Handoffs]]: the website-login diagram forwards `website/auth/login` and describes a company-role token without refresh; now the web sign-in family `api/web/auth` with key callers (see [[cloudverification-api - Authentication#Key callers (X-Client-Key)]])
-- [ ] Update [[Cloud Verification Ecosystem - Sessions and Refresh]]: cites the old `Mobile_Cloud_Verification` code at `57e3864` and a fixed one-day refresh expiry; the lifetime is now a setting (1 day default, 30 days for SMA), see [[cloudverification-api - Configuration]]
+- [x] Update [[Despatch Management - Cloud Verification Integration]]: says operations login forwards to `website/auth/login`; the rebuilt API removed that login, and Despatch signs companies in through `POST /api/web/auth/company/login` as a key caller (see [[Cloud Verification - Decisions]])
+- [x] Update [[despatch-api - Auth and Sessions]]: says `website-login` forwards to `website/auth/login` and website tokens have no refresh path; key callers now get a refresh token in the body, which the backend keeps in its session
+- [x] Update [[despatch-web - Auth and Customer Access]] and [[despatch-web]]: describe company login through Despatch's `api/auth/website-login`, which the Despatch key-caller change replaces
+- [x] Update [[Cloud Verification Ecosystem - Login Handoffs]]: the website-login diagram forwards `website/auth/login` and describes a company-role token without refresh; now the web sign-in family `api/web/auth` with key callers (see [[cloudverification-api - Authentication#Key callers (X-Client-Key)]])
+- [x] Update [[Cloud Verification Ecosystem - Sessions and Refresh]]: cites the old `Mobile_Cloud_Verification` code at `57e3864` and a fixed one-day refresh expiry; the lifetime is now a setting (1 day default, 30 days for SMA), see [[cloudverification-api - Configuration]]

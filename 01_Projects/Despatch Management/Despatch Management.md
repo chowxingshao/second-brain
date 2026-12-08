@@ -19,8 +19,8 @@ Related: [[Work]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] 
 
 | Vault name | GitHub repository | Checked at |
 | --- | --- | --- |
-| [[despatch-api]] | [greenstem-web/Despatch_Backend](https://github.com/greenstem-web/Despatch_Backend) | `ef73391` (2026-06-20) |
-| [[despatch-web]] | [greenstem-web/Despatch_Frontend](https://github.com/greenstem-web/Despatch_Frontend) | `92225eb` (2026-06-20) |
+| [[despatch-api]] | [greenstem-web/Despatch_Backend](https://github.com/greenstem-web/Despatch_Backend) | `ef73391` (2026-06-20); auth, settings and MQTT at `aee87f9` (2026-12-08) |
+| [[despatch-web]] | [greenstem-web/Despatch_Frontend](https://github.com/greenstem-web/Despatch_Frontend) | `92225eb` (2026-06-20); sign-in and API host at `2fd06bf` (2026-12-08) |
 | [[despatch-mobile]] | [greenstem-web/Despatch_Mobile](https://github.com/greenstem-web/Despatch_Mobile) (`master`) | `503b7f7`; local unpushed `5bff3be` |
 
 The vault uses short names; the GitHub names are unchanged.
@@ -49,11 +49,11 @@ Shared notes:
 
 ## Cross-repo findings
 
-Found by reading the code on 2026-11-17; none was confirmed against a running system.
+Found by reading the code on 2026-11-17; items 1 to 3 rechecked on 2026-12-08. None was confirmed against a running system.
 
-1. **Cloud Verification's JWT signing key is committed in the API repo**: anyone with read access can mint trusted tokens.
-2. **The MQTT broker account is public**: committed in the API, bundled in the app, and written into the website's browser code. Anyone can watch or fake every company's driver positions.
-3. **The customer tracking link does not work for customers**: the API needs a staff session, and the page's live dot needs a staff token.
+1. **Cloud Verification's preprod signing key and client key are committed in the API repo**, and the key committed before 2026-11-27 is in git history: anyone with read access can mint tokens the matching Cloud Verification accepts. See [[despatch-api - Auth and Sessions#Security findings]].
+2. **The MQTT broker account is public**: in the API's git history, bundled in the app, and written into the website's browser code. Anyone can watch or fake every company's driver positions.
+3. **The customer tracking link does not work for customers**: the API needs a staff session (a customer is now sent to the staff sign-in page), and the page's live dot needs a signed-in company.
 4. **No role checks in the API**: a driver's token can edit consignments and dispatchers.
 5. **Push is half-built**: the API sends return-assignment notifications through Cloud Verification, but the app has no handlers, so nothing in the app reacts.
 6. **Sign-out does not end server sessions** (app never calls logout).
@@ -70,6 +70,11 @@ Not written down. Suggested: customers can open their link without signing in; b
 - Store release steps: [[Mobile Release]].
 
 ## Progress Log
+
+### 2026-12-08 - Website sign-in notes updated for the key-caller login
+
+- The website now signs companies in through Cloud Verification's web sign-in as a key caller (backend `5654eb5`, web `2fd06bf`, built 2026-11-27). The backend keeps and refreshes the tokens; the browser holds only the session id. **Why:** the rebuilt Cloud Verification API removed `website/auth/login`, and its 15-minute web tokens need a refresh path. See [[Cloud Verification - Decisions]].
+- Rewrote [[despatch-api - Auth and Sessions]], [[despatch-web - Auth and Customer Access]] and [[Despatch Management - Cloud Verification Integration]]; marked [[despatch-api Module - MQTT]] removed; updated hosts to `despatch-api` and `despatch-web` on `greenstem.com.my`.
 
 ### 2026-11-17 - Notes rebuilt from the code; names changed
 

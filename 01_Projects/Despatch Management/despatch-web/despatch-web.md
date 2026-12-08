@@ -1,5 +1,6 @@
 ---
 created: 2026-11-14
+updated: 2026-12-08
 status: active
 tags: [despatch, despatch-web, react, repo]
 ---
@@ -12,15 +13,15 @@ Related: [[Despatch Management]] · [[despatch-api]] · [[despatch-mobile]] · [
 
 **Repository**: https://github.com/greenstem-web/Despatch_Frontend (vault name `despatch-web`)
 
-Last checked against source: 2026-11-17, at commit `92225eb` on `main` (2026-06-20, the latest; the checkout matched `origin/main`). Written from the code. Nothing was built or run.
+Last checked against source: 2026-11-17, at commit `92225eb` (2026-06-20). Sign-in, API host and the possible issues below rechecked on 2026-12-08 at `2fd06bf` (2026-11-27, the latest). Written from the code. Nothing was built or run.
 
 ## At a glance
 
 | | |
 | --- | --- |
 | Stack | React 18, Create React App (`react-scripts` 5), React Router 7, axios, MUI 6, `@vis.gl/react-google-maps`, `mqtt` |
-| API | `https://dispatched-api.greenstem.com.my`, or `localhost` when the page itself runs on localhost |
-| Auth | Company login through `api/auth/website-login`; token and session id in `localStorage` |
+| API | `https://despatch-api.greenstem.com.my` (since `64d813d`), or `localhost` when the page itself runs on localhost |
+| Auth | Company login through `api/auth/company-login`; only the session id and company in `localStorage`; the backend holds and refreshes the tokens |
 | Live data | MQTT over WebSocket for driver positions; API polled every 30 s for the rest |
 | Size | About 6,000 lines of JavaScript, 9 pages |
 | Tests / CI | None / none |
@@ -45,15 +46,16 @@ npm run build
 
 ## Possible issues
 
-Found by reading the code on 2026-11-17. None was confirmed by running it.
+Found by reading the code on 2026-11-17 and rechecked on 2026-12-08. None was confirmed by running it.
 
-1. **MQTT broker username and password are hard-coded in browser code** (the same values as the API's committed ones). Anyone can read them from the site and subscribe to every company's driver locations (`greenstem/#`).
-2. **The customer page does not work for real customers.** Its API call needs an operator's token and session, and its live dot needs a company code from an operator's token.
+1. **MQTT broker username and password are hard-coded in browser code** (`src/hooks/useMqtt.js`; the same values the API once committed). Anyone can read them from the site and subscribe to every company's driver locations (`greenstem/#`).
+2. **The customer page does not work for real customers.** Its API call needs an operator's session, the resulting `401` now sends the customer to the staff sign-in page, and its live dot needs the company code of a signed-in operator.
 3. The customer page's ETA is never calculated.
 4. The Google Maps API key is printed to the browser console.
 5. Unused hooks call routes that do not exist (`GET api/Dispatcher/status`) or a client method that does not exist (`baseapi.httpdelete`).
-6. Website tokens are never refreshed; when one expires the user is sent back to sign in.
-7. Token and session id live in `localStorage`, readable by any script on the page.
+6. The session id lives in `localStorage`, readable by any script on the page, and is enough to act as the signed-in company until the session ends.
+
+Fixed on 2026-11-27 (`2fd06bf`): tokens no longer expire under the user (the backend refreshes them), no token is kept in the browser, and "Remember me" no longer stores the password.
 
 ## Open questions
 

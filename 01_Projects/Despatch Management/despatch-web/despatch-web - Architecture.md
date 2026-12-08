@@ -2,6 +2,7 @@
 created: 2026-11-14
 status: active
 tags: [despatch, despatch-web, react, architecture]
+updated: 2026-12-08
 ---
 
 # despatch-web - Architecture
@@ -58,8 +59,8 @@ Source: [App.js](https://github.com/greenstem-web/Despatch_Frontend/blob/92225eb
 
 ## API client
 
-- Base URL: `https://dispatched-api.greenstem.com.my`, or `http://localhost:<port>` when the page runs on `localhost`. There is no environment file.
-- `baseapi.options()` adds `Authorization: Bearer <token>` and `X-Session-Id` from `localStorage`.
+- Base URL: `https://despatch-api.greenstem.com.my` (since `64d813d`), or `http://localhost:<port>` when the page runs on `localhost`. There is no environment file.
+- `baseapi.options()` adds only `X-Session-Id` from `localStorage` (since `2fd06bf`; the backend holds the token). A `401` clears storage and goes to `/signin`. See [[despatch-web - Auth and Customer Access]].
 - `httpService` unwraps the API envelope: when the body has a `data` field, the hook receives `data` directly and the full envelope as `apiResponse`.
 - `handleError`:
   - no response: "Network Error" dialog;
@@ -72,7 +73,7 @@ Because [[despatch-api - Architecture#Errors|the API returns 500 for every failu
 
 ## MQTT client
 
-`useMqtt` connects to the broker over secure WebSocket with a **username and password written in the source**. These are the same values as the API's committed MQTT credentials. `useMqttService` subscribes to `greenstem/<companyCode>/+/location`, or one dispatcher's topic. It reads `companyCode` from the stored JWT and keeps the latest `{ dispatcherCode, userProfileImage, lat, lng, timestamp }` per dispatcher, including retained messages. The phone publishes those messages (see [[despatch-mobile - Tracking and Sync]]).
+`useMqtt` connects to the broker over secure WebSocket with a **username and password written in the source**. These are the same values the API once committed. `useMqttService` subscribes to `greenstem/<companyCode>/+/location`, or one dispatcher's topic. It reads `companyCode` from the stored company (`loggedInUser`, since `2fd06bf`) and keeps the latest `{ dispatcherCode, userProfileImage, lat, lng, timestamp }` per dispatcher, including retained messages. The phone publishes those messages (see [[despatch-mobile - Tracking and Sync]]).
 
 Anyone can read the credentials from the site's JavaScript and subscribe to `greenstem/#`, which shows every company's drivers.
 

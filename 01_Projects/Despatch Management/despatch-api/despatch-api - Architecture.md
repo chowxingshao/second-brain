@@ -2,6 +2,7 @@
 created: 2026-11-14
 status: active
 tags: [despatch, despatch-api, architecture, dotnet]
+updated: 2026-12-08
 ---
 
 # despatch-api - Architecture
@@ -10,7 +11,7 @@ An ASP.NET Core 8 Web API using DevExpress **XPO** against each customer's own S
 
 Related: [[despatch-api]] · [[despatch-api - Auth and Sessions]] · [[despatch-api - Data Model]] · [[despatch-mobile - Architecture]] · [[despatch-web - Architecture]]
 
-Last checked against source: 2026-11-17, commit `ef73391` (2026-06-20).
+Last checked against source: 2026-11-17, commit `ef73391` (2026-06-20). Auth, settings, hosts and MQTT rechecked on 2026-12-08 at `aee87f9`.
 
 Source: [Program.cs](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Program.cs) · [BaseController](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Controllers/BaseController.cs) · [XpoUnitOfWorkFactory](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/Xpo/XpoUnitOfWorkFactory.cs) · [DataLayerConfig](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Data/DataLayerConfig.cs) · [ApiClient](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/Services/ApiClient/ApiClient.cs) · [appsettings.Production.json](https://github.com/greenstem-web/Despatch_Backend/blob/ef73391/DespatchAPI/appsettings.Production.json)
 
@@ -24,7 +25,7 @@ Source: [Program.cs](https://github.com/greenstem-web/Despatch_Backend/blob/ef73
 | Mapping | AutoMapper 13 |
 | HTTP | Typed `HttpClient` to Cloud Verification, 30 s timeout, no retry |
 | External | Google Routes `computeRoutes`, Google Distance Matrix |
-| Messaging | MQTTnet 4.3 (wired up but disabled) |
+| Messaging | None. The unused MQTTnet code was removed in `8cc1eaf` |
 | Other | `BCrypt.Net-Next` (unused), request decompression for gzip uploads, Swagger |
 | Tests / CI | None (`.github/workflows` is empty) |
 
@@ -43,9 +44,9 @@ Source: [Program.cs](https://github.com/greenstem-web/Despatch_Backend/blob/ef73
 ## Request path
 
 ```text
-Client (Authorization: Bearer, X-Session-Id, X-Refresh-Token on mobile)
+Client (mobile: Authorization: Bearer, X-Session-Id, X-Refresh-Token; website: X-Session-Id only)
   → CORS (Development: any origin; Production: two named origins)
-  → AuthenticationMiddleware → UserMiddleware (role User) | CompanyMiddleware (role Company)
+  → AuthenticationMiddleware (website sessions: adds the stored token, refreshing it first) → UserMiddleware (role User) | CompanyMiddleware (role Company)
   → JWT bearer authentication → [Authorize]
   → Controller → BaseController.Execute* → CreateUnitOfWork()
       → session id → tenant credential → XpoUnitOfWorkFactory (one cached data layer per connection string)
@@ -74,9 +75,9 @@ The auth middleware writes its own `401`, `403` and `409` responses before any c
 
 | Key | Meaning |
 | --- | --- |
-| `CloudVerification:BaseUrl` | Cloud Verification API (production host) |
-| `Jwt:Key`, `Issuer`, `Audience` | Shared signing key (**committed**, see [[despatch-api - Auth and Sessions#Security findings]]) |
-| `Mqtt:*` | Broker host, port, user, **committed password** |
+| `CloudVerification:BaseUrl` | Cloud Verification API. `appsettings.json` holds the preprod host |
+| `CloudVerification:ClientKey` | Key sent as `X-Client-Key` for the website sign-in (preprod value **committed**) |
+| `Jwt:Key` | Shared signing key (preprod value **committed**, see [[despatch-api - Auth and Sessions#Settings]]). `Issuer` and `Audience` were removed |
 | `Settings:UploadPath`, `AppPath`, `UploadUrl`, `ImageUrl`, `AppUrl`, `FrontendUrl` | Where photos are saved and how their URLs are built |
 | `Settings:IsTestingServer`, `IsLocalHost` | Both `true` in `appsettings.Production.json` |
 
@@ -84,7 +85,7 @@ The auth middleware writes its own `401`, `403` and `409` responses before any c
 
 ## Deployment
 
-The production settings point at an IIS site named `DespatchAppAPI` and the hosts `dispatched-api.onlinestar.com.my` and `dispatched-web.onlinestar.com.my`. The Production CORS policy names the `greenstem.com.my` hosts instead. There is no pipeline; deployment is by hand.
+The production settings point at an IIS site named `DespatchAppAPI` and the hosts `despatch-api.greenstem.com.my` and `despatch-web.greenstem.com.my`, the same hosts the Production CORS policy names (`1092e4a`). Production must set `CloudVerification__BaseUrl`, `CloudVerification__ClientKey` and `Jwt__Key` on the app pool; `app-pool-env.example.txt` lists them. There is no pipeline; deployment is by hand.
 
 ## Known issues
 
@@ -96,5 +97,4 @@ The production settings point at an IIS site named `DespatchAppAPI` and the host
 
 ## Open questions
 
-- The website uses `greenstem.com.my`; are the `onlinestar.com.my` URLs in production settings (used to build photo URLs) still valid?
 - How are proof photos actually served, given there is no static-file middleware?

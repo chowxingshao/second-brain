@@ -2,6 +2,7 @@
 created: 2026-11-14
 status: active
 tags: [despatch, despatch-api, dotnet, repo]
+updated: 2026-12-08
 ---
 
 # despatch-api
@@ -20,7 +21,7 @@ Last checked against source: 2026-11-17, at commit `ef73391` on `main` (2026-06-
 | --- | --- |
 | Stack | .NET 8, DevExpress XPO 22.2, AutoMapper, JWT bearer, Google Routes and Distance Matrix |
 | Database | The customer's SQL Server, chosen per session; Despatch tables must already exist |
-| Auth | Cloud Verification login; `Authorization: Bearer` + `X-Session-Id`; mobile refresh by `409` |
+| Auth | Cloud Verification login. Mobile: `Authorization: Bearer` + `X-Session-Id`, refresh by `409`. Website: key-caller sign-in, `X-Session-Id` only, the backend refreshes the tokens |
 | Endpoints | 10 controllers, 49 routes |
 | Application code | `DPA` |
 | Tests / CI | None / none |
@@ -38,7 +39,7 @@ Last checked against source: 2026-11-17, at commit `ef73391` on `main` (2026-06-
 | [[despatch-api Module - Dispatcher]] | Dispatcher CRUD and status |
 | [[despatch-api Module - Report]] | Dispatcher performance summary |
 | [[despatch-api Module - Customer and User]] | Customer location fix, profile photo |
-| [[despatch-api Module - MQTT]] | Disabled MQTT controller |
+| [[despatch-api Module - MQTT]] | MQTT controller, removed 2026-11-27 |
 
 Shared notes: [[Despatch Management - End-to-End Delivery]] · [[Despatch Management - Maps and Route Planning]] · [[Despatch Management - Cloud Verification Integration]].
 
@@ -57,12 +58,12 @@ Found by reading the code on 2026-11-17. None was confirmed by running it.
 
 **Security**
 
-1. **Cloud Verification's JWT signing key is committed here** (same value as Cloud Verification's), so anyone with repo access can mint trusted tokens.
-2. The MQTT broker password is committed, and the website ships the same password in its browser code.
+1. **Cloud Verification's preprod signing key and client key are committed here**, and the key committed before 2026-11-27 is in git history. See [[despatch-api - Auth and Sessions#Security findings]].
+2. The MQTT broker password is in git history (the settings were removed in `d7b87be`), and the website ships the same password in its browser code.
 3. **128 real delivery proof photos** are committed under `wwwroot/delivery/1/Consignment/`.
 4. No endpoint checks roles: a dispatcher token can create, edit or delete consignments and dispatchers.
-5. A token and a session id are never checked against each other.
-6. The company's Google Maps API key travels in every user's JWT.
+5. A phone token and a session id are never checked against each other.
+6. The company's Google Maps API key travels in every phone user's JWT.
 
 **Correctness**
 
@@ -70,16 +71,15 @@ Found by reading the code on 2026-11-17. None was confirmed by running it.
 8. Every error is HTTP 500.
 9. "Optimize route" sorts stops by distance from the start, not by a real route.
 10. The `LastMonth`/`LastYear` report periods drop the last day.
-11. The MQTT controller fails on every call (service registration commented out).
+11. ~~The MQTT controller fails on every call.~~ Removed with the MQTT code in `8cc1eaf`.
 12. `Returned`, `Cancelled` and the route `Completed` status are never set.
 
 **Operations**
 
 13. Sessions in memory with an 8-hour idle timeout; a restart signs everyone out.
-14. No static-file middleware for proof photos; production settings still build photo URLs on `onlinestar.com.my` hosts while the website uses `greenstem.com.my`.
+14. No static-file middleware for proof photos. (The production photo URLs moved to `despatch-api.greenstem.com.my` in `1092e4a`.)
 
 ## Open questions
 
 - Where is the DDL for the Despatch tables in customer databases?
-- Which host names serve the website and API in production?
 - Should returns be created and finished through the API (the `Returned` status and reasons exist but are never used)?
