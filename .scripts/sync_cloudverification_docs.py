@@ -7,6 +7,8 @@ Usage (from anywhere):
 Each mirrored note is the source doc word for word, except that links become
 wikilinks (to other mirrored notes) or GitHub URLs (to everything else). Edit
 the repo, not the mirrored notes: the next sync overwrites them.
+
+Design specs and implementation plans are not mirrored; links to them become GitHub URLs.
 """
 import argparse
 import posixpath
@@ -25,20 +27,16 @@ REPOS = {
         "name": "cloudverification-api",
         "guides": ["Docs/*.md"],
         "rules_glob": None,
-        "specs_glob": "Docs/superpowers/specs/*.md",
         "roadmaps_glob": "Docs/superpowers/*.md",
         "changelog": "CHANGELOG.md",
-        "specs_subdir": None,
         "skip": ["Docs/README.md"],
     },
     "web": {
         "name": "cloudverification-web",
         "guides": ["docs/*.md"],
         "rules_glob": "docs/rules/*.md",
-        "specs_glob": "docs/superpowers/specs/*.md",
         "roadmaps_glob": "docs/superpowers/*.md",
         "changelog": "CHANGELOG.md",
-        "specs_subdir": "Specs",
         "skip": ["docs/README.md"],
     },
 }
@@ -47,12 +45,7 @@ ACRONYMS = {"api": "API", "iis": "IIS", "pwa": "PWA", "i18n": "i18n", "id": "ID"
 SMALL = {"a", "an", "and", "the", "of", "to", "from", "for", "in", "on", "by", "with"}
 OVERRIDES = {
     "deployment-iis": "IIS Deployment",
-    "sign-in-page": "Sign-in Page",
-    "separate-sign-ins": "Separate Sign-ins",
 }
-
-DATED = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
-
 
 def title_case(slug: str) -> str:
     """Turn a file slug such as 'error-handling-and-logging' into a note title."""
@@ -84,22 +77,12 @@ def note_for(repo_key: str, rel_path: str) -> Optional[Tuple[str, str]]:
     if rel_path in cfg["skip"]:
         return None
     stem = Path(rel_path).stem
-    specs_subdir = cfg["specs_subdir"] or ""
 
     if rel_path == cfg["changelog"]:
         return f"{name} - Changelog", ""
-    if _match(rel_path, cfg["specs_glob"]):
-        m = DATED.match(stem)
-        date, rest = (m.group(1), m.group(2)) if m else ("", stem)
-        if rest.startswith(name + "-"):
-            rest = rest[len(name) + 1:]
-        if rest.endswith("-design"):
-            rest = rest[: -len("-design")]
-        title = f"{date} {title_case(rest)}".strip()
-        return f"{name} Spec - {title}", specs_subdir
     if _match(rel_path, cfg["roadmaps_glob"]):
         rest = stem[: -len("-roadmap")] if stem.endswith("-roadmap") else stem
-        return f"{name} Roadmap - {title_case(rest)}", specs_subdir
+        return f"{name} Roadmap - {title_case(rest)}", ""
     if _match(rel_path, cfg["rules_glob"]):
         return f"{name} - Rules - {title_case(stem)}", ""
     if any(_match(rel_path, g) for g in cfg["guides"]):
@@ -110,7 +93,7 @@ def note_for(repo_key: str, rel_path: str) -> Optional[Tuple[str, str]]:
 def list_sources(repo_key: str, checkout: Path) -> List[str]:
     """Repo-relative POSIX paths of every file in the checkout that is mirrored."""
     cfg = REPOS[repo_key]
-    patterns = cfg["guides"] + [cfg["rules_glob"], cfg["specs_glob"], cfg["roadmaps_glob"], cfg["changelog"]]
+    patterns = cfg["guides"] + [cfg["rules_glob"], cfg["roadmaps_glob"], cfg["changelog"]]
     found = set()
     for pattern in filter(None, patterns):
         for f in checkout.glob(pattern):
@@ -433,13 +416,15 @@ def sync(checkouts: Dict[str, Path], infos: Dict[str, RepoInfo], project_dir: Pa
 
     for repo_key in checkouts:
         repo_dir = project_dir / REPOS[repo_key]["name"]
-        for folder in (repo_dir, repo_dir / "Specs"):
-            if not folder.is_dir():
-                continue
-            for f in sorted(folder.glob("*.md")):
-                if f not in written and _frontmatter(f.read_text(encoding="utf-8")).get("status") == "mirror":
-                    f.unlink()
-                    result.removed.append(str(f.relative_to(project_dir)))
+        if not repo_dir.is_dir():
+            continue
+        for f in sorted(repo_dir.rglob("*.md")):
+            if f not in written and _frontmatter(f.read_text(encoding="utf-8")).get("status") == "mirror":
+                f.unlink()
+                result.removed.append(str(f.relative_to(project_dir)))
+        for folder in sorted((d for d in repo_dir.rglob("*") if d.is_dir()), reverse=True):
+            if not any(folder.iterdir()):
+                folder.rmdir()
     return result
 
 

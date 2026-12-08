@@ -110,7 +110,7 @@ this API, so it needs nothing.
 - [ ] Explicit go-ahead from the API owner. `main` only takes `development` on approval.
 - [ ] The affected companies are known (Part 3, step 1).
 - [ ] `dotnet test tests/CloudVerification.Api.Tests` passes (414 tests on 2026-12-02).
-- [x] Preprod's `CV_API_APPSETTINGS` and `CV_API_FIREBASE_KEY` exist (server settings cut-over, steps 0–1: [[cloudverification-api Spec - 2026-12-02 Server Settings from GitHub|server-settings-from-github.md]]). Done on 2026-12-03; preprod's cut-over is finished.
+- [x] Preprod's `CV_API_APPSETTINGS` and `CV_API_FIREBASE_KEY` exist (server settings cut-over, steps 0–1: [server-settings-from-github.md](https://github.com/greenstem-web/cloudverification-api/blob/764bd00bb7b139a9d4d29408d4b11f0684180e94/Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md)). Done on 2026-12-03; preprod's cut-over is finished.
 
 ### Gate 2: go-live check (fast-forward `production`)
 

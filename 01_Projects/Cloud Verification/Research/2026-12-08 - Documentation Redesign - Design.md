@@ -8,6 +8,9 @@ status: done
 
 Design for rebuilding the [[Cloud Verification]] notes in this vault after the project's rebuild.
 
+> [!note] Changed later on 2026-12-08
+> Design specs are no longer mirrored, and the web's `Specs/` folder is gone; the roadmaps stay. See the [[Cloud Verification#Progress Log|progress log]].
+
 ## Intent
 
 The vault is Chow's central record of every project, everything learned and dealt with. The Cloud Verification notes describe a project that no longer exists: three repos, an old API, no web notes. Both repos now carry thorough developer docs of their own. The vault should hold those docs in full, so all Cloud Verification knowledge sits in one organised place next to the other projects, and stay easy to refresh as the repos change.

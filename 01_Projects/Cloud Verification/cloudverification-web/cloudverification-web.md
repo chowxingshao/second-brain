@@ -90,19 +90,21 @@ Mirrored word for word from the repo's `docs/` by `.scripts/sync_cloudverificati
 - [[cloudverification-web - Testing]] · [[cloudverification-web - Generators]] · [[cloudverification-web - Contributing]] · [[cloudverification-web - Customization]] · [[cloudverification-web - Starting a New Project]]
 - Rules: [[cloudverification-web - Rules - Composition]] · [[cloudverification-web - Rules - Forms]] · [[cloudverification-web - Rules - Icons]] · [[cloudverification-web - Rules - Styling]]
 
-**History and plans** (the Changelog sits with the other notes; the roadmap and specs are in `Specs/`)
+**History and plans**
 - [[cloudverification-web - Changelog]]
 - [[cloudverification-web Roadmap - Polish]] - the UI polish work, item by item
-- [[cloudverification-web Spec - 2026-11-18 Rebuild]] - the design for merging both portals into this app
-- [[cloudverification-web Spec - 2026-11-25 App Shell]] · [[cloudverification-web Spec - 2026-11-25 Color Tokens]] · [[cloudverification-web Spec - 2026-11-25 Form Fields]]
-- [[cloudverification-web Spec - 2026-11-26 Hover and Clickable Items]] · [[cloudverification-web Spec - 2026-11-26 Motion]] · [[cloudverification-web Spec - 2026-11-26 Page Header Layout]]
-- [[cloudverification-web Spec - 2026-11-26 Separate Sign-ins]] · [[cloudverification-web Spec - 2026-11-26 Sign-in Page]] · [[cloudverification-web Spec - 2026-11-26 Staff Rules and Invitations]]
-- [[cloudverification-web Spec - 2026-11-27 API Cleanup Web Auth]] · [[cloudverification-web Spec - 2026-11-27 Despatch Key Caller Login]] · [[cloudverification-web Spec - 2026-11-27 Staff ID and No Forced Password Change]]
-- [[cloudverification-web Spec - 2026-11-28 Shell Layout]]
+
+**Design specs** (on GitHub, not mirrored; [[Cloud Verification - Decisions]] keeps the decisions they record)
+- [2026-11-18 Rebuild spec](https://github.com/greenstem-web/cloudverification-web/blob/3c1c4df6d658fa8db52f4c274d5a0694c70fad19/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md) - the design for merging both portals into this app
+- [2026-11-25 App Shell spec](https://github.com/greenstem-web/cloudverification-web/blob/f4cca90dbf953116f19c7bbb84bc17292d65c51c/docs/superpowers/specs/2026-11-25-app-shell-design.md) · [2026-11-25 Color Tokens spec](https://github.com/greenstem-web/cloudverification-web/blob/f68ac81866747fabfae415f8356cdb018dd5a8bc/docs/superpowers/specs/2026-11-25-color-tokens-design.md) · [2026-11-25 Form Fields spec](https://github.com/greenstem-web/cloudverification-web/blob/7201ee755cdfb71ad6a905edd25ffe45d79f5947/docs/superpowers/specs/2026-11-25-form-fields-design.md)
+- [2026-11-26 Hover and Clickable Items spec](https://github.com/greenstem-web/cloudverification-web/blob/ea8ffea466b9fff7cfbdb9d68adc71335e2c4dd9/docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md) · [2026-11-26 Motion spec](https://github.com/greenstem-web/cloudverification-web/blob/c72c2ae639ab95b70d2f663faf38d70ce5bffd62/docs/superpowers/specs/2026-11-26-motion-design.md) · [2026-11-26 Page Header Layout spec](https://github.com/greenstem-web/cloudverification-web/blob/4d667ed43ffac31b5942ab9dec760080ffe365a9/docs/superpowers/specs/2026-11-26-page-header-layout-design.md)
+- [2026-11-26 Separate Sign-ins spec](https://github.com/greenstem-web/cloudverification-web/blob/63ccdce1b4f81378ce9be49762f3671519f9b355/docs/superpowers/specs/2026-11-26-separate-sign-ins-design.md) · [2026-11-26 Sign-in Page spec](https://github.com/greenstem-web/cloudverification-web/blob/257bdeb2937d64fa874b15eb55a750818cc53983/docs/superpowers/specs/2026-11-26-sign-in-page-design.md) · [2026-11-26 Staff Rules and Invitations spec](https://github.com/greenstem-web/cloudverification-web/blob/a7bfec70abc910f15d85664fa0d0a5a84554699f/docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md)
+- [2026-11-27 API Cleanup Web Auth spec](https://github.com/greenstem-web/cloudverification-web/blob/46830f8d5b3b5aae804607408e356bc739dbaaff/docs/superpowers/specs/2026-11-27-api-cleanup-web-auth-design.md) · [2026-11-27 Despatch Key Caller Login spec](https://github.com/greenstem-web/cloudverification-web/blob/a0cab3e7d819a18dc7a7cea869ca5156cb0be820/docs/superpowers/specs/2026-11-27-despatch-key-caller-login-design.md) · [2026-11-27 Staff ID and No Forced Password Change spec](https://github.com/greenstem-web/cloudverification-web/blob/d94db7d01ce8627e1def1cb7fbc806e5e13dec5f/docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md)
+- [2026-11-28 Shell Layout spec](https://github.com/greenstem-web/cloudverification-web/blob/619a6eccc462ed127fd034d9bf32d793c88ee28a/docs/superpowers/specs/2026-11-28-shell-layout-design.md)
 
 The implementation plans behind these specs stay in the repo under `docs/superpowers/plans/`.
 
 ## History
 
 - This repo used to hold the company portal, a Create React App project. Greenstem staff used a second Create React App portal in its own repo, `cloudverification-admin`.
-- In November 2026 both were replaced by this one app, built fresh on [[react-bedrock]] without copying old code. The admin repo is archived. Why: the two apps duplicated code, had no token refresh or role guard, and wasted API calls. See [[cloudverification-web Spec - 2026-11-18 Rebuild]] and [[Cloud Verification - Decisions]].
+- In November 2026 both were replaced by this one app, built fresh on [[react-bedrock]] without copying old code. The admin repo is archived. Why: the two apps duplicated code, had no token refresh or role guard, and wasted API calls. See [2026-11-18 Rebuild spec](https://github.com/greenstem-web/cloudverification-web/blob/3c1c4df6d658fa8db52f4c274d5a0694c70fad19/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md) and [[Cloud Verification - Decisions]].

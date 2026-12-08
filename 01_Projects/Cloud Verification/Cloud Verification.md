@@ -23,13 +23,13 @@ Related: [[Work]] · [[Backend]] · [[Despatch Management]] · [[Warehouse Manag
 
 ## Notes in this project
 
-Each repo folder holds that repo's notes: a hand-written main note, plus its docs mirrored word for word from the repo by `.scripts/sync_cloudverification_docs.py`. Edit the repo docs, then re-run the sync; never edit a mirrored note (`status: mirror`).
+Each repo folder holds that repo's notes: a hand-written main note, plus its docs mirrored word for word from the repo by `.scripts/sync_cloudverification_docs.py`. Edit the repo docs, then re-run the sync; never edit a mirrored note (`status: mirror`). Design specs and implementation plans are not mirrored; notes link to them on GitHub.
 
 | Note | What is there |
 | --- | --- |
-| [[cloudverification-api]] | What the API does, stack, callers, how to run it, the index of its 17 mirrored notes, possible issues |
-| [[cloudverification-web]] | The two portals and their screens, stack, how to run it, the index of its 41 mirrored notes and specs |
-| [[Cloud Verification - Decisions]] | Every design decision since the rebuild, with the reason and the spec it came from |
+| [[cloudverification-api]] | What the API does, stack, callers, how to run it, the index of its 16 mirrored notes, possible issues |
+| [[cloudverification-web]] | The two portals and their screens, stack, how to run it, the index of its 27 mirrored notes, links to the design specs |
+| [[Cloud Verification - Decisions]] | Every design decision since the rebuild, with the reason and a GitHub link to the spec it came from |
 
 To refresh the mirrors, pass your two checkouts (paths are never stored):
 
@@ -70,6 +70,11 @@ python3 .scripts/sync_cloudverification_docs.py --api <path to cloudverification
 - [[Cloud Verification Ecosystem]] - request flows across Cloud Verification, Despatch and Warehouse
 
 ## Progress Log
+
+### 2026-12-08 - Design specs no longer mirrored
+
+- **Decision:** the 15 design specs (14 web, 1 API) are no longer mirrored; the 3 roadmaps still are. Links to the specs now go to GitHub, pinned to each spec's last commit. **Why:** a spec records a decision already made. [[Cloud Verification - Decisions]] keeps the decision and its reason, and the specs' build logs and commit lists were noise in the vault.
+- The web roadmap moved from `Specs/` to the repo folder, and `Specs/` is gone (one note is under the 7-note subfolder rule).
 
 ### 2026-12-08 - Rebuilt project re-documented
 

@@ -78,7 +78,7 @@ Mirrored word for word from the repo's `Docs/` by `.scripts/sync_cloudverificati
 
 **History and plans**
 - [[cloudverification-api - Changelog]] - what changed and when
-- [[cloudverification-api Spec - 2026-12-02 Server Settings from GitHub]] - servers read settings from one GitHub secret per environment
+- [2026-12-02 Server Settings from GitHub spec](https://github.com/greenstem-web/cloudverification-api/blob/764bd00bb7b139a9d4d29408d4b11f0684180e94/Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md) - servers read settings from one GitHub secret per environment
 - [[cloudverification-api Roadmap - Login Load]] - what is left after the login load protection work
 - [[cloudverification-api Roadmap - Server Setup Check]] - the read-only server check and app pool CPU limits
 

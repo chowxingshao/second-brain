@@ -6,6 +6,9 @@ status: done
 
 # Cloud Verification Documentation Redesign Implementation Plan
 
+> [!note] Changed later on 2026-12-08
+> Design specs are no longer mirrored, and the web's `Specs/` folder is gone; the roadmaps stay. See the [[Cloud Verification#Progress Log|progress log]].
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the Cloud Verification notes with word-for-word mirrors of both repos' docs, kept fresh by a sync script, plus hand-written hub notes.
@@ -481,7 +484,7 @@ Sections, in order:
 3. **Screens** — admin portal (Clients: Companies, Subscriptions, Devices, Users; Platform: Applications, Staff, Database validation; Monitoring: Audit log, Mobile sessions, Notification history) and company portal (Subscriptions, Devices, Users, Notification history, Company profile), plus shared (sign-in pages, forgot password, Settings, bell and push, tab workspace). Check each against the routes in `src/`; list only what exists.
 4. **Run it** — `pnpm install`, `pnpm dev` (mocks on), the real-API command, and the checks, from the README.
 5. **Notes** — every mirrored web note as a wikilink with a one-line description, grouped: Project-specific (Auth, Workspace, List Screens, PWA and Push, IIS Deployment, Design System), From the template (the remaining guides and the four Rules notes), History and plans (Changelog, Roadmap - Polish, and the 14 specs with dates).
-6. **History** — replaced the two Create React App portals (the old company portal in this repo and the separate `cloudverification-admin` repo, now archived); the rebuild spec is [[cloudverification-web Spec - 2026-11-18 Rebuild]].
+6. **History** — replaced the two Create React App portals (the old company portal in this repo and the separate `cloudverification-admin` repo, now archived); the rebuild spec is [2026-11-18 Rebuild spec](https://github.com/greenstem-web/cloudverification-web/blob/3c1c4df6d658fa8db52f4c274d5a0694c70fad19/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md).
 
 - [ ] **Step 1: Read the routes in `<web-checkout>/src/` and `package.json`; list the screens and versions**
 - [ ] **Step 2: Write the note**

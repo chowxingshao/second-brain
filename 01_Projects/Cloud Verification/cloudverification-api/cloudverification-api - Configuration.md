@@ -28,7 +28,7 @@ Later sources win:
 
 The project has no `UserSecretsId`, so .NET user secrets are not loaded; use `appsettings.Development.json` or environment variables locally.
 
-How servers get their settings, and the cut-over from app pool variables, is designed in [[cloudverification-api Spec - 2026-12-02 Server Settings from GitHub]]. `appsettings.Server.example.json` lists every name a server may set; keep it in step when a setting is added or removed.
+How servers get their settings, and the cut-over from app pool variables, is designed in [superpowers/specs/2026-12-02-server-settings-from-github-design.md](https://github.com/greenstem-web/cloudverification-api/blob/058ed53a44389fa38605d8b5389b6fceab0ad8c4/Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md). `appsettings.Server.example.json` lists every name a server may set; keep it in step when a setting is added or removed.
 
 ## Secrets
 

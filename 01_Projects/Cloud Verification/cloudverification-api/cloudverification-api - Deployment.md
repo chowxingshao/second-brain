@@ -10,7 +10,7 @@ source: https://github.com/greenstem-web/cloudverification-api/blob/764bd00bb7b1
 
 # Deployment
 
-The API runs on IIS on a Windows server, deployed by GitHub Actions. This page is the overview; the server setup, rollback and troubleshooting steps live in cloudverification-web's `docs/deployment-iis.md` ("API continuous deployment" and "Preprod"), and the settings design in [[cloudverification-api Spec - 2026-12-02 Server Settings from GitHub]].
+The API runs on IIS on a Windows server, deployed by GitHub Actions. This page is the overview; the server setup, rollback and troubleshooting steps live in cloudverification-web's `docs/deployment-iis.md` ("API continuous deployment" and "Preprod"), and the settings design in [superpowers/specs/2026-12-02-server-settings-from-github-design.md](https://github.com/greenstem-web/cloudverification-api/blob/764bd00bb7b139a9d4d29408d4b11f0684180e94/Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md).
 
 ## Branches and environments
 
@@ -64,7 +64,7 @@ The API runs on IIS on a Windows server, deployed by GitHub Actions. This page i
 
 | Page | What |
 |---|---|
-| [[cloudverification-api Spec - 2026-12-02 Server Settings from GitHub]] | Why servers read one GitHub secret, and the cut-over steps per environment |
+| [superpowers/specs/2026-12-02-server-settings-from-github-design.md](https://github.com/greenstem-web/cloudverification-api/blob/764bd00bb7b139a9d4d29408d4b11f0684180e94/Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md) | Why servers read one GitHub secret, and the cut-over steps per environment |
 | [superpowers/plans/2026-12-02-server-settings-from-github.md](https://github.com/greenstem-web/cloudverification-api/blob/764bd00bb7b139a9d4d29408d4b11f0684180e94/Docs/superpowers/plans/2026-12-02-server-settings-from-github.md) | Its implementation plan |
 | [[cloudverification-api Roadmap - Server Setup Check]] | What shares the IIS server, and the app pool CPU limits |
 | [[cloudverification-api Roadmap - Login Load]] | The release gates before `main` and production |

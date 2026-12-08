@@ -109,7 +109,7 @@ Run these from the vault root with `pnpm`:
 
 #### sync_cloudverification_docs.py
 
-Mirrors the `cloudverification-api` and `cloudverification-web` docs into `01_Projects/Cloud Verification/` as Obsidian notes. Each mirrored note (`status: mirror`) is the repo doc word for word, with links turned into wikilinks or GitHub URLs. Notes without `status: mirror` (the hand-written ones) are never overwritten or deleted.
+Mirrors the `cloudverification-api` and `cloudverification-web` docs into `01_Projects/Cloud Verification/` as Obsidian notes. Each mirrored note (`status: mirror`) is the repo doc word for word, with links turned into wikilinks or GitHub URLs. Guides, rules, roadmaps and the changelogs are mirrored; design specs, implementation plans, READMEs and `CLAUDE.md` are not, and links to them go to GitHub. Notes without `status: mirror` (the hand-written ones) are never overwritten or deleted.
 
 ```bash
 # Pass the paths of your two checkouts; nothing about them is stored

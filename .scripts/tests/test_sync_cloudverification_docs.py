@@ -32,11 +32,9 @@ class NoteForTests(unittest.TestCase):
         self.assertIsNone(note_for("web", "README.md"))
         self.assertIsNone(note_for("api", "CLAUDE.md"))
 
-    def test_api_spec(self):
-        self.assertEqual(
-            note_for("api", "Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md"),
-            ("cloudverification-api Spec - 2026-12-02 Server Settings from GitHub", ""),
-        )
+    def test_specs_skipped(self):
+        self.assertIsNone(note_for("api", "Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md"))
+        self.assertIsNone(note_for("web", "docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md"))
 
     def test_api_roadmaps(self):
         self.assertEqual(
@@ -47,21 +45,9 @@ class NoteForTests(unittest.TestCase):
             "cloudverification-api Roadmap - Server Setup Check",
         )
 
-    def test_web_spec_strips_repo_name(self):
+    def test_web_roadmap_beside_guides(self):
         self.assertEqual(
-            note_for("web", "docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md"),
-            ("cloudverification-web Spec - 2026-11-18 Rebuild", "Specs"),
-        )
-
-    def test_web_spec_id(self):
-        self.assertEqual(
-            note_for("web", "docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md")[0],
-            "cloudverification-web Spec - 2026-11-27 Staff ID and No Forced Password Change",
-        )
-
-    def test_web_roadmap_in_specs(self):
-        self.assertEqual(
-            note_for("web", "docs/superpowers/polish-roadmap.md"), ("cloudverification-web Roadmap - Polish", "Specs")
+            note_for("web", "docs/superpowers/polish-roadmap.md"), ("cloudverification-web Roadmap - Polish", "")
         )
 
     def test_web_rules(self):
@@ -73,16 +59,6 @@ class NoteForTests(unittest.TestCase):
         self.assertEqual(note_for("web", "docs/i18n.md")[0], "cloudverification-web - i18n")
         self.assertEqual(
             note_for("web", "docs/starting-a-new-project.md")[0], "cloudverification-web - Starting a New Project"
-        )
-
-    def test_sign_in_titles_hyphenated(self):
-        self.assertEqual(
-            note_for("web", "docs/superpowers/specs/2026-11-26-sign-in-page-design.md")[0],
-            "cloudverification-web Spec - 2026-11-26 Sign-in Page",
-        )
-        self.assertEqual(
-            note_for("web", "docs/superpowers/specs/2026-11-26-separate-sign-ins-design.md")[0],
-            "cloudverification-web Spec - 2026-11-26 Separate Sign-ins",
         )
 
     def test_changelog(self):
@@ -113,7 +89,6 @@ class ListSourcesTests(unittest.TestCase):
                 sorted([
                     "CHANGELOG.md",
                     "Docs/a.md",
-                    "Docs/superpowers/specs/2026-01-01-y-design.md",
                     "Docs/superpowers/x-roadmap.md",
                 ]),
             )
@@ -184,6 +159,12 @@ class RewriteTests(unittest.TestCase):
 
     def test_unmirrored_file_goes_to_github(self):
         self.assertEqual(rewrite_links("[readme](../README.md)", ctx()), f"[readme]({API_BLOB}/README.md)")
+
+    def test_spec_goes_to_github(self):
+        self.assertEqual(
+            rewrite_links("[s](superpowers/specs/2026-12-02-x-design.md)", ctx()),
+            f"[s]({API_BLOB}/Docs/superpowers/specs/2026-12-02-x-design.md)",
+        )
 
     def test_plan_goes_to_github(self):
         self.assertEqual(
