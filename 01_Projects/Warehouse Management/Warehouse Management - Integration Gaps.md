@@ -6,7 +6,9 @@ tags: [warehouse, integration, risks]
 
 # Warehouse Management - Integration Gaps
 
-Places where [[warehouse-mobile]] and [[warehouse-api]] disagree, or where one side's behaviour surprises the other. Each item names both sides. Checked against API `f0db4dd` (2026-11-14) and mobile `15d7a74` (2026-11-04) on 2026-11-17. Recheck after either repository changes.
+Places where [[warehouse-mobile]] and [[warehouse-api]] disagree, or where one side's behaviour surprises the other. Each item names both sides. Checked against API `f0db4dd` (2026-11-14) and mobile `15d7a74` (2026-11-04) on 2026-11-17. A partial recheck on 2026-12-08 follows. Recheck after either repository changes.
+
+Last checked against source: 2026-12-08 (mobile `2bff1be`, backend `572bd7c`) for the picking upload body (gap 9) and the Stock Verification requests, which still match the API. Every other item was last checked at the commits in the first paragraph.
 
 Related: [[Warehouse Management]] · [[Warehouse Management - Core Workflows]] · [[warehouse-api]] · [[warehouse-mobile]]
 
@@ -30,6 +32,7 @@ Related: [[Warehouse Management]] · [[Warehouse Management - Core Workflows]] �
 6. **Stock Check history is empty for checks done on the phone.** The phone uploads status `C`; the API lists `P`. ([[warehouse-api Module - Stock Check]])
 7. **Empty self-generated stock checks** upload one by one but fail in "upload all", because the API's batch route requires at least one line. ([[warehouse-mobile Feature - Stock Check]])
 8. **Batch upload for picking and returns** exists on both sides but no screen uses it. The API versions are broken: picking skips the stock update and tracker, and returns crash after saving the first document.
+9. **Multi-bin picking splits are dropped.** Every picking line the phone uploads carries `binAllocations: [{binShelfNo, quantity}]`, one entry per bin once the line has been saved from the bin editor and empty otherwise. The API at `572bd7c` has no `binAllocations` handling in any `.cs` file, so `PUT /StockPick/upload` accepts the body, ignores the split and does not fail. `StockPickService.cs` still deducts the whole quantity from `BinNo = item.BinShelfNo`, so a line taken 2 from A-01 and 5 from B-03 takes 7 from A-01 and nothing from B-03. The backend's own [multiple-bin plan](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/docs/multiple_bin/multiple-bin-backend-changes.md) says the work is not done. The switch is off by default, so lines from a single bin behave as before. `take` and `remove` send only the main row, so they carry no lines. ([[warehouse-mobile Feature - Picking and Returns]])
 
 ## Identity and permission
 

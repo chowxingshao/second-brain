@@ -10,9 +10,9 @@ How the Flutter handheld app is built below the screens: feature slices, startup
 
 Related: [[warehouse-mobile]] · [[warehouse-api - Architecture]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[Warehouse Management - Core Workflows]] · [[Flutter]]
 
-Last checked against source: 2026-11-17, commit `15d7a74` on `main` (2026-11-04).
+Last checked against source: 2026-12-08, commit `2bff1be` on `main` (2026-12-03).
 
-Source: [main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/main.dart) · [injection_container.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/injection_container.dart) · [base_api_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/services/base_api_service.dart) · [database_helper.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/database/database_helper.dart) · [route_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/constants/route_config.dart) · [api_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/lib/core/constants/api_config.dart) · [repo CLAUDE.md](https://github.com/WeiYuanGreenStem/warehouse_application/blob/15d7a74/CLAUDE.md)
+Source: [main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/lib/main.dart) · [injection_container.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/lib/injection_container.dart) · [base_api_service.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/lib/core/services/base_api_service.dart) · [database_helper.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/lib/core/database/database_helper.dart) · [route_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/lib/core/constants/route_config.dart) · [api_config.dart](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/lib/core/constants/api_config.dart) · [repo CLAUDE.md](https://github.com/WeiYuanGreenStem/warehouse_application/blob/2bff1be/CLAUDE.md)
 
 ## Stack
 
@@ -22,16 +22,16 @@ Source: [main.dart](https://github.com/WeiYuanGreenStem/warehouse_application/bl
 | State | `provider` (`ChangeNotifier`), about 30 providers in `MultiProvider` |
 | DI | `get_it` service locator (`sl`) for services, storage and repositories |
 | HTTP | `package:http` through `BaseApiService` (`dio` is a dependency but not the client) |
-| Local DB | `sqflite`, one database `warehouse.db`, schema version 11 |
+| Local DB | `sqflite`, one database `warehouse.db`, schema version 12 |
 | Secure storage | `flutter_secure_storage` for tokens and saved credentials |
-| Preferences | `shared_preferences` for theme, language, scanner mode, auto-fill |
+| Preferences | Six keys in secure storage through `UserPreferencesStorage`: theme, language, scanner mode and three feature switches |
 | Scanning | `mobile_scanner` (camera), ML Kit text recognition (OCR), hardware scanner keyboard input |
 | Printing | `print_bluetooth_thermal` + `esc_pos_utils_plus` (ESC/POS), `barcode` |
 | Push | Firebase Messaging + `flutter_local_notifications` |
 | Biometrics | `local_auth` |
 | JSON | `json_serializable` with committed `*.g.dart` files |
 | Languages | English (keys), Bahasa Melayu, Simplified Chinese |
-| Tests | 52 files under `test/` (widget and unit) |
+| Tests | 68 files under `test/` (widget and unit) |
 | CI | None |
 
 `mqtt_client` and `dio` are declared but not used by any code on `main`.
@@ -53,22 +53,22 @@ Service (remote)  →  Repository (remote + SQLite)  →  Provider (state)  → 
 
 | Folder | Lines | Note |
 | --- | --- | --- |
-| `core/` | 12,100 | This note |
+| `core/` | 13,000 | This note |
 | `authentication` | 3,300 | [[warehouse-mobile Feature - Authentication]] |
 | `dashboard` | 400 | [[warehouse-mobile Feature - Dashboard]] |
-| `stock_pick` | 8,700 | [[warehouse-mobile Feature - Picking and Returns]] |
+| `stock_pick` | 10,000 | [[warehouse-mobile Feature - Picking and Returns]] |
 | `stock_check` | 5,400 | [[warehouse-mobile Feature - Stock Check]] |
-| `stock_verification` | 9,500 | [[warehouse-mobile Feature - Stock Verification]] |
+| `stock_verification` | 11,800 | [[warehouse-mobile Feature - Stock Verification]] |
 | `packing_check` | 5,200 | [[warehouse-mobile Feature - Packing Check]] |
 | `stock_movement` | 3,300 | [[warehouse-mobile Feature - Stock Movement]] |
 | `stock_take` | 2,900 | [[warehouse-mobile Feature - Stock Take]] |
 | `progress_tracker` | 4,100 | [[warehouse-mobile Feature - Progress Tracker]] |
 | `stock_information` | 700 | [[warehouse-mobile Feature - Stock Information]] |
 | `document_information` | 3,500 | [[warehouse-mobile Feature - Document Information]] |
-| `scanner` | 2,400 | [[warehouse-mobile Feature - Scanner]] |
+| `scanner` | 2,900 | [[warehouse-mobile Feature - Scanner]] |
 | `bluetooth_printer` | 3,500 | [[warehouse-mobile Feature - Bluetooth Printer]] |
 | `utility` | 4,000 | [[warehouse-mobile Feature - Utility]] |
-| `setting` | 600 | [[warehouse-mobile Feature - Settings]] |
+| `setting` | 700 | [[warehouse-mobile Feature - Settings]] |
 
 ## Startup
 
@@ -91,12 +91,12 @@ Pages register in `RouteConfig.getPage(routeName, ...)` through `MaterialApp.onG
 
 ## Local database
 
-`DatabaseHelper` opens `warehouse.db`, schema version **11**. A schema change must bump `_databaseVersion` and add an `_onUpgrade` step (`_addColumnIfMissing` for additive columns).
+`DatabaseHelper` opens `warehouse.db`, schema version **12**. A schema change must bump `_databaseVersion` and add an `_onUpgrade` step (`_addColumnIfMissing` for additive columns).
 
 | Table (model) | Holds | Added |
 | --- | --- | --- |
 | `SCCheckPreMain` / `SCCheckPreDetail` | Taken and self-created stock checks | v1 |
-| `ARPickingMainTbl` / `ARPickingDetailTbl` | Taken picking jobs and lines | v1 |
+| `ARPickingMainTbl` / `ARPickingDetailTbl` | Taken picking jobs and lines. Each line holds its per-bin split in `bin_allocations`, a nullable JSON column | v1, `bin_allocations` v12 |
 | `SCTaggingMain` / `SCTaggingDetail` | Taken returns | v1 |
 | `SCPackingMain` / `SCPackingDetail` / `SCPackingCompare` | Stock verifications built on the phone | v1–v5 |
 | `ScStockTake` | Pending stock take entries | v6 |
@@ -111,8 +111,8 @@ The database is a **working set**, not a replica. Taking a task downloads that d
 | --- | --- |
 | Secure storage (`AuthenticationStorage`) | access token, refresh token, session id, user JSON, device id, available modules, selected module, saved email, **saved password** (when "remember me" is on) |
 | Biometric storage | Whether biometric login is enabled |
-| Shared preferences (`UserPreferencesStorage`) | theme mode, language, scanner input mode, SV auto-fill |
-| Force-logout flag | Written by the background isolate, read on resume |
+| Secure storage (`UserPreferencesStorage`) | `theme_mode`, `language_code`, `scanner_input_mode`, `sv_auto_fill_enabled`, `sv_related_grouping_enabled`, `sp_multi_bin_enabled`. See [[warehouse-mobile Feature - Settings]] |
+| Shared preferences | The force-logout flag (written by the background isolate, read on resume), plus feature-local data: Document Information history and Stock Check running numbers |
 
 ## Modules and navigation
 
@@ -126,7 +126,7 @@ After login, the dashboard lists the modules Cloud Verification returned in `ava
 
 ## Theming, language and shared widgets
 
-Colours and text styles come from custom `ThemeExtension`s (`context.color`, `context.text`), spacing from `AppDimens`, and per-feature accents from `FeatureThemeWrapper`. Strings go through `context.tr('...')`, with translations in `assets/localization/{ms,zh}.json`. English is the key. Shared widgets live in `core/presentation/widgets/`: `AppDialog`, `AppSnackBar`, `AppButton`, `AppCardView` (renders list, empty, error and loading from `ViewState`) and form inputs.
+Colours and text styles come from custom `ThemeExtension`s (`context.color`, `context.text`), spacing from `AppDimens`, and per-feature accents from `FeatureThemeWrapper`. Strings go through `context.tr('...')`, with translations in `assets/localization/{ms,zh}.json`. English is the key. Shared widgets live in `core/presentation/widgets/`: `AppScaffold` (page frame: search, sort and filter row, date presets, system back handling, keeps the body above Android's navigation bar), `AppDialog`, `AppSnackBar`, `AppButton`, `AppBottomSheet`, `AppCardView` (renders list, empty, error and loading from `ViewState`), `AppDateRangePicker` with `AppDateRangeSheet` (custom range calendar) and form inputs.
 
 ## Build and release
 
