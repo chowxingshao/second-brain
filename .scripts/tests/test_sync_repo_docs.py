@@ -477,3 +477,78 @@ class ModulithSecretTests(unittest.TestCase):
             with self.assertRaises(SyncError) as e:
                 sync(project, {"repo": co}, info, proj, "2026-12-08")
             self.assertIn("demo - Secrets", str(e.exception))
+
+
+from sync_repo_docs import render_note  # noqa: E402
+
+
+class ModulithNamesTests(unittest.TestCase):
+    def setUp(self):
+        self.M = repo_config("modulith-backend", "repo")
+
+    def test_adr_name_and_folder(self):
+        self.assertEqual(
+            note_for(self.M, "docs/adr/0004-sql-server-ordered-sequential-guids.md"),
+            ("modulith-backend ADR 0004 - SQL Server Ordered Sequential GUIDs", "Decisions"),
+        )
+
+    def test_adr_acronyms_and_overrides(self):
+        self.assertEqual(
+            note_for(self.M, "docs/adr/0015-es256-jwt-with-configured-signing-keys.md")[0],
+            "modulith-backend ADR 0015 - ES256 JWT with Configured Signing Keys",
+        )
+        self.assertEqual(
+            note_for(self.M, "docs/adr/0043-version-1-0-and-what-the-package-promises.md")[0],
+            "modulith-backend ADR 0043 - Version 1.0 and What the Package Promises",
+        )
+        self.assertEqual(
+            note_for(self.M, "docs/adr/0041-phone-number-sign-in.md")[0], "modulith-backend ADR 0041 - Phone Number Sign-in"
+        )
+
+    def test_module_in_modules_folder(self):
+        self.assertEqual(note_for(self.M, "docs/modules/auth.md"), ("modulith-backend Module - Auth", "Modules"))
+
+    def test_fixed_titles(self):
+        self.assertEqual(note_for(self.M, "docs/architecture/overview.md")[0], "modulith-backend - Architecture")
+        self.assertEqual(note_for(self.M, "docs/services/api.md")[0], "modulith-backend - API Service")
+        self.assertEqual(note_for(self.M, "CONTRIBUTING.md")[0], "modulith-backend - Contributing")
+        self.assertEqual(note_for(self.M, "CHANGELOG.md")[0], "modulith-backend - Changelog")
+
+    def test_deployment_readme_is_deployment(self):
+        self.assertEqual(note_for(self.M, "docs/deployment/README.md"), ("modulith-backend - Deployment", ""))
+        self.assertEqual(note_for(self.M, "docs/deployment/iis.md")[0], "modulith-backend Deployment - IIS")
+
+    def test_families(self):
+        self.assertEqual(
+            note_for(self.M, "docs/building-blocks/shared-kernel.md")[0], "modulith-backend Building Block - Shared Kernel"
+        )
+        self.assertEqual(note_for(self.M, "docs/runbooks/lost-mfa-device.md")[0], "modulith-backend Runbook - Lost MFA Device")
+        self.assertEqual(note_for(self.M, "docs/coding-conventions.md")[0], "modulith-backend - Coding Conventions")
+
+    def test_skipped(self):
+        for p in (
+            "docs/README.md", "docs/runbooks/README.md", "docs/modules/_template.md", "docs/blueprint-review.md",
+            "README.md", "CLAUDE.md", "BACKEND_TEMPLATE_BLUEPRINT.md", "docs/superpowers/specs/x-design.md",
+        ):
+            self.assertIsNone(note_for(self.M, p), p)
+
+    def test_guides_glob_is_not_recursive(self):
+        self.assertIsNone(note_for(self.M, "docs/superpowers/index/MAP.md"))
+
+    def test_tags_not_repeated_for_single_repo_project(self):
+        note = render_note(PROJECTS["modulith-backend"], self.M, "docs/releasing.md", "# x\n", INFO, "2026-12-08", "2026-12-08")
+        self.assertIn("tags: [modulith-backend, mirror]\n", note)
+
+    def test_single_repo_cleanup_keeps_hand_written_notes(self):
+        info = {"repo": RepoInfo("https://github.com/x/modulith-backend", "abc1234def")}
+        with tempfile.TemporaryDirectory() as tmp:
+            co, proj = Path(tmp) / "co", Path(tmp) / "proj"
+            make_files(co, ["docs/releasing.md"], "# Releasing\n")
+            make_files(proj, ["modulith-backend.md", "Research/plan.md"], "---\nstatus: active\n---\n")
+            make_files(proj, ["Decisions/modulith-backend ADR 0099 - Old.md"], "---\nstatus: mirror\n---\n")
+            r = sync(PROJECTS["modulith-backend"], {"repo": co}, info, proj, "2026-12-08")
+            self.assertEqual(r.removed, ["Decisions/modulith-backend ADR 0099 - Old.md"])
+            self.assertTrue((proj / "modulith-backend.md").exists())
+            self.assertTrue((proj / "Research" / "plan.md").exists())
+            self.assertFalse((proj / "Decisions").exists())
+            self.assertTrue((proj / "modulith-backend - Releasing.md").exists())

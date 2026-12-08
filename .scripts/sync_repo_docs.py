@@ -83,6 +83,38 @@ PROJECTS: Dict[str, Project] = {
                 _cv_repo("web", "cloudverification-web", "docs", (Rule("docs/rules/*.md", "{repo} - Rules - {title}"),)),
             ),
         ),
+        Project(
+            "modulith-backend",
+            "modulith-backend",
+            "modulith-backend",
+            (
+                Repo(
+                    "repo",
+                    "modulith-backend",
+                    "",
+                    (
+                        Rule("CHANGELOG.md", "{repo} - {title}", title="Changelog"),
+                        Rule("CONTRIBUTING.md", "{repo} - {title}", title="Contributing"),
+                        Rule("docs/architecture/overview.md", "{repo} - {title}", title="Architecture"),
+                        Rule("docs/services/api.md", "{repo} - {title}", title="API Service"),
+                        Rule("docs/deployment/README.md", "{repo} - {title}", title="Deployment"),
+                        Rule("docs/deployment/*.md", "{repo} Deployment - {title}"),
+                        Rule("docs/building-blocks/*.md", "{repo} Building Block - {title}"),
+                        Rule("docs/modules/*.md", "{repo} Module - {title}", subdir="Modules"),
+                        Rule("docs/runbooks/*.md", "{repo} Runbook - {title}"),
+                        Rule(
+                            "docs/adr/*.md",
+                            "{repo} ADR {number} - {title}",
+                            subdir="Decisions",
+                            numbered=True,
+                            secret_word_ok=True,
+                        ),
+                        Rule("docs/*.md", "{repo} - {title}"),
+                    ),
+                    skip=("docs/README.md", "docs/runbooks/README.md", "docs/modules/_template.md", "docs/blueprint-review.md"),
+                ),
+            ),
+        ),
     )
 }
 
@@ -91,10 +123,17 @@ def repo_config(project_key: str, repo_key: str) -> Repo:
     return PROJECTS[project_key].repo(repo_key)
 
 
-ACRONYMS = {"api": "API", "iis": "IIS", "pwa": "PWA", "i18n": "i18n", "id": "ID", "github": "GitHub"}
-SMALL = {"a", "an", "and", "the", "of", "to", "from", "for", "in", "on", "by", "with"}
+ACRONYMS = {
+    "api": "API", "iis": "IIS", "pwa": "PWA", "i18n": "i18n", "id": "ID", "github": "GitHub",
+    "sql": "SQL", "v1": "v1", "guids": "GUIDs", "ef": "EF", "openapi": "OpenAPI", "sqlclient": "SqlClient",
+    "opentelemetry": "OpenTelemetry", "es256": "ES256", "jwt": "JWT", "signalr": "SignalR", "totp": "TOTP",
+    "amr": "AMR", "mfa": "MFA", "http": "HTTP", "etag": "ETag", "sms": "SMS", "ffmpeg": "ffmpeg",
+}
+SMALL = {"a", "an", "and", "the", "of", "to", "from", "for", "in", "on", "by", "with", "per", "as", "over"}
 OVERRIDES = {
     "deployment-iis": "IIS Deployment",
+    "phone-number-sign-in": "Phone Number Sign-in",
+    "version-1-0-and-what-the-package-promises": "Version 1.0 and What the Package Promises",
 }
 
 def title_case(slug: str) -> str:
