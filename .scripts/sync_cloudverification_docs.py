@@ -228,6 +228,8 @@ def _rewrite_one(text: str, target: str, ctx: LinkContext, in_table: bool) -> Op
         heading = ctx.headings.get(resolved, {}).get(anchor.lower())
         if heading is None:
             ctx.warnings.append(f"{ctx.source_path}: no heading for #{anchor} in {resolved}")
+    if text.strip("`") in (posixpath.basename(resolved), path):  # link text is just the file name
+        text = f"{note[0]}#{heading}" if heading else note[0]
     return _wikilink(note[0], heading, text, in_table)
 
 
@@ -257,7 +259,7 @@ def rewrite_links(markdown: str, ctx: LinkContext) -> str:
 
 SECRET_NAME = re.compile(r"secret|api_key", re.I)
 SECRET_BODY = [
-    re.compile(r"(?:password|pwd)\s*=\s*(?!<|\{|\$)[^;\s\"'<>]{3,}", re.I),
+    re.compile(r"\b(?:password|pwd)\s*=\s*(?!<|\{|\$|(?:true|false|null)\b)[^;\s\"'<>`]{3,}", re.I),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
 ]

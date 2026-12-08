@@ -163,6 +163,12 @@ class RewriteTests(unittest.TestCase):
             "[[cloudverification-api - Authentication]]",
         )
 
+    def test_filename_as_text_drops_alias(self):
+        self.assertEqual(
+            rewrite_links("in [authentication.md](authentication.md#web-sessions)", ctx()),
+            "in [[cloudverification-api - Authentication#Web sessions]]",
+        )
+
     def test_table_row_escapes_pipe(self):
         self.assertEqual(
             rewrite_links("| [auth](authentication.md) | x |", ctx()),
@@ -299,6 +305,13 @@ class SyncTests(unittest.TestCase):
 
     def test_placeholder_password_is_not_a_secret(self):
         self.assertEqual(find_secrets("n", "Password=<your password>;"), [])
+
+    def test_password_flag_is_not_a_secret(self):
+        self.assertEqual(find_secrets("n", "row `Active` with `MustChangePassword = false`, deletes"), [])
+        self.assertEqual(find_secrets("n", "Password = null"), [])
+
+    def test_real_connection_string_password_is_a_secret(self):
+        self.assertTrue(find_secrets("n", "Server=db;User Id=sa;Password=S3cr3t!;"))
 
     def test_secret_in_name(self):
         self.assertTrue(find_secrets("cloudverification-api - Secrets", ""))

@@ -1,197 +1,241 @@
 ---
-created: 2026-11-13
-tags: [cloud-verification, cloudverification-api, api, architecture]
+created: 2026-12-08
+synced: 2026-12-08
+tags: [cloud-verification, cloudverification-api, mirror]
+status: mirror
+source: https://github.com/greenstem-web/cloudverification-api/blob/031578a60fba4637dd69715a5993820aebcbc5f4/Docs/architecture.md
 ---
 
-# cloudverification-api - Architecture
+> [!info] Mirrored from [Docs/architecture.md](https://github.com/greenstem-web/cloudverification-api/blob/031578a60fba4637dd69715a5993820aebcbc5f4/Docs/architecture.md) at `031578a`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-api]].
 
-How `cloudverification-api` is laid out: the layers, the request pipeline, the response envelope, error mapping, DTOs and mapping, paging and filtering, and the conventions to follow when adding to it.
+# Architecture
 
-Related: [[Cloud Verification]] · [[cloudverification-api]] · [[cloudverification-api - Data Model]] · [[cloudverification-api - Auth and Access Control]] · [[cloudverification-api - API Reference]]
-
-Last checked against source: 2026-11-13
-
-## Shape
-
-One project, `Mobile_Cloud_Verification/`, referenced by `Mobile_Cloud_Verification.sln` at the repo root. No class libraries, no modules.
+A layered Web API. Each request flows **Controller → Service / Repository → EF Core `DbContext` → SQL Server**, and everything is wired by constructor injection in `Program.cs`.
 
 ```
-Mobile_Cloud_Verification/
-├── Program.cs            # all DI registration and the middleware pipeline
-├── Controllers/          # 22 controllers, all extend BaseController
-│   ├── AuthenticationController/    # 5 auth controllers
-│   └── BluetoothPrinterController/  # 6 printer-template controllers
-├── Services/             # business logic, one folder per service
-│   └── Middleware/       # AuthenticationMiddleware
-├── Repositories/         # one folder per entity: interface + implementation
-├── Context/              # 3 DbContexts
-├── Models/               # EF entities and settings classes
-├── Dtos/                 # one folder per entity, plus Shared/
-├── MapperProfile/        # AutoMapper profiles
-├── Extensions/           # QueryableExtensions (search, filter, sort, page)
-├── Enums/                # Role, Status, DatabaseConnectionStatus
-├── Scripts/Sql/          # 001_CreateCodeSequences.sql
-├── Config/               # Firebase service-account key
-└── wwwroot/uploads/images/   # uploaded images, served statically
+ HTTP request
+      │
+      ▼
+ middleware pipeline ─── correlation id, request log, HTTPS, CORS, rate limit,
+      │                  JWT bearer, AuthenticationMiddleware (live access check)
+      ▼
+ Controller (extends BaseController)
+      │   validates the model, checks company scope (ICompanyScope),
+      │   wraps the work in ExecuteAsync / ExecutePagedAsync
+      ▼
+ Service  ──────────────►  Repository  ──────────►  ApplicationDbContext ──► Cloud_Verification DB
+ (sign-in, devices,        (queries, paging,          + AuditSaveChangesInterceptor
+  invitations, push…)       .InCompany filters)
+      │
+      ├──► DatabaseValidationDbContext (built per login) ──► the company's own DB
+      ├──► Firebase (push), SMTP (email)
+      └──► IPushQueue ──► PushQueueWorker (background)
 ```
+
+Simple CRUD endpoints call a repository straight from the controller; anything with rules (sign-ins, device approval, staff invitations, the application hierarchy) goes through a service.
 
 ## Layers
 
-**Controller, then Service or Repository, then `DbContext`, then SQL Server.**
+| Layer | Folder | Responsibility | Rules |
+|---|---|---|---|
+| Controllers | `Controllers/` | Routing, `[Authorize]`, company scope checks, entity ↔ DTO mapping (AutoMapper) | Extend `BaseController`; wrap every body in `ExecuteAsync`/`ExecutePagedAsync`; never build `IActionResult`s or try/catch by hand; never chain query helpers |
+| Services | `Services/` | Business rules and side effects | Throw typed exceptions; don't log-and-rethrow |
+| Repositories | `Repositories/` | EF queries, paging, search, filters, `.InCompany(...)` | One per entity; share the request's `ApplicationDbContext` |
+| Data | `Context/`, `Models/` | DbContexts, entities, audit interceptor | Column types as data annotations; keys and relationships in `OnModelCreating` |
 
-- Simple CRUD controllers call a **repository** directly and map with AutoMapper in the controller.
-- Anything with rules goes through a **service**: login, access validation, force logout, onboarding, device status, password reset.
-- Repositories are the only place that touches a `DbContext`. Two exceptions: `PasswordResetService` and `CodeGeneratorService` take `ApplicationDbContext` directly.
-- Everything is constructor-injected and registered by hand in `Program.cs`. Repositories and services are `Scoped`. `IOtpService` is the one `Singleton`.
+## Dependency injection (`Program.cs`)
 
-There are no interfaces between layers beyond the `I<Name>` per class, no MediatR, no domain events. A status change calls `IForceLogoutService` explicitly from the controller that made it.
+| Lifetime | What |
+|---|---|
+| Scoped | `ApplicationDbContext`, every repository, and almost every service: `IEncryptionService`, `IDatabaseValidationService`, `IPasswordResetService`, `IStaffInvitationService`, `IMobileAuthenticationService`, `IMobileAuthHelperService`, `IUserService`, `IDeviceService`, `IWebAuthenticationService`, `IEmailService`, `IPasswordService`, `ITokenService`, `INotificationService` (`FirebaseNotificationService`), `INotificationHistoryWriter`, `IRetentionPurge`, `IInboxPublisher`, `IInboxPushSender`, `IAccessValidationService`, `IImageUploadService`, `IForceLogoutService`, `IPrincipalClaimsService`, `ICompanyScope`, `IApplicationHierarchyService`, `ICurrentActor`, `AuditSaveChangesInterceptor` |
+| Singleton | `IOtpService`, `PushQueue` (also as `IPushQueue`), and from `AddLoginProtection`: `IPasswordHashGate`, `ILoginAttemptLimiter` |
+| Hosted | `NotificationRetentionService` (daily purge), `PushQueueWorker` (sends queued pushes) |
+| Options | `SmtpOptions` ← `SmtpSettings`, `ReviewerAccountSettings` ← `ReviewerAccount`, `ImageUploadSettings`, `RefreshTokenSettings`, `WebSessionSettings` ← `WebSession`, `WebPortalSettings` ← `WebPortal` |
+| Framework | Controllers with `JsonStringEnumConverter` and `WhenWritingNull`, Swagger, `IMemoryCache`, SignalR (registered, no hub mapped), AutoMapper (this assembly), JWT bearer, authorization, health checks (`DatabaseHealthCheck`), HSTS (one year), CORS, rate limiter |
 
-## Request pipeline
+`DatabaseValidationDbContext` is **not** registered: `DatabaseValidationService` builds one per login against the company's own database.
 
-Order in `Program.cs`:
+## Start-up
 
-1. `UseRouting`
-2. `UseSwagger`, `UseSwaggerUI` - in every environment, not only Development
-3. `UseStaticFiles` - serves `wwwroot`, so uploaded images are public
-4. `UseCors` - `DevelopmentCORS` in Development, `AllowReactApp` otherwise
-5. Inline request logger - writes method, path and status code to the console
-6. `UseHttpsRedirection`
-7. `UseAuthentication` - the standard JWT bearer handler
-8. `AuthenticationMiddleware` - the custom live-status check, see [[cloudverification-api - Auth and Access Control#Per-request access check]]
-9. `UseAuthorization`
-10. `MapControllers`
+In order, before the app serves anything:
 
-Firebase is initialised once at startup, between `Build()` and the pipeline. A failure is caught and written to the console; the app still starts.
+1. A Serilog bootstrap logger writes to the console and `logs/startup-YYYYMMDD.log`, so a failure before configuration loads still leaves a trace (otherwise IIS shows only a 500.30).
+2. `AddServerSettingsFile` adds `appsettings.Server.json` (written by the deploy) as the last configuration source, so it wins over environment variables.
+3. `EnsureRequiredSecrets` stops start-up when `ConnectionStrings:DefaultConnection`, `Jwt:Key` or `SecureKey` is missing.
+4. `AddStructuredLogging` switches to the Serilog configuration from `appsettings.json`.
+5. Services are registered; the app is built.
+6. A warning is logged for every setting set both in `appsettings.Server.json` and as an environment variable.
+7. `SeedPlatformAdminAsync` invites the first admin when no staff account is `Active` ([[cloudverification-api - Services#Platform admin seeder]]).
+8. Firebase is initialised from `Firebase:ServiceAccountPath`; a failure is logged and push is off.
 
-JSON options: enums are serialised as strings, and null properties are omitted from responses.
+## Middleware pipeline
 
-## BaseController and the response envelope
+Order matters; this is the order in `Program.cs`:
 
-Every controller extends `BaseController` (`Controllers/BaseController.cs`). Actions do not build `IActionResult` or write `try`/`catch`. They wrap their body in one of:
+| # | Middleware | Why here |
+|---|---|---|
+| 1 | `CorrelationIdMiddleware` | Every later log line of the request carries `CorrelationId`; the response gets `X-Correlation-Id` |
+| 2 | `UseSerilogRequestLogging` | One summary line per request, including those rejected further down |
+| 3 | `UseExceptionHandler` | Turns an unhandled exception into a 500 envelope with the correlation id |
+| 4 | `UseHsts` (outside Development and Testing), `UseHttpsRedirection` | Plain http is redirected before anything answers, uploaded images included |
+| 5 | `UseRouting` | |
+| 6 | Swagger + Swagger UI (not in Production) | |
+| 7 | `UseStaticFiles` | Serves `wwwroot/uploads/images` publicly |
+| 8 | `UseCors` | `DevelopmentCORS` in Development, `AllowReactApp` elsewhere |
+| 9 | `UseRateLimiter` | Per-IP limit on login/password endpoints; after CORS so a browser can read the 429, before authentication so a rejected request is cheap |
+| 10 | `UseAuthentication` | JWT bearer: signature and lifetime (`ClockSkew` zero, issuer and audience not validated) |
+| 11 | `AuthenticationMiddleware` | Re-validates the token and runs `IAccessValidationService` on every request with a bearer token, except the login paths ([[cloudverification-api - Authentication#AuthenticationMiddleware]]) |
+| 12 | `UseAuthorization` | `[Authorize]` and `[Authorize(Roles = "Admin")]` |
+| 13 | `MapControllers`, `MapHealthChecks("/health")` | |
+
+## Controllers and the response envelope
+
+Every controller extends `BaseController` (`Controllers/BaseController.cs`), which has `[ApiController]` and `[Produces("application/json")]`. A typical action:
+
+```csharp
+// CompanyController
+[HttpGet("{code}")]
+public async Task<IActionResult> GetByCode(string code)
+{
+    return await ExecuteAsync(async () =>
+    {
+        _scope.EnsureCompany(code, $"Company with code '{code}' not found.");
+
+        var entity = await _companyRepository.GetByIdAsync(code);
+        if (entity == null)
+            throw new KeyNotFoundException($"Company with code '{code}' not found.");
+
+        return _mapper.Map<CompanyReadDto>(entity);
+    });
+}
+```
 
 | Helper | Use |
-| --- | --- |
-| `ExecuteAsync(async () => ...)` | Any action. Runs model validation, runs the body, wraps the result, maps exceptions |
-| `Execute(...)` | Same, synchronous |
-| `ExecutePagedAsync(query, async q => ...)` | Listing endpoints that take a `PagedQueryDto`. Adds a "Page X of Y" message |
+|---|---|
+| `ExecuteAsync(async () => …)` / `Execute(…)` | Checks `ModelState` (see below), runs the body, wraps the result in `ApiResponseDto<T>` (200, message "Request successful" unless one is passed), maps any exception |
+| `ExecutePagedAsync(query, async q => …)` | Same for a `PagedQueryDto` endpoint; the message is "Page X of Y — N total record(s)" |
+| `ApiCreated(data)` | 201 with the envelope (no action uses it today: creates answer 200) |
+| `skipValidation: true` | Skips that `ModelState` check |
 
-Both `ExecuteAsync` and `Execute` take an optional success message and `skipValidation` (used by the multipart upload actions).
-
-**Every response is an `ApiResponseDto<T>`**:
+Every controller response, success or error, is an envelope:
 
 ```json
 { "success": true, "message": "Request successful", "data": { }, "statusCode": 200 }
 ```
 
-### Error mapping
+```json
+{ "success": false, "message": "Company not found", "statusCode": 404,
+  "correlationId": "3f9c1a7e2b04", "code": "SOME_CODE" }
+```
 
-Errors are signalled by **throwing typed exceptions**. `BaseController.HandleError` maps them:
+- `data` is the endpoint's DTO, or a `PagedResponseDto<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasPreviousPage`, `hasNextPage`).
+- Null properties are left out of the JSON (`WhenWritingNull`), so `correlationId` and `code` appear on errors only, and `code` only when there is one.
+- Enums are written as strings (`"Active"`).
+- **Model validation is the exception to the envelope.** `[ApiController]` validates the request **before** the action runs, and `Program.cs` sets no `InvalidModelStateResponseFactory`, so an invalid or unbindable body gets ASP.NET's default 400 `ValidationProblemDetails` (`{ type, title, status, errors }`), before any scope check. The helpers' own `ValidateModel` (which would build "Please fill in all required fields: …" or "Validation failed: …" in the envelope) therefore never sees an invalid model. `/health` (plain text) and `POST /api/mobile/auth/logout` with an empty token (a bare `{ success, message }`) are the other responses outside the envelope.
+- **Company accounts never see database settings:** properties marked `[HiddenFromCompanyAccounts]` are removed from the JSON when the caller has a Company token (a JSON type-info modifier registered in `Program.cs`).
 
-| Exception | HTTP status | Message returned |
-| --- | --- | --- |
-| `UnauthorizedAccessException` | 401 | the exception message |
-| `KeyNotFoundException` | 404 | the exception message |
-| `ArgumentException` | 400 | the exception message |
-| `InvalidOperationException` | 400 | the exception message |
-| `DbUpdateException` | 400 | "Database update failed" |
-| anything else | 500 | "An unexpected error occurred" |
+## Errors: exceptions and status codes
 
-Notes:
+Signal an error by **throwing**; `BaseController.HandleError` maps it, logs it once and writes the error envelope. Checked in this order:
 
-- The full exception is written to the console before the response is built.
-- There is no 403 and no 409 mapping. Mobile login documents 409 in its attributes but nothing produces it.
-- Errors raised by `AuthenticationMiddleware` do not use this envelope. They return `{ "success": false, "message": "..." }` with no `data` or `statusCode`. Clients must handle both shapes.
+| Thrown | Status | `code` | Logged as |
+|---|---|---|---|
+| `ServiceUnavailableException` (a `RetryLaterException`) | 503 + `Retry-After` | its code, e.g. `SERVICE_BUSY`, `COMPANY_DATABASE_UNAVAILABLE` | Warning |
+| `TooManyRequestsException` (a `RetryLaterException`) | 429 + `Retry-After` | its code, e.g. `TOO_MANY_ATTEMPTS` | Warning |
+| The database can't be reached (`Context/DatabaseUnavailable.cs`: SqlClient pool timeout, connection/command timeout, network errors, "cannot open database") | 503 + `Retry-After: 5` | `DATABASE_UNAVAILABLE` | Error |
+| `DbUpdateException` from a unique index (SQL errors 2601/2627) | 409, message from `UniqueConstraintMessages` | — | Warning |
+| `UnauthorizedAccessException` | 401 | — | Warning |
+| `ForbiddenAccessException` | 403 | — | Warning |
+| `KeyNotFoundException` | 404 | — | Warning |
+| `ArgumentException` | 400 | — | Warning with stack |
+| `CodedBadRequestException` | 400 | its code | Warning with stack |
+| `InvalidOperationException` | 400 | — | Warning with stack |
+| Any other `DbUpdateException` | 400 "Database update failed" | — | Error |
+| Anything else | 500 "An unexpected error occurred" | — | Error |
 
-### Model validation
+Outside a controller, three other places answer errors in the same envelope:
 
-`ValidateModel` turns `ModelState` errors into one 400 message:
+- `AuthenticationMiddleware`: 401 for a bad token or a denied access check, 403 for some denials, 503 `DATABASE_UNAVAILABLE` or 500 when the access check itself fails ([[cloudverification-api - Authentication#AuthenticationMiddleware]]).
+- The rate limiter: 429 `RATE_LIMITED` ([[cloudverification-api - Services#Login protection]]).
+- The exception handler in the pipeline, for anything thrown outside a controller: 503 `DATABASE_UNAVAILABLE` when the database can't be reached, otherwise 500.
 
-- One error: that error's message.
-- All errors are "required" errors: `Please fill in all required fields: A, B`.
-- Otherwise: `Validation failed: ...` with the messages joined by `;`.
+Every error code the API sends is listed in [[cloudverification-api - Error Handling and Logging#Error codes]].
 
 ## DTOs and mapping
 
-- Each entity has a DTO folder under `Dtos/<Entity>Dtos/`, usually `CreateDto`, `ReadDto`, `UpdateDto` and a `FullDetailDto` for joined views.
-- AutoMapper profiles live in `MapperProfile/` and are registered by assembly scan.
-- Update maps skip null and empty-string members, so an update only overwrites the fields that were sent.
-- Create and update maps ignore the code and the password hash columns. The controller sets hashes itself.
-- Controllers do the mapping. Repositories take and return entities, except for the `FullDetail` queries, which return DTOs built from joins.
+- Each entity has a DTO family under `Dtos/<Entity>Dtos/`: `<Entity>CreateDto`, `<Entity>ReadDto`, `<Entity>UpdateDto`, and often `<Entity>FullDetailDto` (the record with its related rows), plus request DTOs for special actions.
+- Controllers map with AutoMapper; profiles live in `MapperProfile/` and are found by scanning this assembly only (scanning every loaded assembly breaks when SqlClient is loaded).
+- Swagger operation ids are `{Controller}_{Action}`, and the web portal generates its client from them: renaming an action is a breaking change for the web.
 
-Two `multiple` update endpoints (`PUT /api/Company/multiple`, `PUT /api/UserActivity/multiple`) take raw entities rather than DTOs, so they accept every column including password hashes.
+## Paging, search and filters
 
-## Paging, search, filter and sort
+List endpoints take `[FromQuery] PagedQueryDto` and return `PagedResponseDto<T>`:
 
-Listing endpoints take `PagedQueryDto` from the query string and return `PagedResponseDto<T>`.
+| Query parameter | Meaning |
+|---|---|
+| `page` | 1-based, at least 1 (default 1) |
+| `pageSize` | 1–1000 (default 100) |
+| `search` | Case-insensitive "contains" across the fields the repository names, OR-ed |
+| `sortBy`, `sortAscending` | Any property of the entity; unknown names fall back to the repository's default sort |
+| `Filters[0].field`, `Filters[0].op`, `Filters[0].value` | AND-ed filters on whitelisted fields. `op` is `eq` (default), `neq`, `gt`, `gte`, `lt`, `lte` or `contains` |
+| `fromDate`, `toDate` | Inclusive date range, where the repository applies one |
 
-**`PagedQueryDto`**
-
-| Field | Default | Rule |
-| --- | --- | --- |
-| `Page` | 1 | values below 1 become 1 |
-| `PageSize` | 100 | clamped to 1..1000 |
-| `Search` | none | free text |
-| `SortBy` | none | a property name, case-insensitive |
-| `SortAscending` | true | |
-| `Filters` | none | list of `{ field, op, value }` |
-| `FromDate`, `ToDate` | none | present on the DTO; the date-range helper is commented out |
-
-**`PagedResponseDto<T>`**: `items`, `page`, `pageSize`, `totalCount`, plus computed `totalPages`, `hasPreviousPage`, `hasNextPage`.
-
-The work is done by `Extensions/QueryableExtensions.cs`, chained **inside repositories only**:
+Repositories compose these with the helpers in `Extensions/QueryableExtensions.cs`, inside the repository only:
 
 ```csharp
-return await _context.Company
+// CompanySubscriptionRepository.GetPagedAsync
+return await _context.CompanySubscription
     .AsNoTracking()
-    .ApplySearch(query.Search, x => x.CompanyCode, x => x.CompanyName, x => x.CompanyEmail)
+    .InCompany(companyCode)                  // null for admins; a company token sees only its own
+    .ApplySearch(query.Search,
+        x => x.CompanySubscriptionCode, x => x.CompanyCode, x => x.ApplicationCode)
     .ApplyDynamicFilters(query.Filters, map => map.Allow(x => x.Status))
-    .ToPagedResultAsync(query, defaultSort: x => x.CreatedDateTime, cancellationToken: ct);
+    .ToPagedResultAsync(query, defaultSort: x => x.SubscriptionDate, cancellationToken: ct);
 ```
 
-- `ApplySearch` - case-insensitive `Contains` across the listed string columns, joined with OR.
-- `ApplyDynamicFilters` - AND between entries. Only columns whitelisted with `map.Allow(...)` can be filtered; an optional alias renames the public field. Operators: `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`.
-- `ToPagedResultAsync` - sorts by `SortBy` when it matches a public property, otherwise by `defaultSort`, then counts and pages. The projection overload sorts and pages on the entity first and projects after, so EF Core can translate the query.
+- `ApplyDynamicFilters` ignores fields that aren't whitelisted with `Allow`. A filter that needs a join (say, a company reached through a subscription) is read with `filters.EqValue("CompanyCode")` and applied by the repository itself.
+- Sorting and paging run on the entity before projection, so EF translates everything to SQL.
+- The comments in `PagedQueryDto` also describe `?status=active` and `?price.gt=100` forms; there is no model binder for them, so only the `Filters[i].…` form works. (The web portal spells lists out that way: `src/core/api/query-params.ts`.)
 
-Sorting accepts any public property name on the entity, not a whitelist.
+## Company scope
 
-## Codes as primary keys
+Anything that belongs to a company goes through `ICompanyScope` (`Services/CompanyScopeService/`):
 
-Entity keys are string codes such as `COMP-12` and `SESSION-340`, not integers or GUIDs. SQL Server generates them from a sequence and a default constraint. Detail in [[cloudverification-api - Data Model#Codes and sequences]].
+| Member | Admin token | Company token | Any other token |
+|---|---|---|---|
+| `CompanyCode()` | `null` (sees everything) | the token's company | throws `ForbiddenAccessException` (403) |
+| `EnsureCompany(recordCompanyCode, msg)` | passes | `KeyNotFoundException` (404) unless it is the token's company | 403 |
+| `EnsureSubscriptionAsync(subscriptionCode, msg)` | passes | 404 unless the subscription belongs to the token's company | 403 |
+| `EnsureUserAsync(userCode, msg)` | passes | 404 unless the user is a member of the token's company | 403 |
 
-`CodeGeneratorService` is the older approach (read every code, take the highest number, add one). It is still registered and still used for one case: an `Application` created without a code gets `APP-<n>`.
+Lists filter with the `.InCompany(...)` extensions (`Extensions/CompanyScopeQueryExtensions.cs`). Another company's record is answered with 404, not 403, so its existence isn't revealed. Details: [[cloudverification-api - Authentication#Company scope]].
+
+## Uniqueness and conflicts
+
+- Uniqueness lives in the database as unique indexes (`UX_*`, in `OnModelCreating`), because an "already exists?" check can't stop two simultaneous requests.
+- A violation reaches `HandleError` as a `DbUpdateException` and is answered **409** with the index's message from `Context/UniqueConstraintMessages.cs`. Add a message there for every new `UX_` index.
+- Where a duplicate is a normal race, catch it with `UniqueConstraintMessages.IsDuplicateKey` and reuse the existing row (`DeviceRepository.CreateIfMissingAsync`).
+
+## Transactions
+
+An operation that saves through several repositories must be atomic:
+
+```csharp
+await _context.InTransactionAsync(async () =>
+{
+    await _staffRepository.CreateAsync(staff);
+    await _invitationRepository.CreateAsync(invitation);
+});
+// send emails and other side effects after it returns
+```
+
+`InTransactionAsync` (`Extensions/DbContextTransactionExtensions.cs`) joins an open transaction if there is one. Every repository shares the request's `DbContext`, so all of them join it. The staff invitation is the exception that sends its email inside the transaction on purpose, so a failed email rolls the invitation back ([[cloudverification-api - Services#Staff invitations]]).
 
 ## Background work
 
-There is no hosted service or queue. Three places fire-and-forget an email with `Task.Run`: new device registered, password reset or change confirmed, user onboarded. Failures are logged as warnings and do not affect the request.
+Two hosted services run in every instance, counting from process start, so their work must be idempotent:
 
-Anything that needs the request's `DbContext` is awaited instead, because the scoped context cannot be used from another thread. The staff push for a new device is awaited for that reason.
+- `PushQueueWorker` sends queued web pushes after the request has finished.
+- `NotificationRetentionService` purges old notification history and inbox items once a day.
 
-## Time
-
-`DateTime.Now` is used throughout: server local time, not UTC. This covers session creation and expiry, device and user timestamps, OTP expiry and subscription expiry checks. The server's time zone is therefore part of the behaviour.
-
-## Logging
-
-- `ILogger<T>` in services, with structured messages.
-- `Console.WriteLine` in 17 places, including the request logger, the error handler and the password service.
-- No log sink is configured in the repo beyond the default console provider. EF Core command logging level is set in `appsettings.json`.
-
-## Conventions when adding to it
-
-To add a CRUD entity:
-
-1. Entity in `Models/`, `DbSet` in `ApplicationDbContext`.
-2. If the key is a generated code: a sequence and default constraint in SQL, and a matching `HasDefaultValueSql` in `OnModelCreating`.
-3. DTOs under `Dtos/<Entity>Dtos/` and a profile in `MapperProfile/`.
-4. `I<Entity>Repository` and `<Entity>Repository` under `Repositories/<Entity>Repository/`, with `GetPagedAsync` built from the query extensions.
-5. Controller extending `BaseController`, every action wrapped in `ExecuteAsync` or `ExecutePagedAsync`.
-6. Register the repository in `Program.cs`.
-7. Add `[Authorize]` to the controller. It is not inherited from `BaseController`.
-8. If changing or deleting the entity should end sessions, call `IForceLogoutService` from the action.
-
-Rules the code follows:
-
-- Throw typed exceptions; never return error results by hand.
-- Keep `IQueryable` composition in repositories.
-- Read claims through `IPrincipalClaimsService`, not `User.FindFirst`.
-- Tenant database credentials are encrypted before saving and decrypted only when a connection is opened or a login response is built.
+See [[cloudverification-api - Notifications]].
