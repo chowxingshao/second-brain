@@ -8,9 +8,12 @@ Each mirrored note is the source doc word for word, except that links become
 wikilinks (to other mirrored notes) or GitHub URLs (to everything else). Edit
 the repo, not the mirrored notes: the next sync overwrites them.
 """
+import posixpath
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import unquote
 
 # Per repo: which files are mirrored and where their notes go.
 REPOS = {
@@ -111,3 +114,136 @@ def list_sources(repo_key: str, checkout: Path) -> List[str]:
             if f.is_file() and note_for(repo_key, rel) is not None:
                 found.add(rel)
     return sorted(found)
+
+
+# ---------------------------------------------------------------- links
+
+FENCE = re.compile(r"^\s*(```+|~~~+)")
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+MD_LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)\)")
+CODE_SPAN = re.compile(r"(`+).+?\1")
+
+
+def _plain(text: str) -> str:
+    """Heading text as rendered: link markup reduced to its text, backticks and asterisks dropped."""
+    text = MD_LINK.sub(r"\1", text)
+    return text.replace("`", "").replace("*", "")
+
+
+def github_slug(heading_text: str) -> str:
+    """GitHub's anchor for one heading, without the duplicate suffix."""
+    text = _plain(heading_text).strip().lower()
+    text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
+    return text.replace(" ", "-")
+
+
+def obsidian_heading(heading_text: str) -> str:
+    """Heading text in the form an Obsidian [[note#heading]] link uses."""
+    text = re.sub(r"[#|^\[\]:]", " ", _plain(heading_text))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _outside_fences(markdown: str):
+    """Yield (line, in_fence) for every line."""
+    fence = None
+    for line in markdown.split("\n"):
+        m = FENCE.match(line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = marker[0] * 3
+                yield line, True
+                continue
+            if marker.startswith(fence):
+                fence = None
+                yield line, True
+                continue
+        yield line, fence is not None
+
+
+def heading_index(markdown: str) -> Dict[str, str]:
+    """Map each heading's GitHub slug (with -1, -2 suffixes for repeats) to its Obsidian heading reference."""
+    index: Dict[str, str] = {}
+    seen: Dict[str, int] = {}
+    for line, in_fence in _outside_fences(markdown):
+        if in_fence:
+            continue
+        m = HEADING.match(line)
+        if not m:
+            continue
+        slug = github_slug(m.group(2))
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        index[slug if n == 0 else f"{slug}-{n}"] = obsidian_heading(m.group(2))
+    return index
+
+
+@dataclass
+class LinkContext:
+    repo_key: str
+    source_path: str  # repo-relative path of the doc being rewritten
+    blob_base: str  # https://github.com/<org>/<repo>/blob/<commit>
+    headings: Dict[str, Dict[str, str]]  # repo-relative path -> heading_index of that doc
+    warnings: List[str] = field(default_factory=list)
+
+
+def _wikilink(name: str, heading: Optional[str], text: str, in_table: bool) -> str:
+    target = f"{name}#{heading}" if heading else name
+    if text == target or (not heading and text == name):
+        return f"[[{target}]]"
+    sep = "\\|" if in_table else "|"
+    return f"[[{target}{sep}{text}]]"
+
+
+def _rewrite_one(text: str, target: str, ctx: LinkContext, in_table: bool) -> Optional[str]:
+    """The replacement for one [text](target) link, or None to leave it as it is."""
+    if re.match(r"^(https?:|mailto:)", target, re.I):
+        return None
+    path, _, anchor = target.partition("#")
+    path = unquote(path)
+
+    if not path:  # same-note anchor
+        heading = ctx.headings.get(ctx.source_path, {}).get(anchor.lower())
+        if heading is None:
+            ctx.warnings.append(f"{ctx.source_path}: no heading for #{anchor} in itself")
+            return None
+        return _wikilink("", heading, text, in_table)
+
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(ctx.source_path), path))
+    if resolved == ".." or resolved.startswith("../") or resolved.startswith("/"):
+        ctx.warnings.append(f"{ctx.source_path}: link {target} leaves the repo")
+        return None
+
+    note = note_for(ctx.repo_key, resolved)
+    if note is None:
+        suffix = f"#{anchor}" if anchor else ""
+        return f"[{text}]({ctx.blob_base}/{resolved}{suffix})"
+
+    heading = None
+    if anchor:
+        heading = ctx.headings.get(resolved, {}).get(anchor.lower())
+        if heading is None:
+            ctx.warnings.append(f"{ctx.source_path}: no heading for #{anchor} in {resolved}")
+    return _wikilink(note[0], heading, text, in_table)
+
+
+def _rewrite_line(line: str, ctx: LinkContext) -> str:
+    spans = [m.span() for m in CODE_SPAN.finditer(line)]
+    in_table = line.lstrip().startswith("|")
+
+    def replace(m):
+        start = m.start()
+        if any(a < start < b for a, b in spans):
+            return m.group(0)
+        new = _rewrite_one(m.group(1), m.group(2), ctx, in_table)
+        return m.group(0) if new is None else new
+
+    return MD_LINK.sub(replace, line)
+
+
+def rewrite_links(markdown: str, ctx: LinkContext) -> str:
+    """Rewrite every Markdown link outside code into a wikilink or a GitHub URL."""
+    out = []
+    for line, in_fence in _outside_fences(markdown):
+        out.append(line if in_fence else _rewrite_line(line, ctx))
+    return "\n".join(out)

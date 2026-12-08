@@ -119,5 +119,100 @@ class ListSourcesTests(unittest.TestCase):
             )
 
 
+from sync_cloudverification_docs import LinkContext, github_slug, heading_index, rewrite_links  # noqa: E402
+
+API_BLOB = "https://github.com/greenstem-web/cloudverification-api/blob/abc123"
+
+
+def ctx(source="Docs/architecture.md", headings=None):
+    return LinkContext(
+        "api",
+        source,
+        API_BLOB,
+        headings or {"Docs/authentication.md": heading_index("## `AuthenticationMiddleware`\n## Web sessions\n")},
+        [],
+    )
+
+
+class SlugTests(unittest.TestCase):
+    def test_github_slug_strips_code_and_punctuation(self):
+        self.assertEqual(
+            github_slug("Staff login `POST /api/web/auth/staff/login` (`[EnableRateLimiting]`)"),
+            "staff-login-post-apiwebauthstafflogin-enableratelimiting",
+        )
+
+    def test_duplicate_headings_get_suffix(self):
+        idx = heading_index("## Notes\n## Notes\n")
+        self.assertIn("notes", idx)
+        self.assertIn("notes-1", idx)
+
+    def test_headings_in_code_fences_ignored(self):
+        self.assertEqual(heading_index("```\n# not a heading\n```\n"), {})
+
+
+class RewriteTests(unittest.TestCase):
+    def test_doc_link_with_anchor(self):
+        self.assertEqual(
+            rewrite_links("See [auth](authentication.md#authenticationmiddleware).", ctx()),
+            "See [[cloudverification-api - Authentication#AuthenticationMiddleware|auth]].",
+        )
+
+    def test_alias_dropped_when_same_as_name(self):
+        self.assertEqual(
+            rewrite_links("[cloudverification-api - Authentication](authentication.md)", ctx()),
+            "[[cloudverification-api - Authentication]]",
+        )
+
+    def test_table_row_escapes_pipe(self):
+        self.assertEqual(
+            rewrite_links("| [auth](authentication.md) | x |", ctx()),
+            "| [[cloudverification-api - Authentication\\|auth]] | x |",
+        )
+
+    def test_missing_anchor_warns(self):
+        c = ctx()
+        self.assertEqual(
+            rewrite_links("[a](authentication.md#nope)", c), "[[cloudverification-api - Authentication|a]]"
+        )
+        self.assertEqual(len(c.warnings), 1)
+
+    def test_unmirrored_file_goes_to_github(self):
+        self.assertEqual(rewrite_links("[readme](../README.md)", ctx()), f"[readme]({API_BLOB}/README.md)")
+
+    def test_plan_goes_to_github(self):
+        self.assertEqual(
+            rewrite_links("[p](superpowers/plans/2026-12-02-x.md)", ctx()),
+            f"[p]({API_BLOB}/Docs/superpowers/plans/2026-12-02-x.md)",
+        )
+
+    def test_external_unchanged(self):
+        s = "[iis](https://www.iis.net/downloads/microsoft/url-rewrite)"
+        self.assertEqual(rewrite_links(s, ctx()), s)
+
+    def test_code_untouched(self):
+        s = "```md\n[a](authentication.md)\n```\nand `[b](authentication.md)`"
+        self.assertEqual(rewrite_links(s, ctx()), s)
+
+    def test_same_note_anchor(self):
+        c = ctx(source="Docs/authentication.md")
+        self.assertEqual(rewrite_links("[up](#web-sessions)", c), "[[#Web sessions|up]]")
+
+    def test_web_rules_link_from_guide(self):
+        c = LinkContext(
+            "web",
+            "docs/forms.md",
+            "https://github.com/greenstem-web/cloudverification-web/blob/def456",
+            {"docs/rules/forms.md": {}},
+            [],
+        )
+        self.assertEqual(rewrite_links("[rules](rules/forms.md)", c), "[[cloudverification-web - Rules - Forms|rules]]")
+
+    def test_escape_repo_root_unchanged_with_warning(self):
+        c = ctx()
+        s = "[x](../../other/thing.md)"
+        self.assertEqual(rewrite_links(s, c), s)
+        self.assertEqual(len(c.warnings), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
