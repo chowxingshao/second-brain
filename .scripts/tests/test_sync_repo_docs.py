@@ -552,3 +552,36 @@ class ModulithNamesTests(unittest.TestCase):
             self.assertTrue((proj / "Research" / "plan.md").exists())
             self.assertFalse((proj / "Decisions").exists())
             self.assertTrue((proj / "modulith-backend - Releasing.md").exists())
+
+
+class FinalReviewFixTests(unittest.TestCase):
+    """Findings from the 2026-12-08 whole-change review."""
+
+    def test_convertto_securestring_literal_is_a_secret(self):
+        self.assertTrue(find_secrets("n", '$password = ConvertTo-SecureString "P@ssw0rd!" -AsPlainText -Force'))
+
+    def test_one_line_private_key_is_a_secret(self):
+        self.assertTrue(find_secrets("n", 'PrivateKeyPem="-----BEGIN PRIVATE KEY----- MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg"'))
+
+    def test_json_escaped_private_key_is_a_secret(self):
+        self.assertTrue(find_secrets("n", '"Pem": "-----BEGIN PRIVATE KEY-----\\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg"'))
+
+    def test_indented_private_key_is_a_secret(self):
+        self.assertTrue(find_secrets("n", "key: |\n  -----BEGIN PRIVATE KEY-----\n  MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg\n"))
+
+    def test_unnumbered_adr_folder_files_are_not_decision_records(self):
+        M = repo_config("modulith-backend", "repo")
+        self.assertIsNone(note_for(M, "docs/adr/README.md"))
+        self.assertIsNone(note_for(M, "docs/adr/secrets-handling-guide.md"))
+
+    def test_cleanup_keeps_mirror_copies_and_folders_outside_rule_folders(self):
+        info = {"repo": RepoInfo("https://github.com/x/modulith-backend", "abc1234def")}
+        with tempfile.TemporaryDirectory() as tmp:
+            co, proj = Path(tmp) / "co", Path(tmp) / "proj"
+            make_files(co, ["docs/releasing.md"], "# Releasing\n")
+            make_files(proj, ["Research/annotated copy.md"], "---\nstatus: mirror\n---\nmy notes\n")
+            (proj / "Chats").mkdir(parents=True)
+            r = sync(PROJECTS["modulith-backend"], {"repo": co}, info, proj, "2026-12-08")
+            self.assertEqual(r.removed, [])
+            self.assertTrue((proj / "Research" / "annotated copy.md").exists())
+            self.assertTrue((proj / "Chats").is_dir())

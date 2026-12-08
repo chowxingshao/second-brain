@@ -103,7 +103,7 @@ PROJECTS: Dict[str, Project] = {
                         Rule("docs/modules/*.md", "{repo} Module - {title}", subdir="Modules"),
                         Rule("docs/runbooks/*.md", "{repo} Runbook - {title}"),
                         Rule(
-                            "docs/adr/*.md",
+                            "docs/adr/[0-9][0-9][0-9][0-9]-*.md",
                             "{repo} ADR {number} - {title}",
                             subdir="Decisions",
                             numbered=True,
@@ -360,12 +360,13 @@ SECRET_BODY = [
     # Placeholders (<…>, {…}, $var, …), flags and a PowerShell prompt for the value are not secrets.
     re.compile(
         r"\b(?:password|pwd)\s*=\s*[\"']?"
-        r"(?!<|\{|\$|…|\.\.\.|(?:true|false|null|Read-Host|ConvertTo-SecureString)\b|Get-\w)"
+        r"(?!<|\{|\$|…|\.\.\.|(?:true|false|null|Read-Host)\b)"
         r"[^;\s\"'<>`…]{3,}",
         re.I,
     ),
-    # A key header alone is prose; a header followed by a base64 body is a key.
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[ \t]*\r?\n[A-Za-z0-9+/=]{40,}"),
+    # A key header alone is prose; a header followed by a base64 body is a key, also on one line,
+    # JSON-escaped (\n), indented or quoted.
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\n|[\s>\"'|]){1,12}[A-Za-z0-9+/=]{40,}"),
     re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
 ]
 
@@ -515,16 +516,18 @@ def sync(project: Project, checkouts: Dict[str, Path], infos: Dict[str, RepoInfo
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(new, encoding="utf-8")
 
+    # Sweep only the folders the rules write to, so a copy kept elsewhere (Research/) and hand-made folders stay.
     for repo_key in checkouts:
-        repo_dir = project_dir / project.repo(repo_key).folder
-        if not repo_dir.is_dir():
-            continue
-        for f in sorted(repo_dir.rglob("*.md")):
-            if f not in written and _frontmatter(f.read_text(encoding="utf-8")).get("status") == "mirror":
-                f.unlink()
-                result.removed.append(str(f.relative_to(project_dir)))
-        for folder in sorted((d for d in repo_dir.rglob("*") if d.is_dir()), reverse=True):
-            if not any(folder.iterdir()):
+        repo = project.repo(repo_key)
+        repo_dir = project_dir / repo.folder
+        for folder in [repo_dir] + sorted({repo_dir / r.subdir for r in repo.rules if r.subdir}):
+            if not folder.is_dir():
+                continue
+            for f in sorted(folder.glob("*.md")):
+                if f not in written and _frontmatter(f.read_text(encoding="utf-8")).get("status") == "mirror":
+                    f.unlink()
+                    result.removed.append(str(f.relative_to(project_dir)))
+            if folder != repo_dir and not any(folder.iterdir()):
                 folder.rmdir()
     return result
 
