@@ -315,7 +315,7 @@ The repo currently has `tests/GMA.Api.Tests` and `tests/GMA.ArchitectureTests`. 
 
 ## Client integration (Flutter)
 
-The Flutter app (`gma-mobile`) talks to the API over REST with Dio. React and the web portal (`gma-web`) are out of scope for this note for now.
+The Flutter app (`gma-mobile`) talks to the API over REST with Dio. The web portal (`gma-web`, React-based Next.js) is covered in [[gma-web]].
 
 ### Base and headers
 

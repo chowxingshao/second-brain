@@ -199,7 +199,7 @@ The `gma-mobile` side of this module is in [[gma-mobile Feature - Chat]].
 
 ## Status and gaps
 
-Implemented on API and mobile; web is a companion client (out of scope for this vault). Timeline:
+Implemented on API and mobile; web is a companion client, covered in [[gma-web Feature - Chat]]. Timeline:
 2026-07 created (plaintext) · 07-28 reactions, pin, mute, read receipts, push-only · 07-31 E2EE
 cutover, server search removed · 08-04 companion linking and history transfer, per-user clear ·
 08-13 device roles · 08-14 QR phone move · 08-18 QR companion linking with match code · 08-20

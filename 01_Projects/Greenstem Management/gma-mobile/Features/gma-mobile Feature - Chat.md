@@ -36,7 +36,7 @@ Slice `lib/features/chat`, the deepest slice in the app.
 
 ## Status and gaps
 
-Implemented on API and mobile; web is a companion client (out of scope for this vault). Timeline:
+Implemented on API and mobile; web is a companion client, covered in [[gma-web Feature - Chat]]. Timeline:
 
 ## Open questions
 

@@ -33,8 +33,10 @@ Browser ──same-origin──► Next.js BFF (/api/bff/*, /api/proxy/[...path]
 | Motion | `motion` v12 (Framer Motion) + `@formkit/auto-animate` + React `<ViewTransition>` for route exits |
 | Icons | `lucide-react` only |
 | Push | Firebase JS SDK v12 (FCM web push) + a service worker |
-| Chat crypto | `@privacyresearch/libsignal-protocol-typescript`, `curve25519-typescript`, WebCrypto, `hash-wasm` |
+| Chat crypto | `@privacyresearch/libsignal-protocol-typescript`, `curve25519-typescript`, WebCrypto |
 | Other | `docx-preview` (Word templates in Forms), `qrcode.react` (chat device-link QR) |
+
+`hash-wasm` is declared in `package.json` (its docs name it as the Argon2id backup KDF) but nothing in `src/` imports it.
 
 There is no test runner. Quality gates are `npm run lint` and `npx tsc --noEmit` (both run in CI) plus four `tsx` self-check scripts (`verify:e2ee`, `verify:preferences`, `verify:userpicker`, `verify:events`).
 
@@ -171,7 +173,7 @@ The `QueryClient` and `localStorage` live for the whole tab, so an identity chan
 | `NEXT_PUBLIC_MEDIA_BASE_URL` | Browser env, inlined at build | Origin that serves `/uploads/...`, without `/api/v1`. Must match the API host |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | Browser env | Web-push key; push registration is skipped without it |
 
-`resolveMediaUrl()` (`src/lib/media.ts`) prefixes the API's site-relative `/uploads/...` URLs with the media origin and passes `http(s):`, `blob:` and `data:` through. Chat attachments are the exception: they are ciphertext, fetched through the BFF and decrypted in the browser. See [[gma-web Feature - Media]].
+`resolveMediaUrl()` (`src/lib/media.ts`) prefixes the API's site-relative `/uploads/...` URLs with the media origin and passes `http(s):`, `blob:` and `data:` through. Chat attachments are the exception: they are ciphertext, fetched through the BFF and decrypted in the browser. See [[gma-web Feature - Forms]], where the media feature is documented.
 
 ## Conventions
 

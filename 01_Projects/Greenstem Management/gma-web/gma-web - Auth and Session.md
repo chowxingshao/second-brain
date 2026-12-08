@@ -128,9 +128,12 @@ On `/profile` (see [[gma-web Feature - Profile]]): change password (`POST /auth/
 `signOut()` in `src/components/layout/app-shell.tsx`, in order:
 
 1. `unregisterPush()`: `DELETE /notifications/devices?token=...` for this browser's FCM token, `deleteToken()`, remove `localStorage.gma_fcm_token`. Best effort.
-2. `POST /api/bff/logout` (ends the web session at the API, clears cookies).
-3. `queryClient.clear()` and `resetAppearance()` so the next user on this browser starts clean.
-4. `router.replace('/login')` and `router.refresh()`.
+2. Revoke this browser's chat encryption device (`crypto.revoke()`) and `resetChatCrypto()`. The chat keys stay on disk, so signing back in re-registers the same device. See [[gma-web Feature - Chat]]. Best effort.
+3. `POST /api/bff/logout` (ends the web session at the API, clears cookies).
+4. `queryClient.clear()` and `resetAppearance()` so the next user on this browser starts clean.
+5. `router.replace('/login')` and `router.refresh()`.
+
+**After a password change** the profile page runs a shorter sign-out: it calls `POST /api/bff/logout` directly and skips `signOut()`, so no push unregister, no chat-device revoke, no `queryClient.clear()` and no `resetAppearance()`. See [[gma-web Feature - Profile]].
 
 ## Roles in the UI
 

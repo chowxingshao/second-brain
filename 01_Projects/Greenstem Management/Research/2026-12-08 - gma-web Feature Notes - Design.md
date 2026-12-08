@@ -1,7 +1,7 @@
 ---
 created: 2026-12-08
 tags: [gma, gma-web, design, vault]
-status: approved
+status: done
 ---
 
 # gma-web feature notes - design
