@@ -122,7 +122,8 @@ def list_sources(repo_key: str, checkout: Path) -> List[str]:
 
 # ---------------------------------------------------------------- links
 
-FENCE = re.compile(r"^\s*(```+|~~~+)")
+FENCE = re.compile(r"^\s*(```+|~~~+)(.*)$")
+TABLE_DELIMITER = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$|^\s*\|\s*:?-+:?\s*\|\s*$")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 MD_LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)\)")
 CODE_SPAN = re.compile(r"(`+).+?\1")
@@ -148,17 +149,21 @@ def obsidian_heading(heading_text: str) -> str:
 
 
 def _outside_fences(markdown: str):
-    """Yield (line, in_fence) for every line."""
+    """Yield (line, in_fence) for every line.
+
+    A fence closes only on a line of the same character, at least as long as the opening, with nothing
+    after it (CommonMark), so a ```` fence can show a ``` fence inside it.
+    """
     fence = None
     for line in markdown.split("\n"):
         m = FENCE.match(line)
         if m:
-            marker = m.group(1)
+            marker, rest = m.group(1), m.group(2)
             if fence is None:
-                fence = marker[0] * 3
+                fence = marker
                 yield line, True
                 continue
-            if marker.startswith(fence):
+            if marker[0] == fence[0] and len(marker) >= len(fence) and not rest.strip():
                 fence = None
                 yield line, True
                 continue
@@ -210,7 +215,7 @@ def _rewrite_one(text: str, target: str, ctx: LinkContext, in_table: bool) -> Op
         heading = ctx.headings.get(ctx.source_path, {}).get(anchor.lower())
         if heading is None:
             ctx.warnings.append(f"{ctx.source_path}: no heading for #{anchor} in itself")
-            return None
+            return f"[{text}]({ctx.blob_base}/{ctx.source_path}#{anchor})"
         return _wikilink("", heading, text, in_table)
 
     resolved = posixpath.normpath(posixpath.join(posixpath.dirname(ctx.source_path), path))
@@ -233,9 +238,9 @@ def _rewrite_one(text: str, target: str, ctx: LinkContext, in_table: bool) -> Op
     return _wikilink(note[0], heading, text, in_table)
 
 
-def _rewrite_line(line: str, ctx: LinkContext) -> str:
+def _rewrite_line(line: str, ctx: LinkContext, in_table: bool) -> str:
     spans = [m.span() for m in CODE_SPAN.finditer(line)]
-    in_table = line.lstrip().startswith("|")
+    in_table = in_table or line.lstrip().startswith("|")
 
     def replace(m):
         start = m.start()
@@ -249,10 +254,28 @@ def _rewrite_line(line: str, ctx: LinkContext) -> str:
 
 def rewrite_links(markdown: str, ctx: LinkContext) -> str:
     """Rewrite every Markdown link outside code into a wikilink or a GitHub URL."""
+    lines = list(_outside_fences(markdown))
+    rows = _table_rows(lines)
     out = []
-    for line, in_fence in _outside_fences(markdown):
-        out.append(line if in_fence else _rewrite_line(line, ctx))
+    for i, (line, in_fence) in enumerate(lines):
+        out.append(line if in_fence else _rewrite_line(line, ctx, i in rows))
     return "\n".join(out)
+
+
+def _table_rows(lines) -> set:
+    """Indexes of lines in a GFM table, found by its delimiter row, so rows without a leading | count."""
+    rows = set()
+    for i in range(1, len(lines)):
+        line, in_fence = lines[i]
+        header, header_fenced = lines[i - 1]
+        if in_fence or header_fenced or "|" not in header or not TABLE_DELIMITER.match(line):
+            continue
+        rows.update((i - 1, i))
+        j = i + 1
+        while j < len(lines) and not lines[j][1] and lines[j][0].strip() and "|" in lines[j][0]:
+            rows.add(j)
+            j += 1
+    return rows
 
 
 # ---------------------------------------------------------------- sync
@@ -263,6 +286,9 @@ SECRET_BODY = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
 ]
+
+
+SECRET_KINDS = ["password assignment", "private key", "Google API key"]  # the message never quotes the match
 
 
 class SyncError(Exception):
@@ -310,10 +336,11 @@ def find_secrets(note_name: str, body: str) -> List[str]:
     reasons = []
     if SECRET_NAME.search(note_name):
         reasons.append(f"{note_name}: name contains 'secret' or 'api_key' (git-ignored)")
-    for pattern in SECRET_BODY:
+    for kind, pattern in zip(SECRET_KINDS, SECRET_BODY):
         m = pattern.search(body)
         if m:
-            reasons.append(f"{note_name}: looks like a secret near {m.group(0)[:12]!r}")
+            line = body.count("\n", 0, m.start()) + 1
+            reasons.append(f"{note_name}: looks like a {kind} on line {line} of the source doc")
     return reasons
 
 

@@ -90,7 +90,7 @@ Mirrored word for word from the repo's `docs/` by `.scripts/sync_cloudverificati
 - [[cloudverification-web - Testing]] · [[cloudverification-web - Generators]] · [[cloudverification-web - Contributing]] · [[cloudverification-web - Customization]] · [[cloudverification-web - Starting a New Project]]
 - Rules: [[cloudverification-web - Rules - Composition]] · [[cloudverification-web - Rules - Forms]] · [[cloudverification-web - Rules - Icons]] · [[cloudverification-web - Rules - Styling]]
 
-**History and plans** (in `Specs/`)
+**History and plans** (the Changelog sits with the other notes; the roadmap and specs are in `Specs/`)
 - [[cloudverification-web - Changelog]]
 - [[cloudverification-web Roadmap - Polish]] - the UI polish work, item by item
 - [[cloudverification-web Spec - 2026-11-18 Rebuild]] - the design for merging both portals into this app

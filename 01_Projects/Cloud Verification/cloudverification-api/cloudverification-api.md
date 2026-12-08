@@ -117,7 +117,7 @@ The 19 issues recorded on 2026-11-13 (old code, commit `57e3864`), re-checked ag
 
 **Leftovers**
 
-17. **Unused packages**: `BCrypt.Net-Core`, `Flurl.Http`, `JWT`, `MailKit`, `MimeKit`, `Newtonsoft.Json` and `itext.pdfhtml` are all still referenced and unused. SignalR is registered with its hub mapping commented out.
+17. **Unused packages**: `BCrypt.Net-Core`, `Flurl.Http`, `JWT`, `MailKit`, `MimeKit`, `Newtonsoft.Json` and `itext.pdfhtml` are all still referenced and unused. The only trace of iText in the code is a stray `using iText.Commons.Bouncycastle.Crypto;` at the top of `MobileAuthenticationService.cs`, which nothing uses. SignalR is registered with its hub mapping commented out.
 19. **Swagger and JWT validation.** Swagger is now off in Production only, so preprod still serves it. JWT issuer and audience are still not validated.
 
 ### Fixed in the code

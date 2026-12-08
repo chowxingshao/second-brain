@@ -119,7 +119,7 @@ class ListSourcesTests(unittest.TestCase):
             )
 
 
-from sync_cloudverification_docs import LinkContext, github_slug, heading_index, rewrite_links  # noqa: E402
+from sync_cloudverification_docs import LinkContext, _outside_fences, github_slug, heading_index, rewrite_links  # noqa: E402
 
 API_BLOB = "https://github.com/greenstem-web/cloudverification-api/blob/abc123"
 
@@ -392,3 +392,49 @@ class ReviewFixTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeferredFixTests(unittest.TestCase):
+    """Fixes from the 2026-12-08 review: long fences, pipe-less tables, missing same-note anchors, secret messages."""
+
+    def test_four_backtick_fence_holds_a_three_backtick_fence(self):
+        s = "````md\n```\n[a](authentication.md)\n```\n[b](authentication.md)\n````\nafter"
+        self.assertEqual(rewrite_links(s, ctx()), s)
+
+    def test_heading_inside_long_fence_ignored(self):
+        self.assertEqual(heading_index("````\n```\n# not a heading\n```\n````\n# Real\n"), {"real": "Real"})
+
+    def test_shorter_fence_does_not_close_longer(self):
+        lines = [in_fence for _, in_fence in _outside_fences("````\n```\nx\n````\ny")]
+        self.assertEqual(lines, [True, True, True, True, False])
+
+    def test_table_without_leading_pipe_escapes_alias(self):
+        s = "Note | Covers\n--- | ---\n[auth](authentication.md) | login"
+        self.assertEqual(
+            rewrite_links(s, ctx()).split("\n")[2],
+            "[[cloudverification-api - Authentication\\|auth]] | login",
+        )
+
+    def test_pipe_in_prose_is_not_a_table(self):
+        self.assertEqual(
+            rewrite_links("a | b and [auth](authentication.md)", ctx()),
+            "a | b and [[cloudverification-api - Authentication|auth]]",
+        )
+
+    def test_table_ends_at_blank_line(self):
+        s = "a | b\n--- | ---\nx | y\n\n[auth](authentication.md) | not a table"
+        self.assertEqual(
+            rewrite_links(s, ctx()).split("\n")[4],
+            "[[cloudverification-api - Authentication|auth]] | not a table",
+        )
+
+    def test_missing_same_note_anchor_goes_to_github(self):
+        c = ctx(source="Docs/authentication.md")
+        self.assertEqual(rewrite_links("[up](#nope)", c), f"[up]({API_BLOB}/Docs/authentication.md#nope)")
+        self.assertEqual(len(c.warnings), 1)
+
+    def test_secret_message_does_not_quote_the_secret(self):
+        reasons = find_secrets("n", "intro\nServer=db;Password=S3cr3t!;\n")
+        self.assertEqual(len(reasons), 1)
+        self.assertNotIn("S3c", reasons[0])
+        self.assertIn("line 2", reasons[0])
