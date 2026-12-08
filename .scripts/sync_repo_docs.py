@@ -52,6 +52,9 @@ class Project:
     tag: str
     repos: Tuple[Repo, ...]
 
+    def repo(self, key: str) -> Repo:
+        return next(r for r in self.repos if r.key == key)
+
 
 def _cv_repo(key: str, name: str, docs: str, extra: Tuple[Rule, ...] = ()) -> Repo:
     return Repo(
@@ -85,7 +88,7 @@ PROJECTS: Dict[str, Project] = {
 
 
 def repo_config(project_key: str, repo_key: str) -> Repo:
-    return next(r for r in PROJECTS[project_key].repos if r.key == repo_key)
+    return PROJECTS[project_key].repo(repo_key)
 
 
 ACRONYMS = {"api": "API", "iis": "IIS", "pwa": "PWA", "i18n": "i18n", "id": "ID", "github": "GitHub"}
@@ -315,8 +318,15 @@ def _table_rows(lines) -> set:
 
 SECRET_NAME = re.compile(r"secret|api_key", re.I)
 SECRET_BODY = [
-    re.compile(r"\b(?:password|pwd)\s*=\s*(?!<|\{|\$|(?:true|false|null)\b)[^;\s\"'<>`]{3,}", re.I),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    # Placeholders (<…>, {…}, $var, …), flags and a PowerShell prompt for the value are not secrets.
+    re.compile(
+        r"\b(?:password|pwd)\s*=\s*[\"']?"
+        r"(?!<|\{|\$|…|\.\.\.|(?:true|false|null|Read-Host|ConvertTo-SecureString)\b|Get-\w)"
+        r"[^;\s\"'<>`…]{3,}",
+        re.I,
+    ),
+    # A key header alone is prose; a header followed by a base64 body is a key.
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[ \t]*\r?\n[A-Za-z0-9+/=]{40,}"),
     re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
 ]
 
@@ -364,10 +374,10 @@ def doc_commit(checkout: Path, rel_path: str) -> str:
         return ""
 
 
-def find_secrets(note_name: str, body: str) -> List[str]:
+def find_secrets(note_name: str, body: str, check_name: bool = True) -> List[str]:
     """Reasons this note must not reach the vault; empty when it is clean."""
     reasons = []
-    if SECRET_NAME.search(note_name):
+    if check_name and SECRET_NAME.search(note_name):
         reasons.append(f"{note_name}: name contains 'secret' or 'api_key' (git-ignored)")
     for kind, pattern in zip(SECRET_KINDS, SECRET_BODY):
         m = pattern.search(body)
@@ -420,7 +430,7 @@ def sync(project: Project, checkouts: Dict[str, Path], infos: Dict[str, RepoInfo
     problems: List[str] = []
 
     for repo_key, checkout in checkouts.items():
-        repo = repo_config(project.key, repo_key)
+        repo = project.repo(repo_key)
         info = infos[repo_key]
         repo_name = repo.name
         if not info.url.rstrip("/").lower().endswith("/" + repo_name):
@@ -439,7 +449,7 @@ def sync(project: Project, checkouts: Dict[str, Path], infos: Dict[str, RepoInfo
             ctx = LinkContext(repo, rel, f"{doc_info.url}/blob/{doc_info.commit}", headings, [])
             body = rewrite_links(texts[rel], ctx)
             result.warnings.extend(ctx.warnings)
-            problems.extend(find_secrets(name, texts[rel]))
+            problems.extend(find_secrets(name, texts[rel], check_name=not rule_for(repo, rel).secret_word_ok))
             path = project_dir / repo.folder / subdir / f"{name}.md"
             if path.exists() and _frontmatter(path.read_text(encoding="utf-8")).get("status") != "mirror":
                 problems.append(f"{path.relative_to(project_dir)}: exists and is not a mirrored note")
@@ -467,7 +477,7 @@ def sync(project: Project, checkouts: Dict[str, Path], infos: Dict[str, RepoInfo
         path.write_text(new, encoding="utf-8")
 
     for repo_key in checkouts:
-        repo_dir = project_dir / repo_config(project.key, repo_key).folder
+        repo_dir = project_dir / project.repo(repo_key).folder
         if not repo_dir.is_dir():
             continue
         for f in sorted(repo_dir.rglob("*.md")):

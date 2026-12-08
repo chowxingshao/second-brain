@@ -433,3 +433,47 @@ class DeferredFixTests(unittest.TestCase):
         self.assertEqual(len(reasons), 1)
         self.assertNotIn("S3c", reasons[0])
         self.assertIn("line 2", reasons[0])
+
+
+from sync_repo_docs import Project, Repo, Rule  # noqa: E402
+
+
+class ModulithSecretTests(unittest.TestCase):
+    """Placeholder passwords, PowerShell prompts, prose key headers and decision-record titles (2026-12-08)."""
+
+    def test_ellipsis_placeholder_password_is_not_a_secret(self):
+        self.assertEqual(find_secrets("n", "for example `localhost:6379,password=…,ssl=true`"), [])
+
+    def test_powershell_password_from_a_command_is_not_a_secret(self):
+        self.assertEqual(find_secrets("n", "$password = Read-Host -AsSecureString"), [])
+
+    def test_powershell_password_literal_is_a_secret(self):
+        self.assertTrue(find_secrets("n", '$password = "Hunter22!"'))
+
+    def test_private_key_header_in_prose_is_not_a_secret(self):
+        self.assertEqual(find_secrets("n", "The output (`-----BEGIN PRIVATE KEY-----` ...) is the PEM"), [])
+
+    def test_private_key_with_body_is_a_secret(self):
+        pem = "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg" + "A" * 20 + "\n"
+        self.assertTrue(find_secrets("n", pem))
+
+    def test_name_check_can_be_skipped(self):
+        self.assertEqual(
+            find_secrets("modulith-backend ADR 0020 - Secrets in Cross Module Events", "", check_name=False), []
+        )
+
+    def test_secret_word_only_allowed_for_adr_rule(self):
+        adr = Rule("docs/adr/*.md", "{repo} ADR {number} - {title}", subdir="Decisions", numbered=True, secret_word_ok=True)
+        guide = Rule("docs/*.md", "{repo} - {title}")
+        project = Project("demo", "demo", "demo", (Repo("repo", "demo", "", (adr, guide)),))
+        info = {"repo": RepoInfo("https://github.com/x/demo", "abc1234def")}
+        with tempfile.TemporaryDirectory() as tmp:
+            co, proj = Path(tmp) / "co", Path(tmp) / "proj"
+            proj.mkdir()
+            make_files(co, ["docs/adr/0020-secrets-in-events.md"], "# Secrets in events\n")
+            sync(project, {"repo": co}, info, proj, "2026-12-08")
+            self.assertTrue((proj / "Decisions" / "demo ADR 0020 - Secrets in Events.md").exists())
+            make_files(co, ["docs/secrets.md"], "# Secrets\n")
+            with self.assertRaises(SyncError) as e:
+                sync(project, {"repo": co}, info, proj, "2026-12-08")
+            self.assertIn("demo - Secrets", str(e.exception))
