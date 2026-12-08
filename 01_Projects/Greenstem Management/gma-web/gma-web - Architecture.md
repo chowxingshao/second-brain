@@ -200,7 +200,7 @@ The `QueryClient` and `localStorage` live for the whole tab, so an identity chan
 
 ## Gotchas and known issues
 
-- **Docs drift.** `docs/02-architecture.md` was last reviewed 2026-07. It still lists Claims (removed), an admin chat UI (now a redirect), `0.75rem` radii and an evergreen sidebar (now "Aurora Glass", `--radius: 1rem`, violet rail). `docs/03-site-map.md` still lists Policies and says the form builder and leave entitlements are "not built"; both exist. `CLAUDE.md` says Users is Super-Admin; the nav lets Admins in.
+- **Docs drift.** `docs/02-architecture.md` was last reviewed 2026-07. It still lists Claims (removed), an admin chat UI (now a redirect), `0.75rem` radii and an evergreen sidebar (now "Aurora Glass", `--radius: 1rem`, violet rail). `docs/03-site-map.md` still lists Policies and says the form builder and leave entitlements are "not built"; both exist. `CLAUDE.md` says Users is Super-Admin; the nav lets Admins in, but the API agrees with CLAUDE.md (writes need Super-Admin); see [[gma-web Feature - Identity]]
 - **Dev harnesses are public in production.** `src/proxy.ts` lists `/dev` as public and the comment says "remove or gate it in production". They render mock data only, but they are reachable without a session on the live site.
 - **`.env.example` has an uncommented line.** `--- Production ---` lacks its `#`, and the production block below it is live, not commented out.
 - **No tests.** Only lint, typecheck and the four `verify:*` scripts.

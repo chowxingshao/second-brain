@@ -61,7 +61,7 @@ SQLite tables: `ARPickingMainTbl`, `ARPickingDetailTbl`, `SCTaggingMain`, `SCTag
 
 ### Upload
 
-`PUT /StockPick/upload` or `/StockPickReturn/upload` with the local header and every local line. Each Pick List line carries `binAllocations` (an array, empty unless the line was saved with bins; a line saved from the bin editor sends one entry per bin, even if it is only the default bin), alongside `binShelfNo` and the summed `quantity`. The backend at `f0db4dd` has no `binAllocations` property, so it ignores the split and deducts the whole quantity from `binShelfNo`; see [[Warehouse Management - Integration Gaps]]. Only on success are the local rows deleted. On failure everything stays on the phone for a retry.
+`PUT /StockPick/upload` or `/StockPickReturn/upload` with the local header and every local line. Each Pick List line carries `binAllocations` (an array, empty unless the line was saved with bins; a line saved from the bin editor sends one entry per bin, even if it is only the default bin), alongside `binShelfNo` and the summed `quantity`. The backend at `f0db4dd`, unchanged at `572bd7c`, has no `binAllocations` property, so it ignores the split and deducts the whole quantity from `binShelfNo`; see [[Warehouse Management - Integration Gaps]]. Only on success are the local rows deleted. On failure everything stays on the phone for a retry.
 
 ### Remove
 

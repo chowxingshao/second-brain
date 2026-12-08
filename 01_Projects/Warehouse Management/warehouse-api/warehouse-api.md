@@ -67,7 +67,7 @@ Found by reading the code on 2026-11-17. None was confirmed by running it. Detai
 6. Picking `batch-upload` skips the stock update and the tracker; Picking Return `batch-upload` fails with `500` after saving the first item. Neither is called by the app today.
 7. Stock Check history shows only status `P`, which nothing writes, and `take` can re-claim completed checks.
 8. Stock Take `records` never returns stock in/out rows, and stock in/out from Stock Take does not move the bin balance, unlike Stock Movement.
-9. Stock Verification upload returns no document number, and `detail-compare-by-docNo` matches document numbers partially.
+9. Stock Verification upload returns no document number, and `detail-compare-by-docNo` matches document numbers partially. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
 10. Most uploads are not transactional, so partial failures leave half-written documents; running numbers leave gaps.
 
 **Operations**

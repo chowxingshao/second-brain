@@ -82,8 +82,8 @@ The same per item, with one `SaveChanges` per item. Items before a failure stay 
 
 ## Reading back
 
-- **`history`:** `search` is a case-insensitive "contains" on document no, type, SO no, DO no, customer and supplier. `filter1` = issued by (exact). The date range filters `DocumentDate`.
-- **`detail-compare-by-docNo`:** uses `search` as a case-insensitive **contains** on all three tables and returns the first header plus every matching line and comparison row. Searching `PACKCHK0001` also matches `PACKCHK00010`, mixing lines from two verifications.
+- **`history`:** `search` is a case-insensitive "contains" on document no, type, SO no, DO no, customer and supplier. `filter1` = issued by (exact). The date range filters `DocumentDate`. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
+- **`detail-compare-by-docNo`:** uses `search` as a case-insensitive **contains** on all three tables and returns the first header plus every matching line and comparison row. Searching `PACKCHK0001` also matches `PACKCHK00010`, mixing lines from two verifications. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
 
 ## Invite by email
 
@@ -92,7 +92,7 @@ The same per item, with one `SaveChanges` per item. Items before a failure stay 
 ## Known issues
 
 1. Upload returns no document number, and its message shows the wrong one.
-2. `detail-compare-by-docNo` uses partial matching on the document number.
+2. `detail-compare-by-docNo` uses partial matching on the document number. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
 3. CHECK is ended before the verification rows are written. If the write then fails, the tracker shows CHECK complete with no verification stored.
 4. `foreach` over `scPackingDetail` and `scPackingCompare` throws on a missing list (`500`) instead of a clear `400`.
 5. N+1 queries for baskets on related documents.

@@ -68,7 +68,6 @@ All in `features/reminders/api.ts`. Keys: `['reminders','list','open'|'completed
 
 - [[gma-mobile Feature - Reminders]] opens a read-only details page for a reminder shared by someone else (`/reminders/:id`). The web has no such page: a notification for a shared reminder lands on the list, where the row shows the same facts and the checkbox.
 - The mobile checkbox is optimistic and the web's is not, so a tick can feel slower on the web.
-- [[gma-api Module - Reminders]] and [[gma-mobile Feature - Reminders]] say nothing about the web, or call it out of scope; this note now covers it.
 - Weekly repeats go out as weekday names here and as integers in Events. [[gma-mobile Feature - Events]] says mobile sends integers for events and names for reminders, so the web matches mobile on both. [[gma-api Module - Events]] and [[gma-api Module - Reminders]] do not state either format.
 
 ## Source docs

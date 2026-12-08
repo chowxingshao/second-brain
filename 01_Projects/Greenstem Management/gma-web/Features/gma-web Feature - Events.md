@@ -95,7 +95,6 @@ All in `features/events/api.ts`. Keys: `['events','list',search]`, `['events','d
 - **Possible issue:** [[gma-api Module - Events]] lets an organizer cancel one occurrence, this-and-following or all (`scope`). The web event page always cancels the whole series (`scope: 'All'`), and `SeriesScopePicker` is only used by the edit dialog. [[gma-mobile Feature - Events]] does not say whether mobile offers scoped cancel. A user who wants to skip one meeting on the web has to edit it instead, or cancel everything.
 - **Possible issue:** scoped edits on the web depend on `?occurrence=`. Editing from the list or from an event page opened without it always edits the whole series, so an organizer cannot move a single occurrence from the list. [[gma-api Module - Events]] describes the scopes without saying how a client picks the occurrence.
 - [[gma-api Module - Events]] says the list endpoint supports `sort=startsOn`, `status` and date filters. The web uses none of them: tabs and grouping run on loaded pages, like [[gma-mobile Feature - Events]], so a user with many events can see a short Upcoming tab until they load more.
-- [[gma-api Module - Events]] and [[gma-mobile Feature - Events]] both say web is out of scope or omit it; this note now covers it.
 - The API note's file limit (25 MB) has no counterpart in the web UI.
 
 ## Source docs

@@ -56,7 +56,6 @@ One hook, `useCalendar(from, to, q)` in `api.ts`: `GET /calendar?from=&to=&q=`, 
 - **Possible issue:** `/admin/calendar` says "Org-wide month view" in its code comment, but the API answers the same request with the caller's own visibility (events private to participants, other people's leave type masked). The admin page therefore shows nothing more than `/calendar`, and no menu entry leads to it. Either the page is dead weight or an admin view is missing; [[gma-api Module - Calendar]] has no admin variant and [[gma-mobile Feature - Calendar]] has no admin screen.
 - **Possible issue:** event changes do not invalidate `['calendar']` (see Data). [[gma-mobile Feature - Calendar]] says mobile refetches its year after any event or reminder change.
 - [[gma-mobile Feature - Calendar]] offers day, year and several month layouts and a quick-add sheet that opens event, reminder and leave forms. The web has only the month grid, search and a filter, and no create entry point.
-- [[gma-api Module - Calendar]] and [[gma-mobile Feature - Calendar]] both say the web is out of scope or leave it unmentioned; this note now covers it.
 - The mobile note asks whether the `meeting` source is still emitted after Meetings merged into Events. The web keeps a `meeting` alias for `event` in `sources.ts`, which suggests old saved filters only, not a live source.
 
 ## Source docs

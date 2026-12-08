@@ -63,7 +63,7 @@ What a viewer sees is decided by the API, not the page. `GET /users` redacts NRI
 
 ## Open questions
 
-- None against [[gma-api Module - Identity]]. It names colleague profiles as a reason \`GET /users\` has no admin policy and says the same fields are redacted. The \`assigneeUserId\` filter on general tickets and the \`authorId\` filter on moments both exist in gma-api.
+- None against [[gma-api Module - Identity]]. It names colleague profiles as a reason `GET /users` has no admin policy and says the same fields are redacted. The `assigneeUserId` filter on general tickets and the `authorId` filter on moments both exist in gma-api.
 - No gma-mobile note exists for this feature, so there is nothing to compare.
 
 ## Source docs

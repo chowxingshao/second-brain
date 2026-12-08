@@ -101,3 +101,7 @@ For each shared feature, add `[[gma-web Feature - <Name>]]` to the `Related:` li
 - Where `features/media` and `features/notes` belong if they turn out to be helpers rather than features.
 - Grouping or order of writing; batching notes into commits.
 - Whether a feature is small enough for a short note.
+
+## Outcome
+
+Shipped as 23 notes, not 24: Notes was folded into Moments (the code has no route of its own) and media is documented in Forms. See the 2026-12-08 entry in [[Greenstem Management#2026-12-08 - gma-web feature notes]].

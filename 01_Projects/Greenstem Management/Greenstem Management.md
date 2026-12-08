@@ -214,9 +214,10 @@ Found by reading code and docs, not by running anything. Confirm before acting.
   and readers, but the API returns the lists to every caller. See
   [[gma-web Feature - Moments]].
 - **Preferences save silently fails**: no error handling or rollback, so a
-  failed save still shows "All changes saved". After a password change the
-  shorter sign-out skips the push and chat-device clean-up. See
+  failed save still shows "All changes saved". See
   [[gma-web Feature - Profile]].
+- **Password change signs out with a shorter path**: it skips the push and
+  chat-device clean-up. See [[gma-web Feature - Profile]].
 - **Events**:
   - The event page always cancels the whole series.
   - Scoped edits need `?occurrence=`, so the list always edits the series.

@@ -139,7 +139,7 @@ On `/profile` (see [[gma-web Feature - Profile]]): change password (`POST /auth/
 
 - `CurrentUser.role` is `Super-Admin | Admin | User`. Writes (invite, change role, `?role=` filters) send `SuperAdmin | Admin | User`; `roleToWrite` / `writeToRole` in `src/lib/api/roles.ts` convert. This settles the spelling question in [[gma-api - Auth and Security]] for the web: both strings are in use, by direction.
 - `isManager(role)` (Admin or Super-Admin) unlocks the admin console and the workspace switcher.
-- Admin page access follows the nav's `minRole` table in [[gma-web - Architecture#Navigation and route roles]]. Some web gates are stricter than the API: `/admin/leave` is Super-Admin only although `Leave.CanApprove` admits Admins. Each feature note lists its own gaps.
+- Admin page access follows the nav's `minRole` table in [[gma-web - Architecture#Navigation and route roles]]. Admin gates differ from the API in both directions: some web gates are stricter (`/admin/leave` is Super-Admin only although `Leave.CanApprove` admits Admins) and some are looser (the nav admits Admins to Users, where the API requires Super-Admin). Each feature note lists its own gaps; the roll-up is in the possible issues of [[Greenstem Management]].
 
 ## Differences from mobile
 

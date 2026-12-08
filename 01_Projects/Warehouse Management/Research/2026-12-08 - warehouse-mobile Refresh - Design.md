@@ -42,3 +42,7 @@ Update from the code at `2bff1be` (or the tip of `main` when work starts, record
 - No backend note changes unless a phone change shows an API mismatch.
 - No rewrite of notes the commits did not touch.
 - Nothing built or run; written from the code, as before.
+
+## Outcome
+
+Backend `main` moved to `572bd7c` during the work, so the line saying the backend notes are current no longer holds; they were last fully checked at `f0db4dd`. See the 2026-12-08 entry in [[Warehouse Management#2026-12-08 - warehouse-mobile notes refreshed]].

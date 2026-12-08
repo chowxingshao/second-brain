@@ -80,7 +80,6 @@ All in `features/activity/api.ts`, under the key `['activity', ...]`: `feed`, `p
 - [[gma-api Module - Activity]] says an Admin may delete an entry only within the feed they can read. The web shows Delete on every entry that appears in the feed for any manager, which is the same set because the feed is already scoped. If the scope ever widened on the API side, the web would offer deletes the API refuses.
 - The `scope` value `all` that the Team view sends is not in [[gma-api Module - Activity]], which documents only `scope=mine`. It is probably ignored.
 - [[gma-mobile Feature - Activity]] has a separate bulk screen. The web puts the same flow inside the composer.
-- [[gma-api Module - Activity]] and [[gma-mobile Feature - Activity]] do not mention the web; this note now covers it.
 
 ## Source docs
 

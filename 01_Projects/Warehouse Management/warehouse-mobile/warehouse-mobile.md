@@ -12,7 +12,7 @@ Related: [[Warehouse Management]] · [[warehouse-api]] · [[Warehouse Management
 
 **Repository**: https://github.com/WeiYuanGreenStem/warehouse_application (vault name `warehouse-mobile`)
 
-Last checked against source: 2026-12-08 (mobile `2bff1be`, backend `572bd7c`), at commit `2bff1be` on `main` (2026-12-03). Written from the code. Nothing was built or run.
+Last checked against source: 2026-12-08, commit `2bff1be` on `main` (2026-12-03). Feature notes whose code did not change since `15d7a74` keep their 2026-11-17 check. Written from the code. Nothing was built or run.
 
 ## At a glance
 

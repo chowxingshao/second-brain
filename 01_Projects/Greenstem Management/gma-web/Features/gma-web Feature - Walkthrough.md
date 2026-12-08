@@ -5,7 +5,7 @@ tags: [gma, gma-web, feature]
 
 # gma-web Feature - Walkthrough
 
-The `gma-web` side of the Walkthrough module: first-run product tours that spotlight a piece of the UI and explain it. A tour starts by itself the first time a signed-in user lands on its page, and each user sees it once. It is web-only code: there is no page, no admin screen and no gma-mobile feature. It is an overlay mounted by both portal gates, and other features take part by carrying `data-tour` anchors: [[gma-web Feature - Chat]], [[gma-web Feature - Tickets]], [[gma-web Feature - Activity]], [[gma-web Feature - Leave]], [[gma-web Feature - Events]], [[gma-web Feature - Forms]], [[gma-web Feature - Calendar]], [[gma-web Feature - Reminders]], [[gma-web Feature - Notes]], [[gma-web Feature - People]], [[gma-web Feature - Profile]], [[gma-web Feature - Dashboard]], [[gma-web Feature - Attendance]], [[gma-web Feature - Public Holidays]] and [[gma-web Feature - Notifications]].
+The `gma-web` side of the Walkthrough module: first-run product tours that spotlight a piece of the UI and explain it. A tour starts by itself the first time a signed-in user lands on its page, and each user sees it once. It is web-only code: there is no page, no admin screen and no gma-mobile feature. It is an overlay mounted by both portal gates, and other features take part by carrying `data-tour` anchors: [[gma-web Feature - Chat]], [[gma-web Feature - Tickets]], [[gma-web Feature - Activity]], [[gma-web Feature - Leave]], [[gma-web Feature - Events]], [[gma-web Feature - Forms]], [[gma-web Feature - Calendar]], [[gma-web Feature - Reminders]], [[gma-web Feature - People]], [[gma-web Feature - Profile]], [[gma-web Feature - Dashboard]], [[gma-web Feature - Attendance]], [[gma-web Feature - Public Holidays]] and [[gma-web Feature - Notifications]].
 
 The backend stores only a list of finished tour ids per user. It has no module note yet; see Open questions. The two endpoints are named here from the code, not from a vault note.
 
@@ -110,7 +110,7 @@ Add `data-tour` anchors, add one `Tour` with a new versioned id in `tours/`, app
 - **Possible issue:** the web docs' archived plan puts the progress entity in the Identity module. The code lives in its own `Walkthrough` module, and [[gma-api Module - Identity]] does not list the walkthrough routes. Whoever writes the module note should treat the plan as out of date.
 - The API accepts and discards the write when the token has no `plat` claim (the app-store review account, or tokens issued before the claim), and the read then returns `null`. In the web client that makes the optimistic cache revert to empty on the next refetch, so such a session can see tours again after a reload. Not confirmed against the review account's token. [[gma-api Module - Auth]] describes that account; it does not mention walkthrough progress.
 - [[gma-mobile Feature - Profile]] and the other mobile notes do not mention product tours. The web docs say the mobile app has its own independent tours; the mobile code was not checked here.
-- `web.notes.v1` is anchored on the notes rail inside `/moments`. See [[gma-web Feature - Notes]] and [[gma-web Feature - Moments]] for where that code is documented.
+- `web.notes.v1` is anchored on the notes rail inside `/moments`; the notes code is documented in [[gma-web Feature - Moments]].
 
 ## Source docs
 
