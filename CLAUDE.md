@@ -1,7 +1,7 @@
 # Second Brain - Vault Guidelines
 
 Generated on: November 11, 2026
-Last updated: November 14, 2026
+Last updated: December 8, 2026
 Based on your preferences for: work project notes, learning and knowledge base,
 daily notes, research and writing
 
@@ -33,7 +33,8 @@ Work, Career, Finance, Family.
 
 ### Resource topics (`03_Resources/`)
 
-Flutter, Backend, React, Frontend, Full Stack, Design, Figma, Mobile Release.
+Flutter, Backend, React, Frontend, Full Stack, Design, Figma, Mobile Release,
+Computer Science.
 
 Keep these three lists current when folders are added, archived or renamed.
 
