@@ -1,7 +1,7 @@
 ---
 created: 2026-12-08
 tags: [modulith-backend, plan, vault]
-status: active
+status: done
 ---
 
 # modulith-backend documentation mirror - implementation plan

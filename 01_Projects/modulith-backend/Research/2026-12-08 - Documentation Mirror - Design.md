@@ -1,7 +1,7 @@
 ---
 created: 2026-12-08
 tags: [modulith-backend, design, vault]
-status: approved
+status: done
 ---
 
 # modulith-backend documentation mirror - design
