@@ -8,8 +8,12 @@ Each mirrored note is the source doc word for word, except that links become
 wikilinks (to other mirrored notes) or GitHub URLs (to everything else). Edit
 the repo, not the mirrored notes: the next sync overwrites them.
 """
+import argparse
 import posixpath
 import re
+import subprocess
+import sys
+from datetime import date
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -247,3 +251,184 @@ def rewrite_links(markdown: str, ctx: LinkContext) -> str:
     for line, in_fence in _outside_fences(markdown):
         out.append(line if in_fence else _rewrite_line(line, ctx))
     return "\n".join(out)
+
+
+# ---------------------------------------------------------------- sync
+
+SECRET_NAME = re.compile(r"secret|api_key", re.I)
+SECRET_BODY = [
+    re.compile(r"(?:password|pwd)\s*=\s*(?!<|\{|\$)[^;\s\"'<>]{3,}", re.I),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
+]
+
+
+class SyncError(Exception):
+    """The sync found a reason to stop before writing anything."""
+
+
+@dataclass
+class RepoInfo:
+    url: str  # https://github.com/<org>/<repo>, no .git
+    commit: str  # full SHA
+
+
+@dataclass
+class SyncResult:
+    added: List[str] = field(default_factory=list)
+    changed: List[str] = field(default_factory=list)
+    removed: List[str] = field(default_factory=list)
+    unchanged: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+
+
+def _git(checkout: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(checkout), *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def repo_info(checkout: Path) -> RepoInfo:
+    url = _git(checkout, "remote", "get-url", "origin")
+    url = re.sub(r"^git@github\.com:", "https://github.com/", url)
+    url = re.sub(r"\.git$", "", url)
+    return RepoInfo(url, _git(checkout, "rev-parse", "HEAD"))
+
+
+def find_secrets(note_name: str, body: str) -> List[str]:
+    """Reasons this note must not reach the vault; empty when it is clean."""
+    reasons = []
+    if SECRET_NAME.search(note_name):
+        reasons.append(f"{note_name}: name contains 'secret' or 'api_key' (git-ignored)")
+    for pattern in SECRET_BODY:
+        m = pattern.search(body)
+        if m:
+            reasons.append(f"{note_name}: looks like a secret near {m.group(0)[:12]!r}")
+    return reasons
+
+
+def render_note(repo_key: str, rel_path: str, body: str, info: RepoInfo, created: str, synced: str) -> str:
+    name = REPOS[repo_key]["name"]
+    source = f"{info.url}/blob/{info.commit}/{rel_path}"
+    return (
+        "---\n"
+        f"created: {created}\n"
+        f"synced: {synced}\n"
+        f"tags: [cloud-verification, {name}, mirror]\n"
+        "status: mirror\n"
+        f"source: {source}\n"
+        "---\n\n"
+        f"> [!info] Mirrored from [{rel_path}]({source}) at `{info.commit[:7]}`. "
+        f"Edit the repo, not this note; the next sync overwrites it. Back to [[{name}]].\n\n"
+        f"{body}"
+    )
+
+
+def _frontmatter(text: str) -> Dict[str, str]:
+    lines = text.split("\n")
+    if not lines or lines[0] != "---":
+        return {}
+    meta = {}
+    for line in lines[1:]:
+        if line == "---":
+            break
+        key, sep, value = line.partition(":")
+        if sep:
+            meta[key.strip()] = value.strip()
+    return meta
+
+
+def _without_synced(text: str) -> str:
+    return re.sub(r"^synced: .*\n", "", text, count=1, flags=re.M)
+
+
+def sync(checkouts: Dict[str, Path], infos: Dict[str, RepoInfo], project_dir: Path, today: str) -> SyncResult:
+    """Mirror every doc of the given checkouts into project_dir. Writes nothing if it finds a reason to stop."""
+    result = SyncResult()
+    planned = []  # (path, repo_key, rel_path, body)
+    problems: List[str] = []
+
+    for repo_key, checkout in checkouts.items():
+        info = infos[repo_key]
+        blob_base = f"{info.url}/blob/{info.commit}"
+        sources = list_sources(repo_key, checkout)
+        texts = {rel: (checkout / rel).read_text(encoding="utf-8") for rel in sources}
+        headings = {rel: heading_index(text) for rel, text in texts.items()}
+        for rel in sources:
+            name, subdir = note_for(repo_key, rel)
+            ctx = LinkContext(repo_key, rel, blob_base, headings, [])
+            body = rewrite_links(texts[rel], ctx)
+            result.warnings.extend(ctx.warnings)
+            problems.extend(find_secrets(name, texts[rel]))
+            path = project_dir / REPOS[repo_key]["name"] / subdir / f"{name}.md"
+            if path.exists() and _frontmatter(path.read_text(encoding="utf-8")).get("status") != "mirror":
+                problems.append(f"{path.relative_to(project_dir)}: exists and is not a mirrored note")
+            planned.append((path, repo_key, rel, body))
+
+    if problems:
+        raise SyncError("\n".join(problems))
+
+    written = set()
+    for path, repo_key, rel, body in planned:
+        written.add(path)
+        shown = str(path.relative_to(project_dir))
+        if path.exists():
+            old = path.read_text(encoding="utf-8")
+            created = _frontmatter(old).get("created", today)
+            new = render_note(repo_key, rel, body, infos[repo_key], created, today)
+            if _without_synced(old) == _without_synced(new):
+                result.unchanged.append(shown)
+                continue
+            result.changed.append(shown)
+        else:
+            new = render_note(repo_key, rel, body, infos[repo_key], today, today)
+            result.added.append(shown)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(new, encoding="utf-8")
+
+    for repo_key in checkouts:
+        repo_dir = project_dir / REPOS[repo_key]["name"]
+        for folder in (repo_dir, repo_dir / "Specs"):
+            if not folder.is_dir():
+                continue
+            for f in sorted(folder.glob("*.md")):
+                if f not in written and _frontmatter(f.read_text(encoding="utf-8")).get("status") == "mirror":
+                    f.unlink()
+                    result.removed.append(str(f.relative_to(project_dir)))
+    return result
+
+
+def main(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(description="Mirror the Cloud Verification repos' docs into the vault.")
+    parser.add_argument("--api", required=True, type=Path, help="checkout of cloudverification-api")
+    parser.add_argument("--web", required=True, type=Path, help="checkout of cloudverification-web")
+    args = parser.parse_args(argv)
+
+    vault = Path(__file__).resolve().parent.parent
+    project_dir = vault / "01_Projects" / "Cloud Verification"
+    checkouts = {"api": args.api.resolve(), "web": args.web.resolve()}
+    infos = {key: repo_info(co) for key, co in checkouts.items()}
+    for key, co in checkouts.items():
+        if not _git(co, "branch", "-r", "--contains", "HEAD"):
+            print(f"warning: {REPOS[key]['name']} HEAD is not pushed; its GitHub links will 404 until it is")
+
+    try:
+        result = sync(checkouts, infos, project_dir, date.today().isoformat())
+    except SyncError as e:
+        print(f"sync stopped, nothing written:\n{e}", file=sys.stderr)
+        return 1
+
+    for label, paths in (("added", result.added), ("changed", result.changed), ("removed", result.removed)):
+        for p in paths:
+            print(f"{label}: {p}")
+    for w in result.warnings:
+        print(f"warning: {w}")
+    print(
+        f"added {len(result.added)}, changed {len(result.changed)}, "
+        f"removed {len(result.removed)}, unchanged {len(result.unchanged)}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

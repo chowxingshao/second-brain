@@ -214,5 +214,110 @@ class RewriteTests(unittest.TestCase):
         self.assertEqual(len(c.warnings), 1)
 
 
+import subprocess  # noqa: E402
+
+from sync_cloudverification_docs import RepoInfo, SyncError, find_secrets, repo_info, sync  # noqa: E402
+
+INFO = RepoInfo("https://github.com/greenstem-web/cloudverification-api", "abc1234def")
+
+
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        self.co = root / "checkout"
+        self.proj = root / "project"
+        self.proj.mkdir()
+        make_files(self.co, ["Docs/authentication.md"], "# Authentication\n## Web sessions\nSee [arch](architecture.md).\n")
+        make_files(self.co, ["Docs/architecture.md"], "# Architecture\n")
+        make_files(self.co, ["CHANGELOG.md"], "# Changelog\n")
+        self.repo_dir = self.proj / "cloudverification-api"
+        self.note = self.repo_dir / "cloudverification-api - Authentication.md"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_sync(self, today="2026-12-08"):
+        return sync({"api": self.co}, {"api": INFO}, self.proj, today)
+
+    def test_first_sync_adds_notes(self):
+        r = self.run_sync()
+        self.assertEqual(len(r.added), 3)
+        text = self.note.read_text()
+        self.assertTrue(text.startswith("---\ncreated: 2026-12-08\nsynced: 2026-12-08\n"))
+        self.assertIn("status: mirror", text)
+        self.assertIn(
+            "source: https://github.com/greenstem-web/cloudverification-api/blob/abc1234def/Docs/authentication.md",
+            text,
+        )
+        self.assertIn("at `abc1234`.", text)
+        self.assertIn("[[cloudverification-api - Architecture|arch]]", text)
+        self.assertIn("Back to [[cloudverification-api]].", text)
+
+    def test_resync_next_day_unchanged_writes_nothing(self):
+        self.run_sync("2026-12-08")
+        before = self.note.read_text()
+        r = self.run_sync("2026-12-09")
+        self.assertEqual(r.changed, [])
+        self.assertEqual(len(r.unchanged), 3)
+        self.assertEqual(self.note.read_text(), before)
+
+    def test_changed_source_keeps_created_bumps_synced(self):
+        self.run_sync("2026-12-08")
+        (self.co / "Docs/authentication.md").write_text("# Authentication\nNew text.\n")
+        r = self.run_sync("2026-12-09")
+        self.assertEqual(len(r.changed), 1)
+        text = self.note.read_text()
+        self.assertIn("created: 2026-12-08", text)
+        self.assertIn("synced: 2026-12-09", text)
+        self.assertIn("New text.", text)
+
+    def test_removed_source_deletes_mirror_only(self):
+        self.run_sync()
+        (self.co / "Docs/architecture.md").unlink()
+        hand = self.repo_dir / "cloudverification-api.md"
+        hand.write_text("---\nstatus: active\n---\n# hub\n")
+        r = self.run_sync()
+        self.assertEqual(len(r.removed), 1)
+        self.assertFalse((self.repo_dir / "cloudverification-api - Architecture.md").exists())
+        self.assertTrue(hand.exists())
+
+    def test_refuses_to_overwrite_hand_written_note(self):
+        self.repo_dir.mkdir()
+        old = self.repo_dir / "cloudverification-api - Architecture.md"
+        old.write_text("---\nstatus: active\n---\nold\n")
+        with self.assertRaises(SyncError):
+            self.run_sync()
+        self.assertEqual(old.read_text(), "---\nstatus: active\n---\nold\n")
+        self.assertFalse(self.note.exists())
+
+    def test_secret_stops_sync_before_writing(self):
+        (self.co / "Docs/architecture.md").write_text("Server=x;Password=hunter22;\n")
+        with self.assertRaises(SyncError):
+            self.run_sync()
+        self.assertFalse(self.repo_dir.exists())
+
+    def test_placeholder_password_is_not_a_secret(self):
+        self.assertEqual(find_secrets("n", "Password=<your password>;"), [])
+
+    def test_secret_in_name(self):
+        self.assertTrue(find_secrets("cloudverification-api - Secrets", ""))
+
+
+class RepoInfoTests(unittest.TestCase):
+    def test_normalises_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True)
+            git("init", "-q")
+            git("remote", "add", "origin", "git@github.com:greenstem-web/x.git")
+            make_files(tmp, ["a.md"])
+            git("add", ".")
+            git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x")
+            info = repo_info(Path(tmp))
+            self.assertEqual(info.url, "https://github.com/greenstem-web/x")
+            self.assertEqual(len(info.commit), 40)
+
+
 if __name__ == "__main__":
     unittest.main()

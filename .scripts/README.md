@@ -104,3 +104,19 @@ Run these from the vault root with `pnpm`:
 - Windows users may need WSL or Git Bash
 - All paths are relative to vault root
 - Check script comments for additional requirements
+
+### Cloud Verification docs sync
+
+#### sync_cloudverification_docs.py
+
+Mirrors the `cloudverification-api` and `cloudverification-web` docs into `01_Projects/Cloud Verification/` as Obsidian notes. Each mirrored note (`status: mirror`) is the repo doc word for word, with links turned into wikilinks or GitHub URLs. Notes without `status: mirror` (the hand-written ones) are never overwritten or deleted.
+
+```bash
+# Pass the paths of your two checkouts; nothing about them is stored
+python3 .scripts/sync_cloudverification_docs.py --api <path to cloudverification-api> --web <path to cloudverification-web>
+
+# Tests
+python3 -m unittest discover -s .scripts/tests -v
+```
+
+Edit the repo, not the mirrored notes: the next sync overwrites them. The sync stops before writing anything if a doc looks like it holds a secret or a mirror would overwrite a hand-written note.
