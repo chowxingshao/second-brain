@@ -6,13 +6,13 @@ tags: [warehouse, warehouse-mobile, flutter, repo]
 
 # warehouse-mobile
 
-The Flutter handheld app warehouse operators use for picking, returns, stock checks, verification, packing checks, stock movement, stock take, stage tracking and stock and document lookups. It is a client of [[warehouse-api]], which forwards login to [[Cloud Verification]]. Claimed work is kept in SQLite so operators can keep scanning through weak Wi-Fi, then upload explicitly. It supports camera, OCR and hardware scanners, prints to Bluetooth thermal printers, and runs in English, Bahasa Melayu and Simplified Chinese. The app code is `WMA`.
+The Flutter handheld app warehouse operators use for picking, returns, stock checks, verification, packing checks, stock movement, stock take, stage tracking and stock and document lookups. It is a client of [[warehouse-api]], which forwards login to [[Cloud Verification]]. Picking can split a line across several bins when the operator turns Multiple Bin Picking on. Claimed work is kept in SQLite so operators can keep scanning through weak Wi-Fi, then upload explicitly. It supports camera, OCR and hardware scanners, prints to Bluetooth thermal printers, and runs in English, Bahasa Melayu and Simplified Chinese. The app code is `WMA`.
 
 Related: [[Warehouse Management]] · [[warehouse-api]] · [[Warehouse Management - Core Workflows]] · [[Warehouse Management - Integration Gaps]] · [[Flutter]] · [[Mobile Release]]
 
 **Repository**: https://github.com/WeiYuanGreenStem/warehouse_application (vault name `warehouse-mobile`)
 
-Last checked against source: 2026-11-17, at commit `15d7a74` on `main` (2026-11-04). Written from the code. Nothing was built or run.
+Last checked against source: 2026-12-08 (mobile `2bff1be`, backend `572bd7c`), at commit `2bff1be` on `main` (2026-12-03). Written from the code. Nothing was built or run.
 
 ## At a glance
 
@@ -21,8 +21,8 @@ Last checked against source: 2026-11-17, at commit `15d7a74` on `main` (2026-11-
 | Stack | Flutter (Dart `^3.12`), Provider, GetIt, `http`, sqflite, Firebase Messaging, ML Kit, `mobile_scanner` |
 | Version | `2.3.1+41` |
 | App id | `my.com.greenstem.warehouseApp` (Android and iOS) |
-| Code size | About 70,000 lines in `lib/`, 15 feature folders |
-| Tests | 52 files; no CI |
+| Code size | About 75,000 lines in `lib/`, 15 feature folders |
+| Tests | 68 test files; no CI |
 | Release | By hand; `isLocal` must be flipped to `false` first |
 
 ## Notes
@@ -32,9 +32,9 @@ Last checked against source: 2026-11-17, at commit `15d7a74` on `main` (2026-11-
 | [[warehouse-mobile - Architecture]] | Slices, startup, networking and token rotation, SQLite schema, storage, notifications, theming, build |
 | [[warehouse-mobile Feature - Authentication]] | Login steps, device id, app start, biometrics, password reset |
 | [[warehouse-mobile Feature - Dashboard]] | Module list and codes |
-| [[warehouse-mobile Feature - Picking and Returns]] | Claim, pick, Quick Add, reconcile, printing |
+| [[warehouse-mobile Feature - Picking and Returns]] | Claim, pick, optional multi-bin splits, Quick Add, reconcile, printing |
 | [[warehouse-mobile Feature - Stock Check]] | Issued and self-generated checks |
-| [[warehouse-mobile Feature - Stock Verification]] | Phone-built verification, grouping, compare, CHECK stage |
+| [[warehouse-mobile Feature - Stock Verification]] | Phone-built verification, one count list, optional grouping, review before upload, history, CHECK stage |
 | [[warehouse-mobile Feature - Packing Check]] | VB6-created jobs checked by scanning a checklist |
 | [[warehouse-mobile Feature - Stock Movement]] | In/out queue and history |
 | [[warehouse-mobile Feature - Stock Take]] | Counts and in/out during a count |
@@ -59,7 +59,7 @@ dart run build_runner build --delete-conflicting-outputs   # after editing a JSO
 
 ## Possible issues
 
-Found by reading the code on 2026-11-17. None was confirmed by running the app.
+Found by reading the code on 2026-11-17 and 2026-12-08. None was confirmed by running the app.
 
 1. `isLocal = true` on `main`; a release built without flipping it talks to a developer machine.
 2. Auto login never works (contract mismatch with the API), so a cold start after the access token expires needs a full login.
@@ -69,6 +69,8 @@ Found by reading the code on 2026-11-17. None was confirmed by running the app.
 6. Returns cannot be restored on another phone; there is no return `fetch-by-user`.
 7. "Upload all" fails for an empty self-generated stock check.
 8. Settings' push-notification switch and FAQs are placeholders.
+9. Multi-bin picking splits are sent on upload, but the API drops them and deducts the whole quantity from the default bin.
+10. The Stock Verification Auto Fill setting has no visible effect: `SVCompareTab` is mounted on no screen.
 
 See [[Warehouse Management - Integration Gaps]] for the cross-repo list.
 

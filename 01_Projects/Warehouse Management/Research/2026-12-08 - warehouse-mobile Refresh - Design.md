@@ -1,7 +1,7 @@
 ---
 created: 2026-12-08
 tags: [warehouse, warehouse-mobile, design, vault]
-status: approved
+status: done
 ---
 
 # warehouse-mobile refresh - design

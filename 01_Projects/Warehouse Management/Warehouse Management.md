@@ -1,6 +1,6 @@
 ---
 created: 2026-11-11
-updated: 2026-11-17
+updated: 2026-12-08
 status: active
 tags: [project, warehouse, greenstem]
 ---
@@ -24,7 +24,7 @@ Related: [[Work]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] 
 
 The vault uses short names for the two repos; the GitHub names are unchanged.
 
-**Checked against**: API `f0db4dd` (2026-11-14) and mobile `15d7a74` (2026-11-04) on 2026-11-17.
+**Checked against**: mobile `2bff1be` (2026-12-03) on 2026-12-08; the API notes were last fully checked at `f0db4dd` (2026-11-14), and `main` is now at `572bd7c`.
 
 ## Objectives
 
@@ -64,6 +64,18 @@ Not written down in either repository. Suggested: every module's upload is trans
 
 ## Progress Log
 
+### 2026-12-08 - warehouse-mobile notes refreshed
+
+- Brought the mobile notes from `15d7a74` to `2bff1be` (`main`, 2026-12-03). Written from the code; nothing built or run.
+- **Stock Verification** rewritten: one count list replaces the In Progress and Compare tabs, collapsed header card, review before upload, server-backed history, grouping that is off by default, handheld trigger scans.
+- **Picking and Returns** updated: Multiple Bin Picking splits a pick line across bins (`bin_allocations` column, local schema 12).
+- **Settings, Scanner, Architecture** updated for the new settings and structure. Packing Check, Stock Check and Authentication needed no change (only sheet padding).
+- **Integration Gaps** gains item 9: multi-bin `binAllocations` are sent on upload, but the backend at `572bd7c` drops the split and deducts the whole quantity from the default bin.
+- **Backend moved during the work:** `main` went from `f0db4dd` to `572bd7c` (3 commits: Stock Verification history lookup and reference-search fixes, plus a multiple-bin backend doc). The mobile Stock Verification note was re-verified at `572bd7c`. [[warehouse-api Module - Stock Verification]] was not refreshed; that is outside this refresh.
+- The 17 "newer" backend commits seen in the survey are on the stale `master` branch (last change 2026-05-06), not `main`. They are not a source.
+- `Auto Fill` (Stock Verification) has no visible effect: `SVCompareTab` is mounted on no screen.
+- Commits: Stock Verification, Picking and Returns, Scanner and Settings, then Architecture and Integration Gaps.
+
 ### 2026-11-17 - Notes rebuilt against latest main; repos renamed in the vault
 
 - **Decision:** the vault calls the repos `warehouse-api` and `warehouse-mobile`, at the owner's request, instead of the GitHub names `Warehouse-Application-Backend` and `warehouse_application`. Folders, note names and links were renamed. GitHub URLs keep the real names.
@@ -90,3 +102,5 @@ Not written down in either repository. Suggested: every module's upload is trans
 - [ ] Ask the API owner about tokens in logs and the `force-release` permission gap.
 - [ ] Ask the mobile owner to fix auto login and remove the `release` call.
 - [ ] Before the next release: flip `isLocal` to `false`.
+- [ ] Refresh [[warehouse-api Module - Stock Verification]] to backend `572bd7c`.
+- [ ] Backend: implement multi-bin `binAllocations` on `PUT /StockPick/upload` (see [[Warehouse Management - Integration Gaps]] item 9).

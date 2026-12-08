@@ -1,7 +1,7 @@
 ---
 created: 2026-12-08
 tags: [warehouse, warehouse-mobile, plan, vault]
-status: draft
+status: done
 ---
 
 # warehouse-mobile Refresh Implementation Plan
