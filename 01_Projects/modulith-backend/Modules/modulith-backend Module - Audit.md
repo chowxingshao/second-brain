@@ -1,289 +1,223 @@
 ---
-created: 2026-11-16
-tags: [modulith-backend, backend, dotnet, module, audit]
-status: active
+created: 2026-12-08
+synced: 2026-12-08
+tags: [modulith-backend, mirror]
+status: mirror
+source: https://github.com/jackyjiale-oss/modulith-backend/blob/c66d138935e4db0c9c06f9ff9e0d54ac39e58d3d/docs/modules/audit.md
 ---
 
-# modulith-backend Module - Audit
+> [!info] Mirrored from [docs/modules/audit.md](https://github.com/jackyjiale-oss/modulith-backend/blob/c66d138935e4db0c9c06f9ff9e0d54ac39e58d3d/docs/modules/audit.md) at `c66d138`. Edit the repo, not this note; the next sync overwrites it. Back to [[modulith-backend]].
 
-The Audit module keeps the **audit trail**: which field of which record changed, from what to what, by whom, in which session and request, and when. It exists for administrator forensics ("what did this role look like before the change", "what did this person change yesterday"). Capture happens in the building blocks: an entity opts in with `[Audited]`, an EF Core interceptor writes the change set into the **owning module's outbox** in the same save, and this module consumes it through its inbox and stores one row per changed entity. It exposes one read endpoint for holders of `audit.trails.view` (only `SuperAdmin` by default). It is not a compliance log and does not replace the Auth security log.
+# Audit module
 
-Related: [[modulith-backend]] · [[modulith-backend - Architecture]] · [[modulith-backend - Events, Outbox and Jobs]] · [[modulith-backend - Data and Persistence]] · [[modulith-backend - Auth and Security]] · [[modulith-backend Module - Auth]] · [[modulith-backend Module - Sample]] · [[modulith-backend Module - Notifications]] · [[modulith-backend - Decisions]] · [[modulith-backend - Docker and Deployment]] · [[Backend]]
+## Purpose and boundaries
 
-Last checked against source: 2026-11-16 (commit `6f94b66`)
+The Audit module keeps the **audit trail**: who changed which field of which record, when, from which session and request, with the old and new values. It exists for administrator forensics ("what did this role look like before the change", "what did this person change yesterday"). It is one project, `TemplateName.Modules.Audit`, with no `.Contracts` project: its input event lives in `Application.Common`, and it offers nothing to other modules yet.
 
-## What it does
+How a change reaches it:
 
-| Use case | Who | Where |
-| --- | --- | --- |
-| Opt an entity into the trail | Developer | `[Audited]` on the entity class (SharedKernel) |
-| Leave a property out / mask its values | Developer | `[AuditIgnore]` / `[AuditMask]` on the property |
-| Capture the audited changes of a save into the owner's outbox | System, in every module context | `AuditTrailInterceptor` + `EntityChangeExtractor` (Infrastructure.Common) |
-| Publish the change set as an integration event | System, every module's outbox dispatcher | `EntityChangesRecordedDomainEventHandler` (Infrastructure.Common) |
-| Write one trail row per changed entity, exactly once | System | `EntityChangesRecordedIntegrationEventHandler` (`Application/Trails/Record/`) |
-| List and filter the trail | `audit.trails.view` | `GET /api/v1/admin/audit/trails` |
-| Delete trails older than a window | System, daily job (off by default) | `AuditTrailsCleanupJob` |
-| Delete old inbox rows | System, daily job | `AuditInboxCleanup` (from `AddInbox<AuditDbContext>`) |
+1. An entity class marked `[Audited]` (`TemplateName.SharedKernel.Auditing`) is saved in its owning module's context.
+2. `AuditTrailInterceptor` (in every module context) adds one outbox row to that same save, holding the change set of the save.
+3. The owning module's outbox dispatcher publishes it as `EntityChangesRecordedIntegrationEvent` (`TemplateName.Application.Common.Auditing`).
+4. This module's consumer writes one `audit.AuditTrails` row per changed entity, once per change set, through its inbox.
 
-Project shape: one project, `TemplateName.Modules.Audit`, **no `.Contracts` project** (its input event lives in `Application.Common`; it offers nothing to other modules yet), no `Resources/` folder, no error codes. It references no other module and none references it.
+What it deliberately does not do:
 
-## How a change reaches the trail
+- It references **no other module** and no other module references it. Every module's outbox publishes the event; the module never reads another schema.
+- It does not record `ExecuteUpdate`, `ExecuteDelete` or raw SQL: they bypass the change tracker, so the interceptor never sees them.
+- It does not replace the Auth security log. `auth.AuthAuditLogs` keeps sign-ins, lockouts, token reuse and administrator actions with address and user agent; the trail keeps field changes, including those of Auth's entities.
+- It records nothing it stores itself: no entity of `AuditDbContext` is audited.
+- The trail holds personal data in clear text (an email, a display name); only secrets are left out or masked by the owning entity's `[AuditIgnore]` and `[AuditMask]`.
+- It is not a compliance record: no hash chain, no signed export, no tamper evidence (a database administrator can change the rows), no user-facing history view, and no tenant or impersonation column (the template has neither concept).
 
-1. A handler loads an `[Audited]` entity in its own module's `DbContext`, changes it and calls `SaveChanges`.
-2. Interceptors run in this order (registered in `ModuleDbContextExtensions`): `AuditableEntityInterceptor` (stamps), `SoftDeleteInterceptor` (turns a delete of an `ISoftDeletable` into an update of `IsDeleted`), **`AuditTrailInterceptor`**, `DomainEventsToOutboxInterceptor`.
-3. `AuditTrailInterceptor` asks `EntityChangeExtractor` for the audited changes. If there are any, it adds **one** `OutboxMessage` to the same save, holding an `EntityChangesRecordedDomainEvent` (user, session, trace id, module, changes) serialized as JSON, with a sequential GUID id. No audited change, no row.
-4. The save commits the business change and the outbox row together (ADR 0007).
-5. The owning module's outbox dispatcher (polls every 5 s by default) runs `EntityChangesRecordedDomainEventHandler`, which publishes `EntityChangesRecordedIntegrationEvent` with `Id` and `OccurredAt` taken from the outbox message. A retry republishes the same id.
-6. This module's consumer checks its inbox, adds one `AuditTrail` per change plus the inbox record, and saves once.
+Removing the module removes the trail: the event then has no consumer, each owning outbox marks its row processed, and the changes are not recorded.
 
-Consequences:
+Decisions: [[modulith-backend ADR 0030 - Audit Trail Through the Owning Modules Outbox|ADR 0030]] (the trail goes through the owning module's outbox; both logs are kept; a delete window and no archive), [[modulith-backend ADR 0007 - Per Module Outbox|ADR 0007]] and [[modulith-backend ADR 0018 - In Process Integration Events with Inbox|ADR 0018]] (the outbox and the inbox it is built on) and [[modulith-backend ADR 0028 - Retention Policy and the Inbox Window|ADR 0028]] (retention; its archive follow-up is closed by ADR 0030).
 
-- **Atomic capture.** An audited change is never saved without its record: the interceptor's own failure fails the business save.
-- **Eventually consistent read.** A trail row appears after the owner's outbox dispatches, not in the request that made the change.
-- **Late, not lost.** A failing consumer throws; the owner's outbox retries (5 s, 30 s, 2 min, 10 min, then hourly) and after `Outbox:MaxAttempts` (5) abandons the message, counted by `platform.outbox.abandoned`. Abandoned messages are never deleted, so an operator can re-queue them.
-- **Removing the module removes the trail.** Without a consumer, the publisher completes, the owner's outbox marks the row processed, and nothing is recorded.
+Code: `src/Modules/Audit/TemplateName.Modules.Audit/`. The host calls `AddAuditModule(configuration)` (after `AddInfrastructureCommon`, at any position among the modules) and maps `MapAuditEndpoints()` on the `/api/v1` group. The module has no `.Contracts` project (nothing in it is offered to other modules yet; a reader API is added with its first consumer), no `Resources/` folder and no error code. The change capture that feeds it is in the building blocks: the attributes and the change set types in [[modulith-backend Building Block - Shared Kernel#Auditing|`shared-kernel`]], the integration event in [[modulith-backend Building Block - Application Common#Auditing|`application-common`]] and the interceptor and the handler that publishes it in [[modulith-backend Building Block - Infrastructure Common#Audit trail|`infrastructure-common`]].
 
-Why the outbox and not a direct write (ADR 0030): a context may not write another module's schema, and one `SaveChanges` is one transaction in one context. Temporal tables were rejected too (old values only, no actor or session, history in the owner's schema).
+## Endpoints
 
-## Opting in: attributes
+The module has one route, `GET /api/v1/admin/audit/trails` (`Endpoints/AdminAuditTrailEndpoints.cs`, tag `Audit administration`, operation `ListAuditTrails`). It requires a signed-in caller with the permission `audit.trails.view` (ruling R13): 401 `http.401` without a valid token, 403 `http.403` without the permission. Only `SuperAdmin` holds it by default (it holds every permission that is not deprecated); `AuditPermissionSource` does not flag it `AdminDefault`, and the Auth seeder picks it up from there. Granting it to another role is a deliberate choice (see [[#Operations and known limits|Known limits]]).
 
-All three live in `TemplateName.SharedKernel.Auditing`, because a module's `Domain` may depend on nothing else.
+| Method | Route | Description | Success | Errors |
+|---|---|---|---|---|
+| `GET` | `/api/v1/admin/audit/trails` | The audit trail, cursor-paged (ADR 0010: `pageSize` 1 to 100, `cursor`, `sort` = `occurredAt`, default `-occurredAt` (newest first), `includeTotalCount`). `Id` is the unique tie-breaker, so lines written at the same instant keep their insertion order across pages. Filters, combined with AND, each left out when blank: `entityType`, `entityId` and `module` (equality, compared by the database, so with its collation: case-insensitive on a default SQL Server install), `userId`, `changeSetId`, `action` (one of the `EntityChangeAction` names, `Created`, `Updated`, `Deleted`, `SoftDeleted` or `Restored`; the validator accepts only that exact spelling, so `created` is a 400, which makes `action` the one case-sensitive filter) and `from` and `to` (ISO 8601 date or date-time, both inclusive; a value without an offset is UTC; a date alone is midnight at the start of that day; `to` not earlier than `from`). A cursor is bound to the filters it was issued for. Each item is `{ id, changeSetId, occurredAt, userId, sessionId, module, entityType, entityId, action, changes, traceId }`, where `changes` is a JSON object keyed by property name (`{"Status":{"old":"Pending","new":"Approved"}}`), not a string. A filter combination that matches nothing is an empty page (`items` `[]`, `nextCursor` null). | 200 `{ items, pageSize, nextCursor, previousCursor, totalCount? }` | 400 `validation.failed` (page size, an `action` that is not an `EntityChangeAction` name, a date that is not ISO 8601, `to` before `from`: field errors under `pageSize`, `action`, `from`, `to`), 400 `request.malformed` (`userId`, `changeSetId` or `includeTotalCount` that does not parse), 400 `pagination.invalid_sort`, `pagination.invalid_cursor`, `pagination.cursor_mismatch`; 401; 403 |
 
-| Attribute | Target | Effect |
-| --- | --- | --- |
-| `[Audited]` | Entity class | The class's changes are recorded. `Inherited = false`: a derived entity opts in on its own |
-| `[AuditIgnore]` | Property | Never written to the trail. A save that changes only ignored properties writes no change set |
-| `[AuditMask]` | Property | The change is recorded, both values are written as `"****"` (or the one side that exists). No entity uses it yet |
+The query is a Dapper read (ADR 0006) over `[audit].[AuditTrails]`: every filter value is a SQL parameter and the sort column comes from a constant. The unfiltered list reads `IX_AuditTrails_OccurredAt_Id` in order, the history of one record (`entityType` and `entityId`) seeks `IX_AuditTrails_EntityType_EntityId_OccurredAt_Id`, and `userId` uses `IX_AuditTrails_UserId_OccurredAt_Id`, each in either direction with no sort operator; `changeSetId` uses `IX_AuditTrails_ChangeSetId`. `module`, `action` and the dates are checked on the rows an index returns. There are no new error codes and no resource files: validation messages are literal, as the Auth audit log list's are, and the date parsing (`AuditTrailTimestamp`) behaves like the Auth list's because this module may not reference Auth.
 
-Opt-in, not opt-out, on purpose: a forgotten opt-out would write a secret or high-frequency noise into a table that outlives the data.
+**Known gap in the OpenAPI document.** `changes` is described as an any-JSON-value schema (`{}`, the `JsonElement` component of the OpenAPI document), not as `type: object`, because the response record carries it as a `JsonElement`. At runtime it is always a JSON object (`CK_AuditTrails_Changes_IsJson` only checks that the text is JSON, and the interceptor always writes an object); a client generated from the document should treat it as a free-form object.
 
-### Rules enforced by architecture tests (`AuditingTests`)
+**No effect on assigning `Admin`.** `audit.trails.view` is not flagged `AdminDefault`, so adding the module does not change what the `Admin` role holds and the no-escalation rule for assigning it (`auth.permission_grant_not_allowed`, [[modulith-backend Module - Auth#User administration|Auth: User administration]]) is unchanged.
+<!--#if (notifications)-->
+The Notifications permissions, which are flagged `AdminDefault`, do change it ([[modulith-backend Module - Notifications#Permissions|Notifications: Permissions]]).
+<!--#endif-->
+The seeder grants an `AdminDefault` code only to a newly created `Admin` role or in the run that first inserts it, and never takes a grant away; so a database whose seeding run inserted this code while it was still flagged would keep that `Admin` grant until an administrator removes it through `PUT /api/v1/admin/auth/roles/{id}/permissions`.
 
-- The audited entity's key is **application-generated** (`ValueGeneratedNever`, `SequentialGuid.Create`, ADR 0004), composite keys included. At runtime an `Added` entry with a temporary store key throws `InvalidOperationException` naming the type.
-- No owned or complex properties on an audited entity: only scalar EF properties are read.
-- A store-generated non-key property (`HasDefaultValue`, `HasDefaultValueSql`) must be a concurrency token, an `IAuditable` / `ISoftDeletable` column, or carry `[AuditIgnore]`. EF marks such a column `ValueGenerated.OnAdd` and the extractor skips it, so the test makes the gap deliberate.
-- **Secret-name rule:** an audited property whose name ends in `Hash`, `Secret`, `Token`, `Salt`, `Key` or `Stamp`, or is exactly `Password`, must carry `[AuditIgnore]` or `[AuditMask]`. `PasswordChangedAt` passes; `PasswordHash` fails; `Passphrase` is outside the list and needs review.
-- The set of audited entities and their ignored properties is pinned by the test.
-- Every context with an audited entity maps the outbox (`ApplyOutbox()`); an integration test asserts it for Auth and Sample. At runtime a missing mapping or a missing default schema throws `InvalidOperationException` naming the context.
+## Domain model
 
-### Audited entities today
+The module has no aggregate and raises no domain event. Its one entity, `AuditTrail` (`Domain/Trails/`), is a plain, append-only record of one changed entity in one save, like `AuthAuditLog`: `AuditTrail.Create(changeSetId, occurredAt, userId, sessionId, module, change, traceId)` copies the change set's fields and one `EntityChange`. It is not audited, and the application-generated-key rule that audited entities follow does not apply to it (its key is a `bigint` identity). What is recorded, and how, is decided by the capture in the building blocks and by the owning entities' attributes; the next section describes it.
 
-| Entity | Module | `[AuditIgnore]` | Notes |
-| --- | --- | --- | --- |
-| `LeaveRequest` | Sample | none | `IAuditable`, `ISoftDeletable`, `RowVersion` (skipped) |
-| `User` | Auth | `NormalizedEmail`, `PasswordHash`, `SecurityStamp`, `LastLoginAt`, `AccessFailedCount` | Soft-deletable. A plain sign-in changes only `LastLoginAt`, so it writes no trail |
-| `Role` | Auth | `NormalizedName` | Soft-deletable |
-| `RolePermission` | Auth | none | Composite key `RoleId=…;PermissionId=…` |
-| `UserRole` | Auth | none | Composite key |
-| `UserExternalLogin` | Auth | `LastUsedAt` | Added after ADR 0030 was written |
+## What is recorded
 
-No property anywhere uses `[AuditMask]`.
-
-## What a trail row records
+Which entities: only those whose class carries `[Audited]` (not inherited), and in them only scalar properties mapped by EF. Today these are
+<!--#if (includeSample)-->
+`LeaveRequest` (Sample) and
+<!--#endif-->
+`User`, `Role`, `RolePermission`, `UserRole` and `UserExternalLogin` (Auth); the owning module's page says which properties each ignores:
+<!--#if (includeSample)-->
+[[modulith-backend Module - Sample#Audited entities|Sample]] and
+<!--#endif-->
+[[modulith-backend Module - Auth#Audited entities|Auth]]. A module adds an entity by marking it `[Audited]` ([[modulith-backend - Coding Conventions|coding conventions]]).
 
 | Case | `Action` | `Changes` holds |
-| --- | --- | --- |
-| Entity added | `Created` | Every audited property that is not null, as `{"new": v}` |
-| Modified, `IsDeleted` false to true | `SoftDeleted` | The other audited properties that changed (usually `{}`) |
-| Modified, `IsDeleted` true to false | `Restored` | Likewise |
-| Modified, no flip | `Updated` | Only changed properties, `{"old": a, "new": b}`; to or from null is written as `null` |
-| Hard delete | `Deleted` | Every audited property that is not null, as `{"old": v}` |
+|---|---|---|
+| Entity added | `Created` | every audited property that is not null, as `{"new": value}` |
+| Entity modified, `IsDeleted` false to true | `SoftDeleted` | the other audited properties that changed (usually none, so `{}`) |
+| Entity modified, `IsDeleted` true to false | `Restored` | likewise |
+| Entity modified, no flip | `Updated` | only the audited properties whose value changed, as `{"old": a, "new": b}`; a change to or from null is written with `null` |
+| Entity deleted (a hard delete) | `Deleted` | every audited property that is not null, as `{"old": value}` |
 
-`EntityChangeAction` values are fixed numbers (`Created=0` … `Restored=4`) because the outbox stores them; the trail stores the **name**.
+```json
+{ "Name": { "new": "Reviewer" }, "Description": { "new": "Can approve leave" } }
+{ "Status": { "old": "Pending", "new": "Approved" }, "ApproverId": { "old": null, "new": "0a7c…" } }
+{ "SomeSecret": { "old": "****", "new": "****" } }
+```
 
-Value rules (`EntityChangeExtractor`):
+- **Skipped by rule, never audited:** the `IAuditable` columns (`CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`), the `ISoftDeletable` columns (`IsDeleted` is the action itself; `DeletedAt` and `DeletedBy` are stamps) and **every store-generated value**: a `RowVersion`, and also any column configured with `HasDefaultValue` or `HasDefaultValueSql`, because EF marks it `ValueGenerated.OnAdd` and its value is not known when the save starts. Such a column is **not audited**, even on an audited entity, so an architecture test requires it to carry `[AuditIgnore]` (a row version and the stamp columns excepted).
+- **`[AuditIgnore]`** leaves a property out; **`[AuditMask]`** records that it changed and writes `"****"` in place of the old and the new value (of the side that exists). A save that changes only ignored, stamp or store-generated columns writes no change set.
+- **Values** are what the database stores (the provider value), so a value converter applies: a `DateOnly` is its ISO string, an enum stored as a string shows its name (an enum with no converter is written by its name, not its number), a `DateTime` is the UTC value. A text value longer than 4,000 characters is cut and ends in `…` (the result is 4,000 characters, or 3,999 when the cut would split a surrogate pair). `byte[]` properties are written in Base64 and are **not truncated**, so give a binary column `[AuditIgnore]`.
+- **`EntityId`** is the CLR key value in invariant culture; a composite key is `Name=value;Name=value` in key-property order (`RoleId=…;PermissionId=…`). The primary-key properties themselves appear in the `Changes` of `Created` and `Deleted` rows (a `RolePermission` row holds `RoleId` and `PermissionId`), because they are audited properties like the others.
+- **An audited entity's key must be `ValueGeneratedNever()`** (an application-generated key, `SequentialGuid.Create`, ADR 0004): the key of an added entity must be known when the interceptor runs. An architecture test enforces it. Without it an `Added` entry with a temporary store key fails the save with an `InvalidOperationException` naming the type, and a key that is generated on add would be dropped from the JSON (store-generated values are skipped).
+- **One change set per save.** All audited entries of a save go into one change set; every trail row of it has the set's `ChangeSetId` and `OccurredAt`, and the order within it has no meaning. `UserId` and `SessionId` are the caller's (`ICurrentUser`) and null for background work (the outbox, the scheduler, the seeder); `TraceId` is the W3C trace id of the request or job, null without an activity; `OccurredAt` is `TimeProvider` UTC; `Module` is the owning context's default schema, such as
+  <!--#if (includeSample)-->
+  `sample` or
+  <!--#endif-->
+  `auth`.
+- **A retried save does not double-record.** If a save fails, the audit outbox row stays tracked next to the still-changed entities. The interceptor remembers it per context: a retry on the same context replaces its content, or **removes the row when nothing audited is left**, and the row is forgotten once the save succeeds. A concurrency conflict therefore leaves no trail for the change that lost.
+- **A capture that cannot be done fails the save**, so an audited change is never saved without its record: a context with audited changes but no default schema throws an `InvalidOperationException` naming the context, and so does one with audited changes but no outbox mapping (`ApplyOutbox()`; every context with an audited entity maps it, and an integration test asserts that
+  <!--#if (includeSample)-->
+  Sample's and
+  <!--#endif-->
+  Auth's do).
 
-- **Skipped always:** `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy` (`IAuditable`), `IsDeleted`, `DeletedAt`, `DeletedBy` (`ISoftDeletable`; `IsDeleted` is the action itself), and every store-generated value (`RowVersion`, default-value columns).
-- **Provider value**, so value converters apply: an enum stored as string shows its name; an enum with no converter is written by name, not number; `DateOnly`, `TimeOnly`, `TimeSpan` as ISO/invariant strings; `DateTime` normalised to UTC; `byte[]` as Base64.
-- **Text over 4,000 characters** is cut and ends in `…` (3,999 when the cut would split a surrogate pair). **`byte[]` is not truncated**, so binary columns need `[AuditIgnore]`.
-- Non-ASCII stays readable (relaxed JSON escaping), since the JSON is never put into HTML.
-- **Key properties appear in `Changes`** of `Created` and `Deleted` rows (a `RolePermission` row shows `RoleId` and `PermissionId`).
-- **`EntityId`** is the CLR key value in invariant culture; a composite key is `Name=value;Name=value` in key order.
-- **One change set per save.** Every row of a save shares `ChangeSetId` and `OccurredAt`; order within the set means nothing.
-- **Actor.** `UserId` and `SessionId` come from `ICurrentUser` and are null for background work (outbox, scheduler, seeder). The first seeder run writes the seeded roles and grants with a null user.
-- **`TraceId`** is `Activity.Current`'s W3C trace id (32 hex characters), also the `X-Trace-Id` response header; null without an activity.
-- **`Module`** is the saving context's default schema (`auth`, `sample`).
+## Error codes
 
-### A retried save does not double-record
+None. The module defines no error code and has no `Resources/` folder, which `TranslationTests` require only of a module that defines codes. A bad query is the existing `validation.failed` with field errors (the messages are literal, as the Auth audit log list's are), and the paging errors are the shared `pagination.*` codes.
 
-A failed save leaves the outbox row tracked next to the still-changed entities. The interceptor remembers the row per context (a `ConditionalWeakTable`): a retry on the same context **replaces** its content, or **drops** it when nothing audited is left, and forgets it once the save succeeds. So a concurrency conflict that loses leaves no trail for the losing change (two stale approvals of one leave request give exactly one `Updated` row).
+## Events
 
-## Data
+The module raises no events and has no outbox. It consumes one integration event, published by the outbox of every module that saves an `[Audited]` entity. The event starts as an `EntityChangesRecordedDomainEvent` (`SharedKernel/Auditing`), which `AuditTrailInterceptor` serializes into an outbox row of the owning module (no aggregate raises it); the handler `EntityChangesRecordedDomainEventHandler` (`Infrastructure.Common/Auditing`, registered once for the host) maps it to the integration event below with the outbox message's id and time. The domain event's type name is stored in outbox rows and is kept stable like a published contract: renaming it would orphan pending rows.
 
-Schema `audit`, `AuditDbContext` (also the module's `IUnitOfWork` and the host of its inbox). **No outbox table**: nothing here raises an event, and no entity here is audited. No foreign keys: rows describe other modules' entities and outlive them.
+| Event | Kind | Raised when | Handlers |
+|---|---|---|---|
+| `EntityChangesRecordedIntegrationEvent` (`Application.Common`) | Integration | An owning module's outbox dispatcher publishes the change set of one save: `Id` (the outbox message id, which is the change set id), `OccurredAt`, `UserId`, `SessionId`, `TraceId`, `Module` and one `EntityChange` per changed entity (`EntityType`, `EntityId`, `Action`, `Changes`). | `EntityChangesRecordedIntegrationEventHandler` (`Application/Trails/Record/`) |
 
-### `audit.AuditTrails` (`AuditTrail`, append-only)
+The consumer:
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `Id` | `bigint` identity | Unique tie-breaker of the sort; grows with every row |
-| `ChangeSetId` | `uniqueidentifier` | The integration event id = the owner's outbox message id; shared by every row of one save |
-| `OccurredAt` | `datetime2(3)` | UTC, millisecond precision. Read back with offset zero |
-| `UserId` | `uniqueidentifier` null | Null for background work |
-| `SessionId` | `uniqueidentifier` null | |
-| `Module` | `nvarchar(64)` | Owning schema; **cut at 64** |
-| `EntityType` | `nvarchar(128)` | CLR type name without namespace; **cut at 128** |
-| `EntityId` | `nvarchar(200)` | Key as text; **cut at 200** |
-| `Action` | `varchar(16)` | `EntityChangeAction` name |
-| `Changes` | `nvarchar(max)` | JSON object; check constraint `CK_AuditTrails_Changes_IsJson` (`ISJSON([Changes]) = 1`), so `JSON_VALUE([Changes], '$.Status.new')` works |
-| `TraceId` | `nvarchar(64)` null | **Cut at 64**; null stays null |
+1. Asks the inbox whether it has processed the event's `Id` (its consumer name is its full type name); if so, it returns.
+2. Adds one `AuditTrail` per change, with `ChangeSetId` = the event's `Id` and the event's time, user, session, module and trace id on every row, records the inbox row, and saves once, so the rows and the inbox row commit together.
+3. If that save fails on the inbox key (`Inbox<AuditDbContext>.IsDuplicate`), a delivery that raced this one wrote the rows: the pending changes are discarded and the event counts as processed.
 
-Indexes (ascending, read backwards for the other direction, `Id` last, ADR 0010):
-
-| Index | Serves |
-| --- | --- |
-| `IX_AuditTrails_OccurredAt_Id` | The unfiltered list and the retention delete |
-| `IX_AuditTrails_EntityType_EntityId_OccurredAt_Id` | History of one record |
-| `IX_AuditTrails_UserId_OccurredAt_Id` | What one person changed |
-| `IX_AuditTrails_ChangeSetId` | Everything in one save |
-
-`module`, `action` and the dates are checked on the rows an index returns.
-
-### Truncation of over-long keys (2026-10-29)
-
-`AuditTrail.Create` cuts `Module`, `EntityType`, `EntityId` (commit `67e0475`, PR #14) and `TraceId` (commit `5d12796`, PR #15) to their column limits. The cut value ends in `…` and is exactly the limit, or one less when the cut would split a surrogate pair.
-
-Why: an over-long value used to fail the consumer's save, so the owner's outbox retried the **whole change set** and then abandoned it, losing the trail of every other change in that save. The interceptor's own trace id is always 32 hex characters, so the `TraceId` cut guards against other publishers of the public integration event.
-
-Cost: two keys sharing their first 199 characters get the same `EntityId`, so "history of this record" can mix them. Keep audited keys at 200 characters or fewer.
-
-### `audit.InboxMessages`
-
-Building-block inbox: `MessageId`, `Consumer nvarchar(400)`, `ProcessedAt datetime2(3)`. Primary key `(MessageId, Consumer)`, index on `ProcessedAt`. The consumer name is the handler's full type name.
-
-Migration: `20261028065409_CreateAuditSchema` (schema plus both tables).
-
-## API
-
-Base: `/api/v1`. One route, tag `Audit administration`, operation `ListAuditTrails`.
-
-| Method | Route | Who | Purpose |
-| --- | --- | --- | --- |
-| GET | `/admin/audit/trails` | `audit.trails.view` (401 without a valid token, 403 without the permission) | Cursor-paged, filtered list of trail rows |
-
-### Query parameters
-
-| Parameter | Type | Rule |
-| --- | --- | --- |
-| `entityType` | string | Equality, database collation (case-insensitive on a default SQL Server). Blank = no filter |
-| `entityId` | string | Same |
-| `module` | string | Same |
-| `userId` | GUID | Equality. Unparseable gives `request.malformed` |
-| `changeSetId` | GUID | Equality |
-| `action` | string | Exactly `Created`, `Updated`, `Deleted`, `SoftDeleted` or `Restored` (ordinal; `created` is a 400). The only case-sensitive filter |
-| `from`, `to` | string | Inclusive. ISO 8601 date (`2026-10-09`, midnight) or date-time with minutes, seconds or fractions; an offset converts to UTC, no offset means UTC (never server time). `to` must not be earlier than `from` |
-| `pageSize` | int | 1 to 100, default 20 |
-| `cursor` | string | Opaque; bound to the filters through a filter hash |
-| `sort` | string | Only `occurredAt`; default `-occurredAt` (newest first). `Id` is the hidden tie-breaker |
-| `includeTotalCount` | bool | Adds `totalCount` (a second `COUNT_BIG` query) |
-
-All filters combine with AND. A combination that matches nothing returns an empty page.
-
-Response 200: `{ items, pageSize, nextCursor, previousCursor, totalCount? }`, each item `{ id, changeSetId, occurredAt, userId, sessionId, module, entityType, entityId, action, changes, traceId }`. `changes` is a JSON **object**, not a string.
-
-The query is a Dapper read over `[audit].[AuditTrails]`; every filter value is a parameter and the sort column comes from a constant. `action` is sent as an ANSI parameter to match the `varchar` column, dates as `datetime2`.
-
-### Errors
-
-The module defines **no error codes** and no resource files.
-
-| Code | HTTP | When |
-| --- | --- | --- |
-| `validation.failed` | 400 | `pageSize` out of range; `action` not an exact action name; `from` / `to` not ISO 8601; `to` before `from`. Field errors under `pageSize`, `action`, `from`, `to`. Messages are literal English |
-| `request.malformed` | 400 | `userId`, `changeSetId` or `includeTotalCount` does not parse |
-| `pagination.invalid_sort` | 400 | `sort` names anything but `occurredAt` |
-| `pagination.invalid_cursor` | 400 | Cursor cannot be decoded |
-| `pagination.cursor_mismatch` | 400 | Cursor replayed with different filters |
-| `http.401` | 401 | No valid token |
-| `http.403` | 403 | Signed in without `audit.trails.view` |
-
-## Permissions
-
-| Code | Declared by | Default holders | Meaning |
-| --- | --- | --- | --- |
-| `audit.trails.view` | `AuditPermissionSource` (`AdminDefault: false`) | `SuperAdmin` only (holds every permission) | Read every audited property of every module |
-
-- The Auth seeder collects every `IPermissionSource`, so Audit never references Auth.
-- **The permission reads across modules.** Its holder sees every audited property of every module regardless of that module's own read permissions. `Admin` holds no Sample permission, yet would read every leave request's `Reason` through the trail. Marking an entity `[Audited]` widens what holders see.
-- The first design flagged it `AdminDefault: true`; the final review changed it. A database seeded while it was still flagged keeps the `Admin` grant (the seeder never removes grants) until an administrator removes it.
-- Granting it to `Admin` is a deliberate act through `PUT /api/v1/admin/auth/roles/{id}/permissions`. Because it is not `AdminDefault`, it does not affect the no-escalation rule for assigning `Admin`.
+Any other failure is thrown, so the publishing module's outbox retries the message on its schedule and, after `Outbox:MaxAttempts`, abandons it and counts it (ADR 0007, ADR 0028): the trail is late, not lost. A change set with many changes is one save with no cap, so a bulk operation produces one large set. Registration order among the modules does not matter: the consumer is found by event type.
 
 ## Configuration
 
-| Key | Type | Default | Validation | Meaning |
-| --- | --- | --- | --- | --- |
-| `Audit:Retention:Trails` | `TimeSpan?` | not set (off); absent from `appsettings.json` | On start: not negative | Keep trails this long after `OccurredAt`. Null or `00:00:00` turns the cleanup off |
-| `Retention:BatchSize` | int | `1000` | 1 to 10000 | Rows per delete statement (shared) |
-| `Jobs:MaxBatchesPerRun` | int | `100` | 1 to 10000 | Batches per run (shared), so at most 100,000 trail rows per daily run by default |
-| `Retention:Inbox` | `TimeSpan` | `7.00:00:00` | Must outlast the outbox retry span | Inbox row retention (shared) |
-| `Jobs:AuditTrailsCleanup:Enabled` / `:Interval` | bool / `TimeSpan` | `true` / `1.00:00:00` | Interval `00:00:01` to `365.00:00:00` | Turn off or reschedule the trail job on an instance |
-| `Jobs:AuditInboxCleanup:Enabled` / `:Interval` | bool / `TimeSpan` | `true` / daily | as above | The inbox cleanup |
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `Audit:Retention:Trails` | `TimeSpan?` | `null` (off) | How long a trail is kept after its `OccurredAt`. A trail goes only when it is strictly older than this; `null` or zero turns the cleanup off, and a negative value is refused when the host starts. |
 
-Env var form: `Audit__Retention__Trails=365.00:00:00`.
+The default is off (ADR 0028): the template ships no archive, so deleting a trail would lose it, and `appsettings.json` carries no `Audit` key: like every other retention key, it is not listed there (`appsettings.json` holds none), and this page is where its default and meaning are. An operator who sets a window accepts that older trails are gone; one who must archive them does so from the database (`audit.AuditTrails`) before they pass the window. The batch size and the batches per run are the shared `Retention:BatchSize` and `Jobs:MaxBatchesPerRun` settings. The inbox rows follow the shared `Retention:Inbox` setting.
+
+## Data
+
+Schema `audit`, owned by `AuditDbContext` (`Infrastructure/Persistence/`), which is also the module's `IUnitOfWork` and the host of its inbox (`ApplyInbox()`). There is **no outbox** table: nothing in this module raises a domain event. Writes go through `IAuditTrailRepository` and `IInbox` (`Application/Abstractions/`). The rows have no foreign keys: they describe other modules' entities and outlive them. Timestamps are `datetime2(3)` holding UTC (`ApplyDefaultConventions`); `OccurredAt` comes back with offset zero.
+
+| Table | Purpose | Indexes |
+|---|---|---|
+| `audit.AuditTrails` | One row per changed entity per save (`AuditTrail`), append-only. `Id bigint identity` (the unique tie-breaker of the sort), `ChangeSetId uniqueidentifier` (the integration event id, shared by every row of one save), `OccurredAt datetime2(3)`, `UserId` and `SessionId` (`uniqueidentifier`, null for background work), `Module nvarchar(64)` (the owning context's schema), `EntityType nvarchar(128)` (the CLR type name without namespace), `EntityId nvarchar(200)` (the key as text; a composite key is `Name=value;Name=value`), `Action varchar(16)` (the `EntityChangeAction` name: `Created`, `Updated`, `Deleted`, `SoftDeleted`, `Restored`), `Changes nvarchar(max)` (a JSON object keyed by property name, checked by `CK_AuditTrails_Changes_IsJson`: `ISJSON([Changes]) = 1`, so it can be queried with `JSON_VALUE`), `TraceId nvarchar(64)` (null without an activity). | `PK_AuditTrails` (`Id`); ascending, read backwards for the other direction, `Id` last (ADR 0010): `IX_AuditTrails_EntityType_EntityId_OccurredAt_Id` (history of one record), `IX_AuditTrails_UserId_OccurredAt_Id` (what one person changed), `IX_AuditTrails_ChangeSetId` (everything in one save), `IX_AuditTrails_OccurredAt_Id` (the unfiltered list and a time-based delete) |
+| `audit.InboxMessages` | Which consumer has processed which integration event (`InboxMessage`, a building block): `MessageId`, `Consumer nvarchar(400)`, `ProcessedAt`. The daily job `AuditInboxCleanup` (registered by `AddInbox<AuditDbContext>()`) deletes rows processed more than `Retention:Inbox` ago. | `PK_InboxMessages` (`MessageId`, `Consumer`), `IX_InboxMessages_ProcessedAt` (the cleanup) |
+| `audit.__EFMigrationsHistory` | Applied migrations of this module. | none |
+
+Migrations (`Infrastructure/Persistence/Migrations/`), in order:
+
+1. `CreateAuditSchema`: creates the schema and the two tables above.
 
 ## Background processing
 
-| Job | Interval | Does |
-| --- | --- | --- |
-| `AuditTrailsCleanup` (`AuditTrailsCleanupJob`, a `BatchedCleanupJob`) | Daily | `DELETE TOP (@Batch) FROM [audit].[AuditTrails] WHERE OccurredAt < @Cutoff;` in bounded batches, cutoff = now − `Audit:Retention:Trails`. Strictly older only. Does nothing while the retention is null or zero (the default). A backlog drains over later runs |
-| `AuditInboxCleanup` | Daily | Deletes inbox rows processed more than `Retention:Inbox` ago |
+The module runs no hosted service of its own. Its consumer runs when an owning module's outbox dispatcher publishes a change set. `AddInbox<AuditDbContext>()` registers the recurring job `AuditInboxCleanup` (daily), which deletes inbox rows older than `Retention:Inbox`.
 
-No hosted service of its own: the consumer runs inside the owning module's outbox dispatcher.
-
-Retention decision (ADR 0030 D3): a delete window only, off by default, **no archive**. An operator who must keep trails longer copies them out of `audit.AuditTrails` before the window (scheduled copy, partition switch or backup), or adds an archive job behind `IRecurringJob`.
+`AddRetention` registers the recurring job `AuditTrailsCleanup` (daily, `AuditTrailsCleanupJob`, a `BatchedCleanupJob`). Each run deletes in bounded batches, `DELETE TOP (@Batch) FROM [audit].[AuditTrails] WHERE OccurredAt < @Cutoff;`, where the cutoff is now minus `Audit:Retention:Trails`; the `(OccurredAt, Id)` index serves the predicate. It does nothing while the retention is `null` or zero, which is the default, and a backlog larger than one run drains over the following runs.
 
 ## Observability
 
-- Readiness check `audit` (tag `ready`, part of `/health/ready`): `AuditDbContext` can reach the database.
-- No meter and no log messages of its own. A failing consumer shows up in the **owning** module's outbox logs and `platform.outbox.abandoned{context}`; a missing trail is an owner `OutboxMessages` row with `ProcessedAt` null and `Error` set.
+The readiness check `audit` (tag `ready`, part of `/health/ready`) checks that `AuditDbContext` can reach the database. The module has no meter and no log messages of its own; a failed consumer surfaces in the publishing module's outbox logs and its `platform.outbox.abandoned` gauge.
 
-## Audit trail vs the Auth security log
+## Testing
 
-| | Audit trail | Auth security log |
-| --- | --- | --- |
-| Table | `audit.AuditTrails` | `auth.AuthAuditLogs` |
-| Records | Field changes of `[Audited]` entities in any module, old and new values | Security events: sign-ins, lockouts, refresh-token reuse, administrator actions, with IP address and user agent, no field values |
-| Written by | Any module's save, via its outbox | The Auth module directly |
-| Route | `GET /api/v1/admin/audit/trails` | `GET /api/v1/admin/auth/audit-logs` |
-| Permission | `audit.trails.view`, **not** `AdminDefault` (SuperAdmin only) | `auth.audit.view`, `AdminDefault` (Admin holds it) |
-| Retention key | `Audit:Retention:Trails` (off) | `Auth:Retention:AuditLogs` (empty: kept) |
+- Integration tests, `tests/TemplateName.IntegrationTests/Audit/`: `AuditPersistenceTests` checks the migrated schema (tables, column types, the `ISJSON` check refusing text that is not JSON, the four indexes by column list), that `audit.trails.view` is seeded and held by `SuperAdmin` only (`Admin` does not hold it), and the `audit` readiness check. `AuditConsumerTests` publishes change sets through the host's `IIntegrationEventPublisher`: one row per change with the event's id, time, user, session, module and trace id; a duplicate delivery writing the rows once; a change set whose module, entity type, entity id and trace id are longer than their columns being written cut, with its inbox record; and a delivery that races past the inbox check being dropped as processed. `AuditTrailEndpointTests` calls the route through the host with rows inserted through `AuditDbContext`: 401 and 403 without the permission, each filter alone and combined, an empty page for a combination that matches nothing, `changes` as a JSON object, the default and ascending order, ties on `OccurredAt` kept in `Id` order across pages forward and backward, `includeTotalCount`, a cursor replayed with another filter answering `pagination.cursor_mismatch`, the validation errors (`to` before `from` under `errors.to`), and, on 60,000 seeded rows, the plans SQL Server cached for the unfiltered list and the history of one record (`SqlExecutionPlan.OfCachedStatementAsync`): the expected index and no sort operator.
+<!--#if (notifications && includeSample && files)-->
+  The OpenAPI snapshot holds the route (ADR 0011).
+<!--#endif-->
+- `AuditTrailsCleanupJobTests` runs the job: registered daily under its name, a trail strictly older than the cutoff deleted and one exactly at it kept, a backlog larger than one batch drained over several runs, `null` and zero deleting nothing (and the host's own configuration keeping everything), and the plan of the job's statement on 200,000 seeded rows seeking `IX_AuditTrails_OccurredAt_Id` without scanning the table.
+- Unit tests, `tests/TemplateName.UnitTests/Audit/`: `AuditTrailTests` covers the cut of `Module`, `EntityType`, `EntityId` and `TraceId` at their limits (a missing `TraceId` stays missing) (a value at the limit is kept whole, a longer one ends in `…`, a surrogate pair at the cut is dropped whole). `AuditRetentionOptionsTests` covers the `null` default, a negative value refused on start, and zero and `null` accepted. `ListAuditTrailsQueryValidatorTests` covers the page size, the exact `action` names, ISO 8601 dates (UTC without an offset) and the `to` not earlier than `from` rule.
+- `AuditTrailEndToEndTests` (integration, the real host and database, outbox dispatch included) follows real changes into the trail:
+  <!--#if (includeSample)-->
+  submitting and approving a leave request writes two change sets (`Created`, then `Updated` with `Status` Pending to Approved) with the caller's user and session id and a trace id; soft-deleting one writes `SoftDeleted`;
+  <!--#endif-->
+  changing a role's permissions writes `Created` and `Deleted` `RolePermission` rows with composite ids; deleting a role writes `SoftDeleted` for it and, in the same change set, one `Deleted` row per grant, next to the earlier `Created` trails; suspending a user writes the `Status` change and no secret, no `RowVersion`; a sign-in that saves only `LastLoginAt` writes no audit row; the seeder's first run writes trails with a null user and session and a later run that changes nothing audited writes none;
+  <!--#if (includeSample)-->
+  two stale approvals of one leave request leave exactly one `Updated` trail (the lost save records nothing);
+  <!--#endif-->
+  and every context with an audited entity maps the outbox.
+- The capture itself is tested with the building blocks: unit tests of `EntityChangeExtractor`, `AuditTrailInterceptor`, the domain event handler and `OutboxEventTypes`, and the integration tests of the interceptor against SQL Server (same-save outbox row, no row for ignored-only changes, a retried save recording once or not at all, dispatch to the integration event with the outbox message id); see [[modulith-backend Building Block - Infrastructure Common#Tests|infrastructure-common]]. Because every audited save now adds an outbox row, integration tests that count or take a module's own outbox rows leave the audit rows out with `AuditOutboxFilter`; the tests that scan the outbox for secrets do not, so they prove no secret reaches an audit row either.
+- Architecture tests (`AuditingTests`): the audited entities are exactly
+  <!--#if (includeSample)-->
+  `LeaveRequest` (Sample),
+  <!--#endif-->
+  `User`, `Role`, `RolePermission`, `UserRole` and `UserExternalLogin`, with exactly the ignored properties of [[modulith-backend Module - Auth#Audited entities|Auth]] and only `User.PhoneNumber` masked, and each is mapped by a module context; every audited entity has an application-generated key (composite keys included) and no owned or complex property; a store-generated non-key property (`HasDefaultValue`, `HasDefaultValueSql`) is a concurrency token, an `IAuditable` or `ISoftDeletable` column or `[AuditIgnore]` (checked on the module models, and on a test model with two default-value columns to show the rule fails); an audited property whose name ends in `Hash`, `Secret`, `Token`, `Salt`, `Key` or `Stamp`, or is `Password`, carries `[AuditIgnore]` or `[AuditMask]` (so `PasswordChangedAt` passes and `PasswordHash` does not; a name outside the list, such as `Passphrase`, is for review); the attributes and change types are declared in `SharedKernel`; and this module references no other module and none references it. The module is in `Assemblies.Modules`, so the layering, boundary, naming and documentation rules apply to it.
 
-ADR 0030 D2 keeps both: they answer different questions, and moving Auth's log would break its events, endpoint and retention. Details of the security log: [[modulith-backend Module - Auth]].
+## Operations and known limits
 
-## Gotchas
+**Failure modes.**
 
-- **Raw statements are invisible.** `ExecuteUpdate`, `ExecuteDelete` and raw SQL bypass the change tracker. In Auth that covers the atomic failed-sign-in counter, the token-consuming statements and every cleanup delete. The security log covers the first two.
-- **Disconnected updates record nothing.** `context.Update(detached)` or `Attach` + mark modified gives original = current, so no difference is seen. Load the entity, then change it.
-- **Untracked database cascades are not recorded.** Today every audited principal is soft-deleted or loaded with its dependents, so grants and role links are recorded.
-- **Bulk saves make one large change set with no cap**: one big outbox row, one big consumer save.
-- **Personal data in clear text.** Emails and display names are kept, by design (D6); only secrets are ignored or masked. With retention off they are kept forever. The permission and the retention window are the only controls.
-- **No tamper evidence.** No hash chain or signed export; anyone with database rights can change rows. Not a compliance record. No tenant or impersonation column.
-- **Integration tests that count outbox rows** must filter audit rows with `AuditOutboxFilter`; tests that scan the outbox for secrets deliberately do not, so they also prove no secret reaches an audit row.
-- **The domain event's type name is stored in outbox rows.** Renaming `EntityChangesRecordedDomainEvent` orphans pending rows.
-- **OpenAPI shows `changes` as `{}`** (any JSON), not `type: object`, because the response carries a `JsonElement`. Generated clients should treat it as a free-form object.
-- **Filters follow the database collation.** `entityType`, `entityId`, `module` are case-insensitive on a default install; a case-sensitive collation changes that.
+| Situation | What happens |
+|---|---|
+| The consumer cannot save (the database is down) | The exception reaches the owning module's outbox dispatcher, which retries on its schedule; after `Outbox:MaxAttempts` the message is abandoned and counted by `platform.outbox.abandoned{context}`. Trails are late, not lost, until an operator acts on the dead letter. |
+| Two deliveries of one change set race | The second save fails on the inbox key and is dropped as processed (ADR 0018). |
+| The Audit module is not registered | The integration event has no handler, the publisher completes, the owner's outbox row is marked processed, and the changes are **not recorded**. Removing the module removes the trail. |
+| An abandoned message older than the outbox retention | The outbox job never deletes an abandoned message (ADR 0028), so an operator can still put it back in the queue. |
+| The capture cannot build a change set (a temporary key, a missing outbox mapping or default schema) | The business save fails with an `InvalidOperationException` naming the type or the context; found by the architecture and integration tests, not in production. |
 
-## Doc vs code
+**Operating it.**
 
-Code wins. Checked `docs/modules/audit.md`, ADR 0030 and the 2026-10-28 design spec against `src/`.
+- **Retention and archive.** `Audit:Retention:Trails` is off by default, so trails are kept for ever; the template ships no archive (ADR 0030). An operator who sets a window loses what passes it, so one who must keep trails longer copies them from `audit.AuditTrails` first (a scheduled copy before the window, a partition switch, or a backup). A deployment that wants an archive job adds one behind `IRecurringJob` ([[modulith-backend ADR 0026 - Recurring Jobs on Our Own Scheduler|ADR 0026]]).
+- **Personal data.** The trail holds emails and display names in clear text, so the permission `audit.trails.view` and the retention window are its controls. Hand the permission out like any administrator power (only `SuperAdmin` has it by default), and set a retention that matches the data protection policy of the deployment.
+- **The permission reads across modules.** A holder of `audit.trails.view` reads every audited property of every module, whatever that module's own read permissions say.
+  <!--#if (includeSample)-->
+  The `Admin` role holds no Sample permission, yet it reads every leave request's `Reason` through the trail.
+  <!--#endif-->
+  Marking an entity `[Audited]` therefore widens what the holders see; this is why only `SuperAdmin` holds the permission by default and `Admin` does not. Granting it to another role is a deliberate choice, made knowing that its holders read every audited property of every module regardless of that module's own read permissions. A deployment that wants `Admin` to have it grants it through the role administration (`PUT /api/v1/admin/auth/roles/{id}/permissions`); the seeder never adds a default again once the code exists.
+- **Querying by hand.** `Changes` is checked with `ISJSON`, so `JSON_VALUE([Changes], '$.Status.new')` works on `audit.AuditTrails`.
+- **Dead letters.** A trail that never arrives is an abandoned message in the owning module's outbox (`Error` holds the last exception), not a row here: look at `platform.outbox.abandoned` and the owner's `OutboxMessages` with `ProcessedAt` null.
 
-- **ADR 0030 and the design spec list five audited entities** (`LeaveRequest`, `User`, `Role`, `RolePermission`, `UserRole`). Code has six: `UserExternalLogin` (with `LastUsedAt` ignored) was added later. `docs/modules/audit.md` is current.
-- **The design spec's D-table and section 6 differ on `AdminDefault`**: the spec text originally flagged it; code has `AdminDefault: false`, as the spec's own later note and ADR 0030 say.
-- **`docs/services/api.md`** names only `NotificationsInboxCleanup` as an inbox cleanup job; Audit registers `AuditInboxCleanup` too.
-- **Why `Audit` is absent from `appsettings.json`**: `docs/modules/audit.md` says no retention key is listed there by convention; `docs/services/api.md` says it is because JSON cannot express an empty `TimeSpan?` with a comment. Either way, the key is absent and the default is off.
-- Everything else checked (route, permission code, filters, page size 1 to 100 default 20, column lengths, indexes, check constraint, job SQL and interval, the 4,000-character cut) matches.
+**Known limits.**
 
-## Open questions
+- **Raw statements are not audited.** `ExecuteUpdate`, `ExecuteDelete` and raw SQL bypass the change tracker. In Auth these are the atomic failed-sign-in count, the statements that consume a token and every cleanup delete; the Auth security log covers the first two. A sign-in changes only the ignored `LastLoginAt` (and, with an external login, that login's ignored `LastUsedAt`), so it writes no trail either (`auth.login_succeeded` and `auth.external_login_succeeded` are in the security log).
+- **A disconnected update records nothing.** `context.Update(detached)`, or `Attach` followed by marking a property modified, gives the entry an original value equal to its current one, so the extractor sees no difference and writes no change set. Load the entity and change it instead, as every handler does.
+- **A database cascade the context does not track is not recorded.** When the database deletes dependent rows by a cascade and the context has not loaded them, no entry exists for them and no `Deleted` trail is written. Every audited principal today is soft-deleted (`User`,
+  <!--#if (includeSample)-->
+  `LeaveRequest`,
+  <!--#endif-->
+  `Role`) or loaded with its dependents (a role's grants and a user's roles), so each removed `RolePermission` and `UserRole` is recorded, and so is an unlinked `UserExternalLogin` (removed from the collection of the loaded user).
+- **No tamper evidence and no user-facing history** (section above); the rows can be changed by anyone with database rights.
+- **A bulk operation produces one large change set.** All audited entries of a save are one event with one entry per entity and **no cap**, so a save that changes very many audited entities writes a large outbox row, and the consumer writes it in one save.
+- **A long value is cut.** Text values over 4,000 characters are cut (see above); `byte[]` values are not, so binary columns need `[AuditIgnore]`. `EntityType`, `EntityId`, `Module` and `TraceId` are cut to their columns (128, 200, 64 and 64 characters) in `AuditTrail.Create`, by the same rule: the result ends in `…` and is exactly the limit, or one character less when the cut would split a surrogate pair. Without the cut, a value longer than its column would make the consumer's save fail, and the whole change set would be retried and abandoned. The cost is that two keys sharing their first 199 characters have the same `EntityId` here, so "the history of this record" can mix them; give an audited entity a key of at most 200 characters.
+- **Only scalar properties of audited entities are read.** An owned or complex type fails the architecture test; a column with a default value (`HasDefaultValue`, `HasDefaultValueSql`) is skipped as store-generated. `AuditingTests` fails the build for such a column on an audited entity unless it is the key, a concurrency token (`RowVersion`), an `IAuditable` or `ISoftDeletable` column or marked `[AuditIgnore]`, so the gap is always deliberate.
+- **The OpenAPI schema of `changes` is `{}`**, not `type: object` (see [[#Endpoints|Endpoints]]).
+- **Filters follow the database collation:** `entityType`, `entityId` and `module` are case-insensitive on a default SQL Server install; only `action` is case-sensitive.
+- **No reader API for other modules.** The module has no `.Contracts` project; one is added with its first consumer.
 
-- Will a real project need an archive before turning retention on? The template ships none; under a data-protection policy, "keep forever" (the default) may itself be a problem for personal data.
-- Should the trail gain a tenant or impersonation column? ADR 0030 defers it until the template has those concepts.
-- Who will be the first consumer of a reader API (a `.Contracts` project), for example a per-record history view in a front end?
-- `[AuditMask]` has no real user yet. Which future entity (a stored API key?) will be the first?
-- Should Audit trails for entities in the [[gma-api]] style of project follow the same opt-in rule, or should some modules audit everything?
+## Changelog
 
-## Source
-
-- Module: [src/Modules/Audit/TemplateName.Modules.Audit/](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/AuditModule.cs) · [AuditTrail.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Domain/Trails/AuditTrail.cs) · [AuditTrailConfiguration.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Infrastructure/Persistence/AuditTrailConfiguration.cs) · [AdminAuditTrailEndpoints.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Endpoints/AdminAuditTrailEndpoints.cs) · [ListAuditTrailsQueryHandler.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Application/Trails/List/ListAuditTrailsQueryHandler.cs) · [ListAuditTrailsQueryValidator.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Application/Trails/List/ListAuditTrailsQueryValidator.cs) · [EntityChangesRecordedIntegrationEventHandler.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Application/Trails/Record/EntityChangesRecordedIntegrationEventHandler.cs) · [AuditPermissionSource.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Application/AuditPermissionSource.cs) · [AuditTrailsCleanupJob.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Infrastructure/Retention/AuditTrailsCleanupJob.cs) · [AuditRetentionOptions.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Infrastructure/Retention/AuditRetentionOptions.cs) · [CreateAuditSchema migration](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Audit/TemplateName.Modules.Audit/Infrastructure/Persistence/Migrations/20261028065409_CreateAuditSchema.cs)
-- Building blocks: [SharedKernel/Auditing/](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/BuildingBlocks/TemplateName.SharedKernel/Auditing/AuditedAttribute.cs) · [EntityChangesRecordedIntegrationEvent.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/BuildingBlocks/TemplateName.Application.Common/Auditing/EntityChangesRecordedIntegrationEvent.cs) · [AuditTrailInterceptor.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/BuildingBlocks/TemplateName.Infrastructure.Common/Auditing/AuditTrailInterceptor.cs) · [EntityChangeExtractor.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/BuildingBlocks/TemplateName.Infrastructure.Common/Auditing/EntityChangeExtractor.cs) · [EntityChangesRecordedDomainEventHandler.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/BuildingBlocks/TemplateName.Infrastructure.Common/Auditing/EntityChangesRecordedDomainEventHandler.cs) · [ModuleDbContextExtensions.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/BuildingBlocks/TemplateName.Infrastructure.Common/Persistence/ModuleDbContextExtensions.cs) (interceptor order)
-- Docs: [docs/modules/audit.md](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/modules/audit.md) · [ADR 0030](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/adr/0030-audit-trail-through-the-owning-modules-outbox.md) · [design spec 2026-10-28](https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/superpowers/specs/2026-10-28-audit-module-design.md)
-- Commits: [67e0475](https://github.com/jackyjiale-oss/modulith-backend/commit/67e0475) (cut over-long keys) · [5d12796](https://github.com/jackyjiale-oss/modulith-backend/commit/5d12796) (cut over-long trace id)
+Changes to this module are the [[modulith-backend - Changelog]] entries with scope `audit` (release-please prints them as **audit:**). To list them from git: `git log --oneline -E --grep='^[a-z]+\(audit\)!?:'`.

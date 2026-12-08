@@ -1,452 +1,689 @@
 ---
-created: 2026-11-16
-tags: [modulith-backend, backend, dotnet, module, notifications]
-status: active
+created: 2026-12-08
+synced: 2026-12-08
+tags: [modulith-backend, mirror]
+status: mirror
+source: https://github.com/jackyjiale-oss/modulith-backend/blob/904de544c2193654cdf0e16c921fa99303f39fa8/docs/modules/notifications.md
 ---
 
-# modulith-backend Module - Notifications
+> [!info] Mirrored from [docs/modules/notifications.md](https://github.com/jackyjiale-oss/modulith-backend/blob/904de544c2193654cdf0e16c921fa99303f39fa8/docs/modules/notifications.md) at `904de54`. Edit the repo, not this note; the next sync overwrites it. Back to [[modulith-backend]].
 
-The Notifications module sends every message the template produces. It consumes integration events (today only Auth's ten), turns each into a stored `Notification` with one `Delivery` per channel, and a background worker renders and sends them: **email** over SMTP (MailKit) and **in-app** (an inbox row plus a live SignalR push). It owns the code-defined catalog of notification types (12, all Auth security notices), the Scriban templates in `en`, `ms` and `zh-Hans`, per-type channel preferences, quiet hours, the inbox API, hub tickets, the `/hubs/notifications` hub and an admin view of deliveries with a retry. Auth sends no mail itself. Nothing in the module acts on its own initiative: no event, no notification.
+# Notifications module
 
-Related: [[modulith-backend]] · [[modulith-backend - Architecture]] · [[modulith-backend - Events, Outbox and Jobs]] · [[modulith-backend - Data and Persistence]] · [[modulith-backend - Auth and Security]] · [[modulith-backend - Errors, Localization and Logging]] · [[modulith-backend Module - Auth]] · [[modulith-backend Module - Audit]] · [[modulith-backend Module - Sample]] · [[modulith-backend - Decisions]] · [[modulith-backend - Docker and Deployment]] · [[modulith-backend - Testing]] · [[Backend]]
+<!-- Copied from docs/modules/_template.md. The module-specific sections between the required ones (notification types, culture, templates, scheduling, security, email channel, operations) are part of the page. -->
 
-Last checked against source: 2026-11-16 (commit `6f94b66`)
+## Purpose and boundaries
 
-## What it does
+<!-- What the module owns, what it deliberately does not do, and which other modules it talks to (only through *.Contracts). -->
 
-| Use case | Who | Where |
-| --- | --- | --- |
-| Turn an Auth integration event into a notification and deliveries | System (Auth's outbox dispatch, in process) | `Application/AuthEvents/*Handler` → `NotificationScheduler` |
-| Send due deliveries, retry, dead-letter, expire | System (`DeliveryBackgroundService`) | `Infrastructure/Deliveries/DeliveryDispatcher` |
-| Read my inbox, unread count, mark read | Any signed-in user, own rows only | `Application/Inbox/*` |
-| Get a ticket and open the live hub | Any signed-in user | `Application/HubTickets/Issue`, `Infrastructure/Hubs/` |
-| Switch optional channels on or off per type | Any signed-in user | `Application/Preferences/Update` |
-| Set quiet hours | Any signed-in user | `Application/Preferences/UpdateQuietHours` |
-| List deliveries (destination masked) | `notifications.delivery.view` | `Application/Admin/Deliveries/List` |
-| Put a dead-lettered delivery back in the queue | `notifications.delivery.retry` | `Application/Admin/Deliveries/Retry` |
-| Delete old tickets, notifications and inbox rows | System (recurring jobs) | `Infrastructure/Retention/` |
+Every message the template sends goes through this module: it consumes the integration events other modules publish (today Auth's ten), renders a localized message in the **recipient's** language and delivers it by email (SMTP; Mailpit in development), in-app (a stored inbox row plus a live SignalR push) and, when switched on, by push to the user's signed-in devices (FCM, [[#Push channel|Push channel]]), with retries, dead-lettering, per-type preferences and quiet hours. It holds the code-defined notification type catalog (Auth's twelve types) with its embedded templates, its own `notify` schema with the migrations and the inbox that makes its consumers idempotent, the delivery worker, the inbox, preference and hub-ticket APIs, the SignalR hub and the delivery administration. Every email the template sends, Auth's included, goes through the [[#Email channel|email channel]]: Auth sends none itself. What to watch in production and what the module does not do yet: [[#Operations and known limits|Operations and known limits]].
 
-One project only: `src/Modules/Notifications/TemplateName.Modules.Notifications`. There is **no `Notifications.Contracts` project**; no module references Notifications. It references `TemplateName.Modules.Auth.Contracts` (events, `IUserContactDirectory`), never `TemplateName.Modules.Auth`.
+- Owns: the notification type catalog, the notification, delivery and in-app rows, user preferences and quiet hours, the inbox that makes its consumers idempotent, and the `notify` schema (see [[#Data|Data]]).
+- Does not: send anything on its own initiative (it reacts to integration events), store a notification type table (D7: types are declared in code), or offer scheduling, cancellation, digests, SMS, webhooks, bulk sends, provider callbacks, attachments or fallback channels (D17).
+- Talks to: `TemplateName.Modules.Auth.Contracts` only, never `TemplateName.Modules.Auth` (D1; `ModuleBoundaryTests` enforces it). It consumes Auth's integration events and, once when a notification is created, asks `IUserContactDirectory` for the recipient's address, name, language and time zone, which it snapshots on its own rows (D5). No other module references Notifications, so it has no `TemplateName.Modules.Notifications.Contracts` project yet; `INotificationTypeSource` and `NotificationTypeDefinition` move there when a module wants to declare its own types (D1).
+- Consumers only write rows. A consumer records the event in `notify.InboxMessages` in the same save as the notification and its deliveries, so a repeated event has no effect (D3, [[modulith-backend ADR 0018 - In Process Integration Events with Inbox|ADR 0018]]); a separate delivery worker sends. Single-use links reach it as `ISecretProtector` ciphertext, which is stored unchanged; the plaintext exists only in memory, at two points: the scheduler's `http`/`https` check when the event is consumed (see [[#Security|Security]]) and the rendering of the email in the delivery worker. It is never stored, logged or put in an exception message ([[modulith-backend ADR 0020 - Secrets in Cross Module Events|ADR 0020]]).
 
-Host wiring (`Program.cs`): `AddNotificationsModule(configuration)` after `AddAuthModule`; `api.MapNotificationsEndpoints()` on `/api/v1`; `app.MapNotificationsHub()` at the root.
-
-## How a notification flows
-
-```
-Auth domain event ─► Auth outbox dispatcher (polls 5 s)
-   └─ Auth outbox handler publishes XxxIntegrationEvent (Id = outbox message id)
-        └─ InProcessIntegrationEventPublisher runs each consumer in its own scope
-             └─ Notifications consumer → NotificationScheduler.ScheduleAsync
-                  inbox check → link check → contact lookup → snapshot → channels → due times
-                  └─ one save: InboxMessages row + Notification + Deliveries (all Pending)
-DeliveryBackgroundService (polls 5 s)
-   └─ claim batch under lease → render (Scriban) → channel
-        ├─ Email: SmtpEmailTransport (MailKit, new connection per message)
-        └─ InApp: stage InAppNotifications row; after save, push "notificationReceived" over SignalR
-```
-
-Latency with defaults is about 10 seconds: two 5-second polls in a row (Auth outbox, then delivery worker).
-
-Consumers only write rows (ADR 0018). Sending happens later, in the worker, so an SMTP outage never fails Auth's outbox.
+Code: `src/Modules/Notifications/TemplateName.Modules.Notifications/`. The host calls `AddNotificationsModule(configuration)` after `AddAuthModule` (whose `IUserContactDirectory` the scheduler uses), maps `MapNotificationsEndpoints()` on the `/api/v1` group and `MapNotificationsHub()` on the application root; `MapNotificationsEndpoints` maps the [[#Endpoints|inbox, hub ticket, preference and quiet-hours routes]] and the [[#Delivery administration|delivery administration routes]], and `MapNotificationsHub` maps the [[#Realtime hub|SignalR hub]] at `/hubs/notifications`. `AddNotificationsModule` registers the handlers and validators (the ten Auth event consumers among them, see [[#Events|Events]]), the scoped `NotificationScheduler`, the metrics (see [[#Observability|Observability]]), the error messages (`NotificationsErrorMessages`), the `NotificationCatalog` singleton over every `INotificationTypeSource` (Auth's, `AuthNotificationTypeSource`, is registered here) and the hosted service that validates it at start, the template renderer (`INotificationRenderer`, see [[#Templates and rendering|Templates and rendering]]), and the delivery worker (see [[#Background processing|Background processing]]): the singleton `DeliveryDispatcher`, the hosted `DeliveryBackgroundService`, `DeliveryOptions` (`Notifications:Delivery`, validated on start), the scoped `DeliverySaveCallbacks`, the channels (`EmailChannel` over `SmtpEmailTransport` with `EmailOptions` (`Notifications:Email`, validated on start together with `LegacyEmailSettingsCheck`), see [[#Email channel|Email channel]]; `InAppChannel`), and the hub (`AddHub`, see [[#Realtime hub|Realtime hub]]): `HubOptions` (`Notifications:Hub`, validated on start), the `HubTicket` authentication scheme, SignalR, `SubClaimUserIdProvider`, `SignalRInAppNotificationPusher` as the in-app pusher and the rate-limit policy of the ticket route; and the module's permission source, `NotificationsPermissionSource` (see [[#Permissions|Permissions]]).
 
 ## Endpoints
 
-All user routes sit under `/api/v1/notifications`, tag `Notifications`. Each says `.RequireAuthorization()` explicitly, and a group filter returns a body-less 401 when the token has no user id. The user is always the token's `ICurrentUser.UserId`; a `userId` in the query or body is ignored.
+<!-- Every endpoint, written as METHOD + full route (e.g. GET /api/v1/{module}/{resources}/{id:guid}), with its success status and error codes. -->
 
-| Method | Route | Who | What it does |
-| --- | --- | --- | --- |
-| GET | `/api/v1/notifications/inbox` | Signed-in | Caller's in-app notifications, cursor-paged on `(CreatedAt, Id)`. Query: `pageSize` (default 20, 1-100), `cursor`, `sort` (`createdAt` or `-createdAt` only, default `-createdAt`), `includeTotalCount`, `unreadOnly` (default false). Items `{ id, typeCode, category, title, body, createdAt, readAt }`. Dapper read. |
-| GET | `/api/v1/notifications/inbox/unread-count` | Signed-in | `{ count, isCapped }`. Counts at most 1000 unread; exactly 1000 also reports `isCapped: true` (show "1000+"). |
-| POST | `/api/v1/notifications/inbox/{id:guid}/read` | Signed-in, owner | 204, also when already read (first `ReadAt` kept). Another user's id and an unknown id both give 404 `notifications.notification_not_found`. |
-| POST | `/api/v1/notifications/inbox/read-all` | Signed-in | 204. One `ExecuteUpdate` marks unread rows created at or before server `now`; later arrivals stay unread. |
-| POST | `/api/v1/notifications/hub-tickets` | Signed-in; rate-limited | 200 `{ ticket, expiresAt }`. 43-char base64url single-use ticket, valid 30 s. `Cache-Control: no-store`. 429 `rate_limit.exceeded` beyond `TicketsPerMinute` per user. |
-| GET | `/api/v1/notifications/preferences` | Signed-in | `{ types: [{ typeCode, category, channels: [{ channel, enabled, mandatory }] }] }` for every catalog type, ordered by code. Not paged. |
-| PUT | `/api/v1/notifications/preferences` | Signed-in | Body `{ items: [{ typeCode, channel, enabled }] }`, 1-100 items, all three members required. All or nothing; returns the updated preferences. |
-| GET | `/api/v1/notifications/preferences/quiet-hours` | Signed-in | `{ start, end, timeZone }`; times `"HH:mm"` or null; `timeZone` is the caller's Auth IANA zone or `UTC`. |
-| PUT | `/api/v1/notifications/preferences/quiet-hours` | Signed-in | Body `{ start, end }` as `"HH:mm"`. Both null (or `{}`) clears. Returns the new state. |
-| GET | `/api/v1/admin/notifications/deliveries` | `notifications.delivery.view` | Cursor-paged list, newest first. Filters `status` (`Pending`, `Sent`, `DeadLettered`, `Expired`), `channel` (`Email`, `InApp`), `typeCode`, `recipientUserId`. Destination masked (`a****@example.com`), never the real address. |
-| POST | `/api/v1/admin/notifications/deliveries/{id:guid}/retry` | `notifications.delivery.retry` | 202, no body. Dead letter goes back to `Pending`, due now, `AttemptCount` 0. The worker sends it on its next poll. |
-| WS | `/hubs/notifications` | JWT bearer header **or** hub ticket | SignalR hub, WebSockets only. Server event `notificationReceived`; clients can call nothing. Not in OpenAPI. |
+The module's routes are `/api/v1/notifications/...` (the signed-in user's own, tag `Notifications`). Every one says `.RequireAuthorization()` explicitly (Ruling R13: not only through the fallback policy, so the OpenAPI document shows the bearer requirement): without a valid access token the answer is 401 `http.401`. The user is always the access token's (`ICurrentUser.UserId`), never an id taken from the request, and a token that carries no user id gets the same body-less 401. The delivery administration routes (`/api/v1/admin/notifications/deliveries...`, tag `Notifications administration`) are not the caller's own: each requires its own permission with `.RequirePermission(...)` (Ruling R13; 401 `http.401` without a valid access token, 403 `http.403` without the permission), see [[#Delivery administration|Delivery administration]]. The SignalR hub at `/hubs/notifications` is not a REST route and is not in the OpenAPI document; see [[#Realtime hub|Realtime hub]].
 
-Admin routes: 401 without a token, 403 without the permission.
+| Method | Route | Purpose | Success | Errors |
+|---|---|---|---|---|
+| `GET` | `GET /api/v1/notifications/inbox` | The caller's in-app notifications, cursor-paged (`pageSize` default 20, 1 to 100; `cursor`; `sort` = `createdAt` only, default `-createdAt`; `includeTotalCount`; `unreadOnly`, default `false`); each is `{ id, typeCode, category, title, body, createdAt, readAt }` (see [[#Inbox\|Inbox]]). | 200 `{ items, pageSize, nextCursor, previousCursor, totalCount? }` | 400 `validation.failed` (`pageSize` out of range); 400 `pagination.invalid_sort`; 400 `pagination.invalid_cursor`; 400 `pagination.cursor_mismatch` (the cursor was made with another sort or another `unreadOnly`); 401 `http.401` |
+| `GET` | `GET /api/v1/notifications/inbox/unread-count` | How many notifications the caller has not read, counted up to 1000: `{ count, isCapped }`. | 200 | 401 `http.401` |
+| `POST` | `POST /api/v1/notifications/inbox/{id:guid}/read` | Marks one of the caller's notifications as read; the first read time is kept. | 204, also when it was already read | 401 `http.401`; 404 `notifications.notification_not_found` (an unknown id and another user's notification alike, never 403) |
+| `POST` | `POST /api/v1/notifications/inbox/read-all` | Marks every unread notification the caller has as read. | 204, also when nothing was unread | 401 `http.401` |
+| `POST` | `POST /api/v1/notifications/hub-tickets` | A single-use ticket for one request to the [[#Realtime hub\|hub]]: `{ ticket, expiresAt }`, 43 characters of base64url valid for `Notifications:Hub:TicketLifetime` (30 s). `Cache-Control: no-store`. At most `Notifications:Hub:TicketsPerMinute` (30) per user per minute. | 200 | 401 `http.401`; 429 `rate_limit.exceeded` (with `Retry-After`) |
+| `POST` | `POST /api/v1/notifications/devices` | Registers the caller's device for push (`{ token, platform, deviceName?, appVersion? }`, `platform` = `Android`, `Ios` or `Web`), upserted by token and bound to the access token's session ([[#Push channel\|Push channel]]); works whether or not push is enabled. At most `Notifications:Push:RegistrationsPerMinute` (10) per user per minute. | 200 `{ id, platform, deviceName, appVersion, registeredAt }` (never the token) | 400 `validation.failed` (blank token, longer than 4096, white space, a control character or an invisible format character in it, undefined `platform`, `deviceName` over 100, `appVersion` over 50); 400 `request.malformed`; 401 `http.401`; 409 `concurrency.conflict` (a registration race that survives its retries); 429 `rate_limit.exceeded` |
+| `GET` | `GET /api/v1/notifications/devices` | The caller's active devices, the latest registration first: `{ items: [{ id, platform, deviceName, appVersion, registeredAt }] }`. Not paged. | 200 | 401 `http.401` |
+| `DELETE` | `DELETE /api/v1/notifications/devices/{id:guid}` | Unregisters one of the caller's devices (deactivated with `RemovedByUser`; the row stays until the cleanup). | 204, also when it was already inactive | 401 `http.401`; 404 `notifications.device_not_found` (an unknown id and another user's device alike, never 403) |
+| `GET` | `GET /api/v1/notifications/preferences` | Every notification type, by code, each with its channels: `{ types: [{ typeCode, category, channels: [{ channel, enabled, mandatory }] }] }` (see [[#Preferences\|Preferences]]). Not paged: the set is fixed in code. | 200 | 401 `http.401` |
+| `PUT` | `PUT /api/v1/notifications/preferences` | Switches channels on or off for the items named (`{ items: [{ typeCode, channel, enabled }] }`, 1 to 100), all or nothing; answers with the updated preferences, as `GET` does. | 200 | 400 `validation.failed` (no items, more than 100, a blank or over-long `typeCode`, an undefined `channel`); 400 `request.malformed` (invalid JSON, a channel name that does not exist, a missing member); 400 `notifications.unknown_type`; 400 `notifications.channel_not_supported`; 400 `notifications.channel_mandatory`; 401 `http.401`; 409 `concurrency.conflict` (only after repeated conflicts) |
+| `GET` | `GET /api/v1/notifications/preferences/quiet-hours` | The daily quiet-hours window and the time zone it is read in: `{ start, end, timeZone }` with `start` and `end` as `"HH:mm"` or null (see [[#Quiet hours endpoints\|Quiet hours endpoints]]). | 200 | 401 `http.401` |
+| `PUT` | `PUT /api/v1/notifications/preferences/quiet-hours` | Replaces the window (`{ start, end }`, `"HH:mm"`); both null clears it. Answers with the new state, as `GET` does. | 200 | 400 `request.malformed` (a time that is not `"HH:mm"`, such as `"24:00"` or `"7"`); 400 `notifications.invalid_quiet_hours` (exactly one time, or two equal times); 401 `http.401`; 409 `concurrency.conflict` (only after repeated conflicts) |
+| `GET` | `GET /api/v1/admin/notifications/deliveries` | Lists deliveries, cursor-paged (`pageSize` default 20, 1 to 100; `cursor`; `sort` = `createdAt` only, default `-createdAt`; `includeTotalCount`), filtered by `status` (`Pending`, `Sent`, `DeadLettered` or `Expired`), `channel` (`Email` or `InApp`), `typeCode` and `recipientUserId`; each is `{ id, notificationId, typeCode, recipientUserId, channel, destination, status, attemptCount, nextAttemptAt, lastError, createdAt, sentAt, deadLetteredAt }`, with `destination` masked (`a****@example.com`, null for in-app). Permission `notifications.delivery.view` (see [[#Delivery administration\|Delivery administration]]). | 200 `{ items, pageSize, nextCursor, previousCursor, totalCount? }` | 400 `validation.failed` (page size, a `status` or `channel` number that names no value, a `typeCode` over 100 characters); 400 `request.malformed` (a `status` or `channel` that is not a value name, a `recipientUserId` that is not a guid); 400 `pagination.invalid_sort`, `pagination.invalid_cursor`, `pagination.cursor_mismatch` (the cursor was made with other filters or another sort); 401 `http.401`; 403 `http.403` |
+| `POST` | `POST /api/v1/admin/notifications/deliveries/{id:guid}/retry` | Puts a dead-lettered delivery back in the queue, due now, with a fresh attempt budget; the delivery worker sends it on its next poll. Permission `notifications.delivery.retry`. | 202, no body | 401 `http.401`; 403 `http.403`; 404 `notifications.delivery_not_found`; 409 `notifications.delivery_not_retryable` (pending, sent or expired, or retried by another request just before); 409 `notifications.delivery_expired` (dead-lettered, but past its expiry) |
+
+### Inbox
+
+An inbox row is the in-app delivery's result (`notify.InAppNotifications`; its id is the delivery id). Nothing in this module deletes one, and none is soft-deleted.
+
+- **Paging contract.** The list is keyset-paged on `(CreatedAt, Id)` ([[modulith-backend ADR 0010 - Cursor Pagination|ADR 0010]]): newest first, the unique id breaking ties between notifications created in the same instant, so walking forward or back visits every row exactly once. Rows that arrive after the first page was read do not shift the next page (the cursor holds a position, not an offset); walking back from a later page reaches them. `sort` accepts `createdAt` (oldest first) or `-createdAt`; any other field, and the id itself, is 400 `pagination.invalid_sort`. `totalCount` is written only with `includeTotalCount=true` and counts the filtered list (an extra query). `createdAt` and `readAt` are UTC (`...Z`), `category` is the enum name (`Security`, `Account`, `System`), and the text is already rendered in the language the recipient had saved when the notification was created.
+- **`unreadOnly`.** Adds `ReadAt IS NULL` to the SQL. The cursor is bound to it (through the filter hash, together with the user): a cursor made for the full list and sent with `unreadOnly=true`, or the other way round, is 400 `pagination.cursor_mismatch`. A notification marked read while a client walks the unread list simply leaves the next pages.
+- **Ownership.** The list, the count and both mark routes keep to the caller's rows in SQL (`UserId = @UserId`, a parameter). Another user's id is never read: marking one gives the same 404 body as an id that does not exist, so ids cannot be probed.
+- **Indexes.** The list uses `IX_InAppNotifications_UserId_CreatedAt_Id` (`UserId`, `CreatedAt DESC`, `Id DESC`) in both directions, so no new migration was needed. With `unreadOnly` the same predicate adds a residual `ReadAt IS NULL`; the optimizer may use the filtered index `IX_InAppNotifications_UserId` (unread rows only) and sort instead, which is cheap while unread rows are few. This is reasoned, not measured: no query plan was captured. If a user ever keeps tens of thousands of read rows and few unread ones, profile this query before adding an index.
+- **Unread count and its cap.** `SELECT COUNT(*) FROM (SELECT TOP (1000) 1 AS x FROM notify.InAppNotifications WHERE UserId = @UserId AND ReadAt IS NULL) t`: the query never looks at more than 1000 rows, so a huge backlog costs the same as a small one. `isCapped` is true when the count reached 1000; **exactly 1000 unread is reported as capped too** (the query does not look past the cap, so it cannot tell 1000 from more). Clients show `1000+`; for the real number, page the list with `unreadOnly=true&includeTotalCount=true`.
+- **Marking read.** `POST .../{id}/read` loads the row through `IInAppNotificationRepository.GetForUserAsync(id, userId)` and sets `ReadAt` from `TimeProvider` only while it is still null, so repeating it one call after the other keeps the first time. Two calls racing for the same row both load it unread and both save (the handler is load, check, save, and the table has no concurrency token): both end in "read" and neither fails, and the stored time is the one of the call that saved last, a few milliseconds from the other at most. `POST .../read-all` is one `ExecuteUpdateAsync` (`MarkAllReadAsync(userId, now)`): it marks the caller's unread rows created at or before the server's `now` and leaves rows created later unread, so a notification that arrives while the user presses the button is not marked unseen.
+- **Live updates** (the [[#Realtime hub|hub]]'s `notificationReceived`) are a convenience on top of these routes; the inbox is the source of truth, so a client that missed a push finds the row here (D13).
+
+### Preferences
+
+A preference is a user's choice to receive one notification type on one channel (`notify.UserPreferences`, key `(UserId, TypeCode, Channel)`). The default is **on** for every channel a type is delivered through; a row exists only for a choice that differs from the default (D10), so it is always a "switched off" row.
+
+- **`GET`** lists **every** catalog type, in the ordinal order of its code (a stable order whatever the order the sources were registered in), each with its category (the enum name) and its channels in channel order (`Email`, then `InApp`; only the channels the type is delivered through). `enabled` is false only when the caller has a stored "off" row for that channel, and always true for a mandatory channel (a stale row cannot switch a security notice's email off); `mandatory` is `NotificationTypeDefinition.IsMandatory(channel)`. The answer is **not paged**: the set is declared in code, is small and does not grow with the data. Rows for a type or channel the catalog no longer has are ignored. Today the only optional channels are the in-app copies of `auth.password_changed`, `auth.token_reuse_detected`, `auth.external_login_linked` and `auth.external_login_unlinked`; every other `auth.*` type has one mandatory email channel.
+- **Switched-off channels are not offered.** Push is shown (and accepted by `PUT`) only while `Notifications:Push:Enabled` is true, SMS only while `Notifications:Sms:Enabled` is; a type left with no channel to show (the phone codes `auth.phone_verification` and `auth.phone_sign_in` while SMS is off) is not listed at all.
+- **`PUT`** applies the items named and leaves every other preference alone. It is **all or nothing**: every item is checked first, in request order, and the first invalid one answers the whole request and nothing is written: `notifications.unknown_type` (param `typeCode`), `notifications.channel_not_supported` (the type is not delivered through that channel; params `typeCode`, `channel`), `notifications.channel_mandatory` (switching off a mandatory channel; params `typeCode`, `channel`). **Switching a mandatory channel on is a no-op** (200, nothing stored). The shape is checked by `UpdatePreferencesCommandValidator` (1 to 100 items, no null item, a non-blank `typeCode` of at most 100 characters, a defined `channel`), and every member of an item is required: a body without `enabled` is 400 `request.malformed`, because a missing value must not mean "switch it off". `channel` is the enum name (`Email`, `InApp`).
+- **Duplicates: the last wins.** Two items for the same type and channel in one request are applied in order. Every item is validated, including one that a later duplicate supersedes, so such a request can still be rejected.
+- **Rows exist only when they differ from the default.** Switching a channel off adds its row (or keeps it); switching it on again **deletes** the row, and switching on a channel without a row stores nothing. The scheduler reads only the "off" rows (Scheduling, step 6), so a delivery created after the `PUT` honours it; deliveries created before keep the channels they were created with.
+- **Concurrent updates of one row do not fail.** Two requests of the same user can create the same row (the key is the unique `(UserId, TypeCode, Channel)`) or delete it at once. `SaveChangesUnlessConflictAsync` answers false when the save hit a duplicate key (SQL Server 2627 or 2601) or an update or delete found its row changed (`DbUpdateConcurrencyException`); it drops the tracked entities and `ConflictRetry` reads the rows again and applies the request on top of what the other one did, up to two retries. The third attempt saves plainly, so a conflict that still remains surfaces as the usual `DbUpdateConcurrencyException` (409 `concurrency.conflict` through the host's exception handler) or, for a duplicate key, as a 500; two requests would have to lose the same race three times in a row.
+
+### Quiet hours endpoints
+
+The window is stored on the caller's `UserNotificationProfile` (`notify.UserSettings`, R4: the plan's `UserSettings`), created by the first `PUT` that sets a window; clearing when there is no row creates none, and clearing when there is one keeps the row with both quiet-hours columns null (it is never deleted). For what the window does, see [[#Quiet hours|Quiet hours]] and Scheduling, step 7.
+
+- **Semantics.** A daily window `[start, end)` in the **recipient's Auth time zone**; `end` before `start` crosses midnight (22:00 to 07:00). It defers the **email** deliveries of **non-`Critical`** types to the window's end. In-app deliveries are **never** deferred and `Critical` types (every `auth.*` type) ignore it. It is evaluated once, when the delivery is created, so changing the window does not move a delivery that was already created (D11).
+- **Time format.** `start` and `end` are 24-hour `"HH:mm"` strings (`"23:30"`, `"07:00"`), read and written by `HourMinuteJsonConverter`, which is attached to these properties and not registered host-wide (the default `TimeOnly` format is `"HH:mm:ss"`). Anything else (`"24:00"`, `"7"`, `"07:00:00"`, `"10pm"`, `""`, a number) is a `JsonException`, which the host answers with 400 `request.malformed`, never a 500.
+- **Both null clears; one null or two equal times is 400 `notifications.invalid_quiet_hours`.** A body that omits a member counts that member as null, so `{}` clears. The check is in the handler (`QuietHours.Create`, which also refuses equal times) and not in a validator, because it answers with its own error code. Nothing is stored for a rejected request.
+- **`timeZone` is read-only here.** It comes from Auth's `IUserContactDirectory`: the IANA id as stored, trimmed, and changed through `PUT /api/v1/auth/me`. When the stored id is empty or unknown (`TimeZoneResolver`), or the directory does not know the user, the answer is `UTC`, the zone the scheduler would use; the `GET` does not log (the scheduler warns when it really applies the fallback).
+- **Concurrency.** `UserNotificationProfile.RowVersion` is a concurrency token. Two `PUT`s of the same user that collide (both creating the row, or both updating it) are settled by `ConflictRetry` exactly like preferences: the loser reads the row again and its window replaces the other's (a `PUT` is a full replacement, so the last one wins). A conflict that survives the retries is `DbUpdateConcurrencyException`, which the host maps to 409 `concurrency.conflict` (`ConcurrencyExceptionHandler`, registered by `AddInfrastructureCommon` before the global handler).
+
+### Delivery administration
+
+The handlers live in `Application/Admin/Deliveries/{List,Retry}/`, the routes in `Endpoints/AdminDeliveryEndpoints.cs` with the query string in `Endpoints/AdminDeliveryRequests.cs`. An administrator uses them to find deliveries that did not arrive and to send a dead letter again once its cause is fixed.
+
+- **The list.** `ListDeliveriesQueryHandler` reads through Dapper (the notify tables have no soft delete, so there is no `IsDeleted` filter to forget) from `notify.Deliveries` joined to `notify.Notifications`, because a delivery has no type or recipient of its own. Paging is keyset on `(CreatedAt, Id)` in the way of the [[#Inbox|inbox]]: `sort` accepts `createdAt` or `-createdAt` only (default `-createdAt`), the delivery id breaks ties, and the cursor is bound to **all four filters** through the filter hash, so a cursor made for one filter set is 400 `pagination.cursor_mismatch` with another. `status` and `channel` take the value names the responses write (`DeadLettered`, `InApp`; the names are case-sensitive; a number that names no value is 400 `validation.failed`). `typeCode` is checked for length only, not against the catalog: a code no type has, or a type removed from the code, simply matches nothing or its old deliveries, and a blank `typeCode` is no filter. `totalCount` is written only with `includeTotalCount=true` and counts the filtered list.
+- **Indexes (review P7).** The list is served by `IX_Deliveries_CreatedAt_Id` (`CreatedAt DESC, Id DESC`) either way round, and by `IX_Deliveries_Status_CreatedAt_Id` (`Status, CreatedAt DESC, Id DESC`) with the `status` filter, which is how dead letters are found among a mass of sent rows. `recipientUserId` is found through `IX_Notifications_RecipientUserId` (a user has few notifications, so sorting their deliveries is cheap). `channel` and `typeCode` have no index of their own: they narrow the rows those indexes return (two channels and a handful of types), and an index on a column with so few values would not make a page cheaper. Both new indexes arrived with `AddDeliveryAdminIndexes`.
+- **The destination is masked in the handler.** `DestinationMask.Mask` keeps the first character of the local part and the whole domain: `alice@example.com` becomes `a****@example.com`; the asterisks are always four, so the length is not leaked. The first character is shown only when the local part has three or more characters (a letter with its accents, or an emoji, counts once); `a@example.com` and `ab@example.com` become `****@example.com`, because the first character would be all of the secret or half of it. The address is split at its last `@`; a value with no `@`, no local part or no domain is replaced by `****`; null, empty or blank (every in-app delivery) is null. The real address never leaves the handler, so no other code path can return it. `lastError` is a reason code (`smtp_550`), never free text, and the rendered subject is not part of the response.
+- **A phone number is masked to its last three digits.** An SMS destination in E.164 shows a fixed `********` and its last three digits (`+60123456789` becomes `********789`), so neither the number nor its length leaks; a push destination is a device id and shown as stored. `providerMessageId` is the provider's id for a sent message (Twilio's message SID, `SM...`), so support can find the text in Twilio's logs; it is null for other channels and before a send.
+- **The retry.** `RetryDeliveryCommandHandler` reads the delivery (`INotificationRepository.GetDeliveryAsync`) and calls `Delivery.Retry(now)`: only a **dead-lettered** delivery goes back, to `Pending` with `AttemptCount` 0, `NextAttemptAt` now and `LastError`, `DeadLetteredAt` and the lease cleared; the retry itself sends nothing. An unknown id is 404 `notifications.delivery_not_found`; a delivery in any other status is 409 `notifications.delivery_not_retryable`; a dead-lettered one whose `ExpiresAt` has passed is 409 `notifications.delivery_expired`, because resending it would deliver something stale (a dead reset link): its notification is not revived. A retried delivery is sent once. Two retries at once (a double click, two administrators) put it back once: `Deliveries.Status` is a concurrency token, so the second save finds the row no longer dead-lettered and fails, `ConflictRetry` reads the delivery again and the answer is 409 `notifications.delivery_not_retryable` (one 202, one 409, never a 500). For the same reason a retry decided on a stale read cannot turn a delivery the worker has since sent back into `Pending` (it would be sent twice).
+- **Audit.** This module keeps no audit log (D16) and does not invent one. A retry shows in the delivery row (a new attempt budget, then its outcome: `Sent`, or dead-lettered again with the reason) and in one Information log line, `Delivery {DeliveryId} was put back in the queue by administrator {AdministratorId}`: ids only, never an address. Known limit: the row does not say who retried; the log line does, for as long as the host keeps logs.
 
 ### Permissions
 
-Declared by `NotificationsPermissionSource` (module `notifications`), synced by the Auth seeder like every `IPermissionSource`. Both are `AdminDefault: true`: the `Admin` role gets them in the seeding run that first inserts them; `SuperAdmin` holds everything.
+Codes are `notifications.{resource}.{action}`. `NotificationsPermissionSource` (`Application/NotificationsPermissionSource.cs`, constants in `Application/NotificationsPermissions.cs`) declares them in module `notifications`; `AddNotificationsModule` registers it as a singleton `IPermissionSource`, which the Auth module's seeder syncs into `auth.Permissions` like every module's (the module never references Auth). Both are flagged `AdminDefault`, so the `Admin` role gets them in the run that first inserts them (see [[modulith-backend Module - Auth#Permissions|Auth: Permissions]]); `SuperAdmin` holds every permission.
 
-| Code | Allows |
-| --- | --- |
-| `notifications.delivery.view` | List deliveries with masked destination |
-| `notifications.delivery.retry` | Retry a dead-lettered delivery |
+**Upgrade effect on assigning `Admin`.** `Admin` now holds these two codes, and giving a user a role the actor does not hold yet needs the actor to hold every permission the role grants (`auth.permission_grant_not_allowed`, [[modulith-backend Module - Auth#User administration|Auth: User administration]]). After an upgrade, an actor who has `auth.user.assign_roles` but neither `notifications.delivery.view` nor `notifications.delivery.retry` can therefore no longer assign the `Admin` role (nor create an account with it) until the two permissions are granted to that actor's role. Existing installs get the two grants on the first seeding run after the upgrade, because that run inserts the codes.
 
-Side effect: because `Admin` now holds these two, an actor must also hold them to assign the `Admin` role (`auth.permission_grant_not_allowed` otherwise). See [[modulith-backend Module - Auth]].
+| Code | Allows | Route | `Admin` default |
+|---|---|---|---|
+| `notifications.delivery.view` | List notification deliveries and their status, with the destination masked. | `GET /api/v1/admin/notifications/deliveries` | yes |
+| `notifications.delivery.retry` | Put a dead-lettered notification delivery back in the queue. | `POST /api/v1/admin/notifications/deliveries/{id:guid}/retry` | yes |
 
-## Domain
+### Realtime hub
 
-### Entities and fields
+`/hubs/notifications` (`NotificationsHub`, mapped by `MapNotificationsHub` at the application root) pushes each new in-app notification to its user's open connections. It is decided by D12 and [[modulith-backend ADR 0021 - SignalR Hub Tickets|ADR 0021]].
 
-| Entity | Table | Fields | Rules |
-| --- | --- | --- | --- |
-| `Notification` (aggregate root) | `notify.Notifications` | `Id` (sequential GUID), `TypeCode` (≤100), `RecipientUserId`, `Priority`, `Culture` (≤16, snapshotted), `Data` (JSON of non-secret variables, keys sorted), `ProtectedData` (JSON of secret name → `ISecretProtector` ciphertext, or null), `CorrelationId` (trace id, cut to 32), `SourceMessageId` (integration event id), `CreatedAt`, `ExpiresAt` | Unique `(SourceMessageId, TypeCode, RecipientUserId)`. At most one delivery per channel. An email delivery needs one plain valid address. |
-| `Delivery` | `notify.Deliveries` | `NotificationId` (FK, cascade), `Channel`, `Destination` (≤320, null for in-app), `Status`, `AttemptCount`, `NextAttemptAt`, `LockedUntil` (lease), `LastError` (reason code, ≤200), `RenderedSubject` (≤300), `CreatedAt`, `SentAt`, `DeadLetteredAt`, `ExpiresAt` (copied from the notification) | `LockedUntil` **and** `Status` are EF concurrency tokens. |
-| `InAppNotification` | `notify.InAppNotifications` | `Id` = **the delivery id**, `UserId`, `NotificationId`, `TypeCode`, `Category`, `Title` (≤200), `Body` (≤2000), `CreatedAt`, `ReadAt` | Key = delivery id, so a retried delivery cannot insert a second row. No FKs. |
-| `UserPreference` | `notify.UserPreferences` | key `(UserId, TypeCode, Channel)`, `IsEnabled`, `UpdatedAt` | Row exists only when it differs from the default (always an "off" row in practice). |
-| `UserNotificationProfile` | `notify.UserSettings` | key `UserId`, `QuietHoursStart`, `QuietHoursEnd` (nullable `time`), `UpdatedAt`, `RowVersion` | Created on the first window; clearing keeps the row with nulls. |
-| `HubTicket` | `notify.HubTickets` | key `TokenHash` (SHA-256, `varbinary(32)`), `UserId`, `CreatedAt`, `ExpiresAt`, `ConsumedAt` | The ticket itself is never stored. |
-| `InboxMessage` (building block) | `notify.InboxMessages` | key `(MessageId, Consumer ≤400)`, `ProcessedAt` | Makes consumers idempotent. |
+- **Contract.** One server event, `notificationReceived`, whose payload is the inbox row (`InAppNotificationPushed`): `{ id, typeCode, category, title, body, createdAt }`, camelCase, `category` as the enum name (`Security`, `Account`, `System`), `createdAt` UTC. `id` is the inbox row's id (the delivery id), so a client that also reads the inbox can merge by id; `createdAt` is the time the row was created, which the inbox returns rounded to the millisecond. The pushed `createdAt` keeps the precision the row had in memory (sub-millisecond), while the row in the database and the inbox hold the millisecond-rounded value: match a push to its inbox row by `id`, never by `createdAt`. Clients cannot call anything: the hub declares no methods. The push happens after the delivery's outcome is saved, best effort (see [[#Background processing|Background processing]]), to the user's connections on every instance with `Caching:Provider = redis` (the Redis backplane) and only to those on the delivering instance without it (D13, [[#Realtime hub|More than one instance]]); the inbox stays the source of truth.
+- **WebSockets only.** The hub allows no other transport (long polling and server-sent events make a request per poll, which a single-use ticket cannot cover); stateful reconnect is off.
+- **Authentication.** Each connection is two requests, negotiate (`POST /hubs/notifications/negotiate`) and the WebSocket (`GET /hubs/notifications?id=...`), and each needs its own **ticket** from `POST /api/v1/notifications/hub-tickets`: a ticket works for one request, within 30 seconds, on this path only. The SignalR clients ask their token factory again for each request, so a factory that fetches a new ticket on every call is all a client needs; a factory that caches its value fails the WebSocket request with 401. A WebSockets-only client can also skip negotiate (`skipNegotiation: true` in JavaScript, `SkipNegotiation` in .NET): the connection is then **one** request with one ticket, which works whatever the client does with its factory. The .NET client's behaviour was verified against a running server (`HubTests`, both with and without negotiate); the JavaScript client's was read from its source only (ADR 0021), not run. The `HubTicket` scheme reads the ticket from `access_token` (where a browser client puts it) or `Authorization: Bearer` (negotiate, and clients that can send headers). A client that can send headers may instead send its **access token** in `Authorization: Bearer`; an access token in `access_token` is always refused (401). An unknown, used or expired ticket is 401 too, without saying which.
+- **Connection lifetime.** A connection opened with a ticket closes `Notifications:Hub:ConnectionLifetime` (10 minutes) after its ticket was consumed (`CloseOnAuthenticationExpiration`); one opened with an access token closes when that token expires. The client then starts again, with new tickets.
+- **Users.** A connection belongs to the user in its `sub` claim (`SubClaimUserIdProvider`, the id in `Guid` form); `SignalRInAppNotificationPusher` sends with `Clients.User(userId)`, so every tab of the user receives it and nobody else does.
+- **More than one instance.** By default a push reaches only the connections on the instance that delivered the notification (D13).
+  <!--#if (caching == "redis")-->
+  With `Caching:Provider = redis` it reaches the user's connections on every instance through SignalR's Redis backplane, which `AddPlatformRedis` registers ([[modulith-backend Building Block - Platform Redis#SignalR backplane|platform-redis]]). While Redis is down the push fails, the pusher logs a Warning and the delivery is still `Sent` with its inbox row; new connections are closed right after the handshake until Redis is back.
+  <!--#endif-->
+  The inbox is always complete. The per-user ticket limit (`TicketsPerMinute`) is counted in memory by each instance by default, so N instances allow N times the limit.
+  <!--#if (caching == "redis")-->
+  With `Caching:Provider = redis` it is one count in Redis shared by every instance (key `{InstanceName}rl:notifications-hub-tickets:user:{sub}`), back to per instance only while Redis is down ([[modulith-backend Building Block - Platform Redis#Rate limiting|platform-redis]]).
+  <!--#endif-->
+  Tickets themselves live in the database, so negotiate and the WebSocket may hit different instances.
+- **Cross-origin callers.** Negotiate passes through the CORS middleware like any route (`Cors:AllowedOrigins`, see [[modulith-backend - API Service#Cors|API host]]). Browsers do not apply CORS to the WebSocket handshake and the hub checks no `Origin`: it accepts no cookie, so a hostile page has no credential to ride on, and it cannot get a ticket without the user's access token.
+- **Logs and traces.** The ticket is never logged: the request log has the path only, and `access_token` values are masked in every Serilog event and in the `url.query` trace tag ([[modulith-backend Building Block - Web Common#Observability|Web.Common]]).
 
-Text from outside is cut to its column by `BoundedText.Cut`, never half a surrogate pair. Timestamps are UTC `datetime2(3)`. Enums are `tinyint` and must never be renumbered.
+A browser client (`@microsoft/signalr`), with `getAccessToken()` standing for however the application holds its access token. It skips negotiate, so each connection is one WebSocket request with one fresh ticket:
 
-### Enums
+```js
+import * as signalR from "@microsoft/signalr";
+
+const api = "https://api.example.com";
+
+// Called once per connection attempt (negotiate is skipped, so the WebSocket is the only request): always fetch a new ticket.
+async function fetchHubTicket() {
+  const response = await fetch(`${api}/api/v1/notifications/hub-tickets`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await getAccessToken()}` },
+  });
+  if (!response.ok) {
+    throw new Error(`No hub ticket: ${response.status}`);
+  }
+  return (await response.json()).ticket;
+}
+
+const connection = new signalR.HubConnectionBuilder()
+  .withUrl(`${api}/hubs/notifications`, {
+    accessTokenFactory: fetchHubTicket,
+    skipNegotiation: true, // one request, one ticket
+    transport: signalR.HttpTransportType.WebSockets, // required by skipNegotiation, and the only transport the hub allows
+  })
+  .withAutomaticReconnect()
+  .build();
+
+connection.on("notificationReceived", (notification) => {
+  // { id, typeCode, category, title, body, createdAt }: add it to the inbox view (merge by id) and raise the unread count.
+});
+
+// The server closes the connection when its authentication expires (every 10 minutes), and automatic reconnects can give up:
+// start again after a pause.
+async function start() {
+  try {
+    await connection.start();
+  } catch {
+    setTimeout(start, 5000);
+  }
+}
+connection.onclose(() => setTimeout(start, 1000));
+await start();
+```
+
+## Domain model
+
+<!-- Aggregates, their invariants and life cycle. Draw state machines as a Mermaid stateDiagram-v2. -->
+
+The domain is pure: no persistence (`Infrastructure/Persistence/` maps it, see [[#Data|Data]]) and no handlers (those are in `Application/`), no clock (every method takes `now`) and no encryption. Timestamps are UTC. Types with a `DateTime` property (`Notification`, `Delivery`, `InAppNotification`) store `now.UtcDateTime`; settings, preferences and hub tickets keep `DateTimeOffset`. Text from outside is cut to its column by one helper, `BoundedText.Cut` (`Domain/`), which never leaves half of a surrogate pair.
+
+| Type | What it is |
+|---|---|
+| `Notification` (aggregate root) | One message to one recipient: `TypeCode`, `RecipientUserId`, `Priority`, the snapshotted `Culture`, `Data` (JSON of non-secret variables), `ProtectedData` (JSON of secret variable to `ISecretProtector` ciphertext, stored as given and never decrypted or printed by the domain), `CorrelationId` (cut to 32), `SourceMessageId` (the integration event id), `CreatedAt`, `ExpiresAt`. `AddDelivery(channel, destination, firstAttemptAt, now)` adds at most one `Delivery` per channel for email and in-app, and one per device for push (a second one for the same channel, or for push the same device, throws `InvalidOperationException`; a push destination is a device id, `PushDestination`) and copies the expiry onto it. An email delivery needs one plain address as its destination (`EmailDestination`, see [[#Security\|Security]]); anything else throws `ArgumentException` without quoting it. |
+| `Delivery` (entity) | One channel's attempt series: `Channel`, `Destination` (email address, at most `MaxDestinationLength` = 320 characters; null for in-app), `Status`, `AttemptCount`, `NextAttemptAt` (null unless `Pending`), `LockedUntil` (the worker's lease), `LastError` (a reason code such as `smtp_550` or `render_failed`, never free text; cut to 200), `RenderedSubject` (cut to 300), `CreatedAt`, `SentAt`, `DeadLetteredAt`, `ExpiresAt`. |
+| `SmsDestination` (`Domain/Deliveries/`) | The rule for an SMS destination: one number in E.164, `+` and 7 to 15 digits (Tokelau's mobiles have 7; `PhoneNumberAgreementTests` checks every region's example mobile passes), the first not 0. `Notification.AddDelivery` refuses anything else (without quoting it) and allows one SMS delivery per notification. A sent SMS delivery keeps the provider's id in `Delivery.ProviderMessageId` (at most 64 characters, set by `MarkSent`). |
+| `InAppNotification` (entity) | The inbox row of an in-app delivery. Its id **is** the delivery id, so a retried delivery cannot insert a second row. `Title` is cut to 200 and `Body` to 2000. `MarkRead(now)` is idempotent and keeps the first time. |
+| `UserPreference` | A per type and channel choice (`IsEnabled`), key `(UserId, TypeCode, Channel)`; stored only when it differs from the type's default (D10). |
+| `UserNotificationProfile` (entity, key `UserId`) | The user's settings that are not per type: `QuietHours` (or none), `UpdatedAt` and a `RowVersion`. The plan calls it `UserSettings`, a name the naming rule G5 forbids. |
+| `QuietHours` (record) | A daily local window `[Start, End)`; crosses midnight when `End < Start`. `Create` refuses `Start == End`. |
+| `HubTicket` (key `TokenHash`, 32 bytes) | A single-use credential for the SignalR hub: `Issue(userId, hash, lifetime, now)`, `CanConsume(now)` (unconsumed and `now < ExpiresAt`) and `TryConsume(now)`. The database claims it with one conditional update; the method states the same rule. |
+| `PushDevice` (entity, `Domain/PushDevices/`) | One FCM registration token of a user's app, bound to the session that registered it: `UserId`, `SessionId`, `Platform`, `TokenHash` (SHA-256 of the token, the unique key a registration is matched by), `Token` (needed to send; never logged, returned or printed), `DeviceName` (cut to 100), `AppVersion` (cut to 50), `CreatedAt`, `LastRegisteredAt`, `DeactivatedAt` and `DeactivationReason`. `Register`, `Reregister` (moves owner and session and reactivates: a phone signed in again or one that changed hands) and `Deactivate(reason, now)` (idempotent: the first reason stays). |
+| `DeliveryRetryPolicy` | `NextAttemptAt(failedAttempts, utcNow, maxAttempts)`: 1 minute, 5 minutes, 15 minutes, 1 hour and 6 hours after failed attempts 1 to 5, 6 hours after any later one; `null` once `failedAttempts >= maxAttempts`. It is `internal` like every module type (the architecture tests allow no other public type than the module entry point). |
+
+### Delivery life cycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: AddDelivery
+    Pending --> Sent: MarkSent
+    Pending --> Pending: ScheduleRetry (transient failure, attempts left)
+    Pending --> DeadLettered: DeadLetter (permanent failure or attempts used up)
+    Pending --> Expired: Expire (ExpiresAt passed)
+    DeadLettered --> Pending: Retry (administrator, not after ExpiresAt)
+```
+
+`Sent` and `Expired` are final. `Retry` works only from `DeadLettered` and only before `ExpiresAt` (`now < ExpiresAt`); it sets `AttemptCount = 0` and `NextAttemptAt = now` and clears `LastError`, `DeadLetteredAt` and the lease. `ScheduleRetry(reason, nextAttemptAt)` keeps a delivery `Pending` after a transient failure, with the later `NextAttemptAt` from `DeliveryRetryPolicy` and the reason code in `LastError` (cut to 200). The attempt count and the lease belong to the delivery worker's claim (D14): it counts the attempt and sets `LockedUntil` when it claims, so `MarkSent`, `ScheduleRetry`, `DeadLetter` and `Expire` never count attempts; they release the lease (`MarkSent`, `DeadLetter` and `Expire` also clear `NextAttemptAt`). All four throw `InvalidOperationException` from any status but `Pending`.
+
+### Quiet hours
+
+`QuietHours.NextAllowedAt(now, zone)` returns `now` when the local time is outside the window, else the next local `End` converted to UTC. Daylight saving is handled by the zone rules, not by arithmetic on offsets:
+
+- An `End` that does not exist (spring forward) becomes the first valid instant after the gap. For the window 01:00 to 02:30 in `America/New_York` on 2026-03-08, 02:30 does not exist and the result is 03:00 EDT (07:00 UTC).
+- An `End` that happens twice (clocks go back) takes the earlier offset, unless that instant is not after `now` (the user is already in the second occurrence); then the later one, so the result is never in the past. For 22:00 to 01:30 on 2026-11-01 the result is 01:30 EDT (05:30 UTC).
+- Kuala Lumpur has no daylight saving: 23:30 MYT on 2026-03-01 with the window 22:00 to 07:00 gives 07:00 MYT the next day, 2026-03-01T23:00Z.
+
+The enums below are stored as `tinyint`, so their numbers never change or get reused (`Domain/Notifications/`, `Domain/Deliveries/`).
 
 | Enum | Values |
-| --- | --- |
-| `NotificationChannel` | `Email = 1`, `InApp = 2` |
-| `NotificationCategory` | `Security = 1`, `Account = 2`, `System = 3` (only `Security` is used today) |
-| `NotificationPriority` | `Low = 1`, `Normal = 2`, `High = 3`, `Critical = 4` (only `Critical` is used today) |
+|---|---|
+| `NotificationChannel` | `Email = 1`, `InApp = 2`, `Push = 3` |
+| `PushPlatform` | `Android = 1`, `Ios = 2`, `Web = 3` |
+| `PushDeviceDeactivationReason` | `RemovedByUser = 1`, `SessionEnded = 2`, `RejectedByProvider = 3`, `Replaced = 4` |
+| `NotificationCategory` | `Security = 1`, `Account = 2`, `System = 3` |
+| `NotificationPriority` | `Low = 1`, `Normal = 2`, `High = 3`, `Critical = 4` |
 | `DeliveryStatus` | `Pending = 0`, `Sent = 1`, `DeadLettered = 2`, `Expired = 3` |
 
-### Delivery statuses
+`Critical` ignores quiet hours (D11).
 
-| From | Transition | To | When |
-| --- | --- | --- | --- |
-| (new) | `AddDelivery` | `Pending` | Scheduler creates it, due now or at quiet-hours end |
-| `Pending` | `MarkSent` | `Sent` (final) | Channel accepted; `SentAt`, `RenderedSubject` set |
-| `Pending` | `ScheduleRetry` | `Pending` | Transient failure with attempts left; `NextAttemptAt` from the backoff, `LastError` = code |
-| `Pending` | `DeadLetter` | `DeadLettered` | Permanent failure, or last attempt failed |
-| `Pending` | `Expire` | `Expired` (final) | `now >= ExpiresAt` at claim time; never rendered |
-| `DeadLettered` | `Retry` (admin) | `Pending` | Only before `ExpiresAt`; resets attempts, error, lease |
+## Notification types
 
-Every transition except `Retry` throws `InvalidOperationException` unless the delivery is `Pending`. The worker counts attempts at claim time, so transitions never count attempts.
+A notification type is declared in code as a `NotificationTypeDefinition` (`Application/Catalog/`): a `Code`, a category, a priority, the default channels, the mandatory channels (the recipient cannot switch these off), the template variables and the secret variables, each with its `SecretKind`: `Link = 1` (a single-use link, refused by the scheduler unless it decrypts to an absolute `http` or `https` URL with a host, no user info and at most 2048 characters) or `Code = 2` (a one-time code, refused unless it decrypts to 4 to 10 ASCII digits). A secret is never shown in a subject or an in-app text; only email and SMS receive one. `IsMandatory(channel)` and `IsConfigurable` (some default channel is not mandatory) are derived. A type's templates are embedded in the assembly that declares it (D8), so a type source says nothing about them.
 
-## Notification types (the catalog)
+An `INotificationTypeSource` returns the types it declares. `NotificationCatalog` (singleton) reads every registered source and validates it the first time it is used and again when the host starts (`NotificationCatalogStartupCheck`, a hosted service), so an invalid declaration stops the start. A failure throws `InvalidOperationException` naming the code and the source type. The rules:
 
-Types are declared in code by `INotificationTypeSource` implementations (D7, no table). `NotificationCatalog` (singleton) reads all registered sources; `NotificationCatalogStartupCheck` validates them at host start, so a bad declaration stops the host.
+| Rule | Detail |
+|---|---|
+| Code | Matches `^[a-z]+\.[a-z_]+\z` (`auth.password_changed`) and is at most 100 characters. |
+| Unique | No code is declared twice, within one source or across sources; the message names both source types. |
+| Channels | At least one default channel; every mandatory channel is also a default channel. |
+| Variables | Variable and secret variable names match `^[a-z][a-z0-9_]*\z`, and no name is both. Every secret variable has a defined `SecretKind`, and a type with a secret variable has a default channel that receives secrets (email or SMS): an in-app or push text could never use it. |
 
-Catalog rules:
+`Find(code)` returns a type or `null`, `All` lists them and `TemplateAssemblyOf(code)` returns the assembly of the source that declared the type, where its templates live.
 
-- Code matches `^[a-z]+\.[a-z_]+\z`, at most 100 chars, unique across all sources.
-- At least one default channel; every mandatory channel must be a default channel.
-- Variable names match `^[a-z][a-z0-9_]*\z`; no name is both a variable and a secret variable.
-- `IsConfigurable` = some default channel is not mandatory.
+### Auth's types
 
-`AuthNotificationTypeSource` declares 12 types. **All are `Security`, `Critical` (ignore quiet hours), with mandatory email.** `display_name` is in every type.
+`AuthNotificationTypeSource` (`Application/Catalog/`, codes as constants in `AuthNotificationTypes`) declares the fifteen types Auth's integration events turn into (D6, D7, D10; `auth.mfa_changed` and `auth.new_device_login` are Plan 4's, the two `auth.external_login_*` types the social-login plan's). Every one is category `Security`, priority `Critical` (it ignores quiet hours) and has a **mandatory email** channel, except the two phone codes, which are a mandatory SMS only. Only `auth.password_changed`, `auth.token_reuse_detected`, `auth.external_login_linked` and `auth.external_login_unlinked` also have an in-app channel, which is **optional** (the user can switch it off). `auth.new_device_login`, `auth.token_reuse_detected` and `auth.account_locked` also have a **push** channel, optional too and used only while push is enabled ([[#Push channel|Push channel]]); `auth.password_changed` has none, because a password change ends every other session, so its push could reach no other device. The preferences API changes the optional channels of those six types (push only while it is enabled). `display_name` is a variable of every type.
 
-| Code | Source event | Channels | Variables | Secret |
-| --- | --- | --- | --- | --- |
-| `auth.email_verification` | `EmailVerificationRequested` | Email | `display_name`, `expires_in_minutes` | `action_url` |
-| `auth.password_reset` | `PasswordResetRequested` (`SelfService`) | Email | same | `action_url` |
-| `auth.password_reset_required` | `PasswordResetRequested` (`ForcedByAdmin`) | Email | same | `action_url` |
-| `auth.account_created` | `PasswordResetRequested` (`CreatedByAdmin`) | Email | same | `action_url` |
-| `auth.registration_attempted` | `RegistrationAttempted` | Email | `display_name` | none |
-| `auth.password_changed` | `PasswordChanged` | Email + optional InApp | `display_name`, `occurred_at`, `time_zone` | none |
-| `auth.account_locked` | `UserLockedOut` | Email | `display_name`, `locked_until`, `time_zone` | none |
-| `auth.token_reuse_detected` | `RefreshTokenReuseDetected` | Email + optional InApp | `display_name`, `occurred_at`, `time_zone` | none |
-| `auth.mfa_changed` | `MfaChanged` | Email | `display_name`, `change`, `occurred_at`, `time_zone` | none |
-| `auth.new_device_login` | `NewDeviceSignedIn` | Email | `display_name`, `occurred_at`, `time_zone`, `ip_address` | none |
-| `auth.external_login_linked` | `ExternalLoginLinked` | Email + optional InApp | `display_name`, `provider`, `occurred_at`, `time_zone` | none |
-| `auth.external_login_unlinked` | `ExternalLoginUnlinked` | Email + optional InApp | `display_name`, `provider`, `occurred_at`, `time_zone` | none |
+| Code | Source event (Auth.Contracts) | Channels (mandatory) | Variables | Secret variable |
+|---|---|---|---|---|
+| `auth.email_verification` | `EmailVerificationRequested` | Email (Email) | `display_name`, `expires_in_minutes` | `action_url` |
+| `auth.password_reset` | `PasswordResetRequested`, reason `SelfService` | Email (Email) | `display_name`, `expires_in_minutes` | `action_url` |
+| `auth.password_reset_required` | `PasswordResetRequested`, reason `ForcedByAdmin` | Email (Email) | `display_name`, `expires_in_minutes` | `action_url` |
+| `auth.account_created` | `PasswordResetRequested`, reason `CreatedByAdmin` | Email (Email) | `display_name`, `expires_in_minutes` | `action_url` |
+| `auth.registration_attempted` | `RegistrationAttempted` | Email (Email) | `display_name` | none |
+| `auth.password_changed` | `PasswordChanged` | Email, InApp (Email) | `display_name`, `occurred_at`, `time_zone` | none |
+| `auth.account_locked` | `UserLockedOut` | Email, Push (Email) | `display_name`, `locked_until`, `time_zone` | none |
+| `auth.token_reuse_detected` | `RefreshTokenReuseDetected` | Email, InApp, Push (Email) | `display_name`, `occurred_at`, `time_zone` | none |
+| `auth.mfa_changed` | `MfaChanged` | Email (Email) | `display_name`, `change`, `occurred_at`, `time_zone` | none |
+| `auth.new_device_login` | `NewDeviceSignedIn` | Email, Push (Email) | `display_name`, `occurred_at`, `time_zone`, `ip_address` | none |
+| `auth.external_login_linked` | `ExternalLoginLinked` | Email, InApp (Email) | `display_name`, `provider`, `occurred_at`, `time_zone` | none |
+| `auth.external_login_unlinked` | `ExternalLoginUnlinked` | Email, InApp (Email) | `display_name`, `provider`, `occurred_at`, `time_zone` | none |
+| `auth.phone_verification` | `PhoneVerificationRequested` | Sms (Sms) | `expires_in_minutes` | `code` (a `Code`: 4 to 10 digits) |
+| `auth.phone_sign_in` | `PhoneSignInCodeRequested` | Sms (Sms) | `expires_in_minutes` | `code` (a `Code`: 4 to 10 digits) |
+| `auth.phone_number_changed` | `PhoneNumberChanged` | Email (Email) | `display_name`, `kind`, `last_digits`, `occurred_at`, `time_zone` | none |
 
-Only the in-app copies of those four types can be switched off. Everything else in the preferences API is read-only.
+`expires_in_minutes`, `occurred_at` and `locked_until` are passed already formatted for the recipient (templates have no formatting functions); `time_zone` is the recipient's IANA id. `change` is a fixed code the template switches on (`enabled`, `disabled`, `recovery_codes_regenerated`, `reset_by_admin` or `recovery_code_used`); `ip_address` is the address the server observed for the sign-in, or an empty string when it observed none. Neither carries client-supplied text: the new-device email has no device name or user agent, because anyone could have typed one (Plan 4 D15). `provider` is the provider's display name from Auth's configuration (`Google`), or its stored key when the provider is no longer configured; it comes from the event's `ProviderDisplayName`, never from a request, and the `html` part encodes it like every value. No variable of these types is a secret. The consumers that fill them are listed under [[#Events|Events]].
 
-## Integration events consumed
+**Templates.** 6 SMS parts (`auth.phone_verification` and `auth.phone_sign_in`, one `text` part per culture, each one segment: at most 160 GSM-7 characters in `en` and `ms`, 70 in `zh-Hans`, which `AuthNotificationRenderTests.The_sms_template_fits_one_segment` checks with the product name `Acme Portal`; a much longer `Notifications:Templates:ProductName` can push a text into two segments, which costs twice). 117 email parts (13 types, 3 cultures, `subject`, `text`, `html`) and 24 in-app parts (`auth.password_changed`, `auth.token_reuse_detected`, `auth.external_login_linked` and `auth.external_login_unlinked`, 3 cultures, `title`, `body`) and 18 push parts (`auth.new_device_login`, `auth.token_reuse_detected` and `auth.account_locked`, 3 cultures, `title`, `body`, under `Templates/Push/`; no `ip_address` or `display_name`, since a push shows on a lock screen), 159 in all, under `Templates/`; the other nine types have no in-app templates. Every email greets the recipient by `display_name`. The four link types show a button and the address to copy in the `html` part and the address on its own line in the `text` part, say the link works once and expires in `expires_in_minutes` minutes, and say what to do if the reader did not ask for it: ignore the email (`auth.email_verification`, `auth.password_reset`) or do not use the link and contact the administrator (`auth.password_reset_required`, `auth.account_created`). `auth.registration_attempted` says someone tried to sign up with the address and carries no link. `auth.password_changed` and `auth.token_reuse_detected` give the time as `occurred_at (time_zone)` and tell the reader to reset the password now if it was not them; `auth.account_locked` gives `locked_until (time_zone)`, says the lock lifts by itself and tells the reader to reset the password if it was not them. `auth.mfa_changed` has one sentence per kind of change, chosen with an `if change == "..."` chain (turned on, turned off, new recovery codes that replace the old ones, turned off by an administrator, a recovery code used on the account, at sign-in or step-up), then `occurred_at (time_zone)` and the advice to reset the password and contact the administrator if it was not the reader. `auth.new_device_login` says the account was signed in to from a new device at `occurred_at (time_zone)`, shows the address in its own paragraph only inside `{{ if ip_address != "" }}` (so an unknown address leaves no empty line) and gives the same advice. `auth.external_login_linked` and `auth.external_login_unlinked` say that `provider` was added to, or removed from, the ways to sign in to the account at `occurred_at (time_zone)` (the `html` and `text` parts are three paragraphs: the greeting, that sentence, and the advice to reset the password now and contact the administrator if it was not the reader). `auth.phone_number_changed` has one sentence per `kind` (`added`, `replaced` or `removed`), naming the number by `last_digits` only and, for a replaced or removed number, saying the other sessions were signed out; then `occurred_at (time_zone)` and the same advice. In-app bodies are one or two sentences with no link. `action_url` appears only in the `text` and `html` parts of the four link types; no subject, title or in-app part uses it (a completeness test enforces this).
 
-One `internal sealed IIntegrationEventHandler<T>` per event in `Application/AuthEvents/`. Inbox consumer name = handler's full type name. Values are formatted by the consumer because templates have no functions: `expires_in_minutes` = minutes to `ExpiresAt`, rounded up, min 1; `occurred_at` / `locked_until` = `yyyy-MM-dd HH:mm` in the recipient's zone; `time_zone` = recipient's IANA id or `UTC`.
+**Copy review status.** The English wording follows the emails Plan 2's Auth module built in code (removed in the email cut-over). The `ms` and `zh-Hans` subjects, titles, bodies and the layout footer were reviewed by native speakers on 2026-11-30, the `auth.mfa_changed`, `auth.new_device_login`, `auth.external_login_linked` and `auth.external_login_unlinked` copy included. English is the reference: when you change it, update all three cultures in the same commit and have the new `ms` and `zh-Hans` wording reviewed before a release.
 
-| Event (`Auth.Contracts`) | Handler | Type | Notes |
-| --- | --- | --- | --- |
-| `EmailVerificationRequestedIntegrationEvent` | `EmailVerificationRequestedIntegrationEventHandler` | `auth.email_verification` | Email to the event's `Email` (address the link was issued for); expires with the link |
-| `PasswordResetRequestedIntegrationEvent` | `PasswordResetRequestedIntegrationEventHandler` | by `Reason` (three types) | Unknown reason throws |
-| `RegistrationAttemptedIntegrationEvent` | `RegistrationAttemptedIntegrationEventHandler` | `auth.registration_attempted` | Email to account owner's current address |
-| `PasswordChangedIntegrationEvent` | `PasswordChangedIntegrationEventHandler` | `auth.password_changed` | |
-| `UserLockedOutIntegrationEvent` | `UserLockedOutIntegrationEventHandler` | `auth.account_locked` | `locked_until` from `LockoutEnd` |
-| `RefreshTokenReuseDetectedIntegrationEvent` | `RefreshTokenReuseDetectedIntegrationEventHandler` | `auth.token_reuse_detected` | |
-| `MfaChangedIntegrationEvent` | `MfaChangedIntegrationEventHandler` | `auth.mfa_changed` | `change` ∈ `enabled`, `disabled`, `recovery_codes_regenerated`, `reset_by_admin`, `recovery_code_used`; unknown kind throws |
-| `NewDeviceSignedInIntegrationEvent` | `NewDeviceSignedInIntegrationEventHandler` | `auth.new_device_login` | `ip_address` empty when unknown; no device name or user agent |
-| `ExternalLoginLinkedIntegrationEvent` | `ExternalLoginLinkedIntegrationEventHandler` | `auth.external_login_linked` | `provider` = `ProviderDisplayName` |
-| `ExternalLoginUnlinkedIntegrationEvent` | `ExternalLoginUnlinkedIntegrationEventHandler` | `auth.external_login_unlinked` | same |
+## Recipient culture and time zone
 
-The module publishes no events and has **no outbox**.
+Notifications use the recipient's saved settings, never the request culture or the operating system's (`CultureInfo.CurrentUICulture` is not read).
 
-### The inbox (ADR 0018)
+- `RecipientCulture.Resolve(locale)` returns the first of `en`, `ms`, `zh-Hans` found by walking the locale and its parents with `CultureInfo.GetCultureInfo(locale, predefinedOnly: true)`: `zh-CN` and `zh-SG` give `zh-Hans`, `ms-MY` gives `ms`, `en-GB` gives `en`. A null, blank, invalid or unsupported locale (`fr-FR`, `zh-Hant`) gives `en`; so does a bare `zh`, because `zh-Hans` is its child, not its parent (the rule `Accept-Language` follows too).
+- `TimeZoneResolver.Resolve(ianaId)` returns the zone `TimeZoneInfo.TryFindSystemTimeZoneById` finds (an IANA id such as `Asia/Kuala_Lumpur`; a runtime with ICU also maps Windows ids), else `UTC` with `IsFallback = true` so the caller can log that the id was unusable. Quiet hours use it (D11).
 
-- Auth's outbox handler builds the integration event with `Id` = the outbox message id, so a retry republishes the same id.
-- `InProcessIntegrationEventPublisher` runs every consumer, each in its own DI scope. One failing consumer fails the publishing handler; Auth's outbox retries it, and consumers that already succeeded find their inbox row and return.
-- The scheduler checks `IInbox.HasProcessedAsync`, stages rows, calls `Record`, and saves once with `SaveChangesUnlessInboxDuplicateAsync`. A concurrent duplicate loses on `PK_InboxMessages` and returns `AlreadyProcessed`, never an exception. A violation of any other unique key still throws.
-- Events that create nothing (unknown recipient, refused link, no channel left) are still recorded, so they are never retried.
-- Inbox rows are deleted by `NotificationsInboxCleanup` after `Retention:Inbox` (7 days, building-block setting). That window must outlast Auth's outbox retries (`Outbox:MaxAttempts`) or the host refuses to start (ADR 0028).
+## Templates and rendering
 
-## Scheduling rules (`NotificationScheduler`)
+Every message is rendered from Scriban templates embedded in the assembly of the source that declares its type ([[modulith-backend ADR 0019 - Embedded Scriban Notification Templates|ADR 0019]], D8). The code is in `Infrastructure/Templates/`; callers use `INotificationRenderer` (`Application/Abstractions/`).
 
-In order:
+**Files.** One file per type, channel, culture and part, in a `Templates` folder at the root of the declaring project, embedded with `<EmbeddedResource Include="Templates\**\*.scriban" />`:
 
-1. Unknown type code, or protected variables not exactly the type's secrets → `InvalidOperationException` (programming error).
-2. Already processed → `AlreadyProcessed`, nothing written.
-3. Each protected value is decrypted **in memory only** and must be an absolute `http`/`https` URL with a host, no user info, ≤2048 chars. Otherwise the event is recorded and returns `Refused`; a Warning logs event id, type and a fixed reason (`undecryptable` or `unsafe_url`).
-4. `IUserContactDirectory.FindAsync` once. Unknown or deleted user → recorded, `RecipientNotFound`. Suspended users are still returned (security notices reach them).
-5. Snapshot culture (`RecipientCulture`: walks the locale's parents to `en`, `ms` or `zh-Hans`, else `en`; never `CurrentUICulture`) and variables (request + `display_name` + contact callback). They must exactly equal the declared variables, or throw.
-6. Channels = default channels minus the user's "off" rows (read only for configurable types); mandatory always kept. Email destination = `EmailOverride` (link types) or the contact's current email; an invalid address skips the email with a Warning. Nothing left → recorded, `NothingToDeliver`.
-7. Due time: now, except **email of a non-`Critical` type** inside quiet hours → end of the window in the recipient's zone (DST gaps and overlaps handled). In-app never deferred. Evaluated once at creation.
-8. Save inbox row + notification + deliveries in one transaction; `notifications.created` counter +1.
+| Channel | Files | `RenderedMessage` |
+|---|---|---|
+| Email | `Templates/Email/{type}.{culture}.subject.scriban`, `.text.scriban`, `.html.scriban` | `Subject`, `TextBody`, `HtmlBody` (the `html` part inside the culture's layout) |
+| In-app | `Templates/InApp/{type}.{culture}.title.scriban`, `.body.scriban` | `Subject` (the title), `TextBody` (the body); `HtmlBody` is `null` |
 
-## Delivery worker
+The email layouts are `Templates/Email/_layout.{en,ms,zh-Hans}.html.scriban` in this module: a minimal responsive HTML email (one table at most 600 pixels wide, inline styles only, no images, scripts or remote resources, `lang` set to the culture, the subject as `<title>`) whose footer shows the product name and says why the recipient got the email. The `ms` and `zh-Hans` layouts are drafts for a native speaker to review. MSBuild names a resource `{assemblyName}.Templates.{Email|InApp}.{file name}`; the dots of a type code (`auth.password_changed`), the hyphen of `zh-Hans` and the underscore of `_layout` are kept as they are (`TemplateCompletenessTests` lists the real names).
 
-`DeliveryBackgroundService` runs the singleton `DeliveryDispatcher` while `Notifications:Delivery:Enabled`. It drains (a full batch is followed at once by another), then waits `PollingInterval` (5 s). A failed poll logs Error and the next poll retries. Several instances can run at once.
+**Placeholders.** A template sees only strings: the variables the type declares (`{{ display_name }}`), its secret variables, and `{{ product_name }}` from `Notifications:Templates:ProductName` (reserved: a supplied variable of that name is ignored). There are no built-in functions, so callers pass numbers and dates already formatted for the recipient (for example `occurred_at` in the recipient's time zone); literal arithmetic in a template formats with the invariant culture. `if`, `else` and `for` work as in Scriban, but a template's own names must be `$` locals (`for $item in ...`, `$total = ...`): any other name it reads, assigns, loops over, captures or declares counts as a variable it uses, because Scriban looks such a name up in the model whenever the definition has not run. `this` (the whole model, in any form: `this.x`, `this["x"]`, `with this`, `for ... in this`, `import this`) is refused, since it would read every variable, secrets included, without naming one. A layout sees only `content`, `subject` and `product_name`.
 
-**Claim.** One SQL statement: `UPDATE` over `SELECT TOP (@BatchSize) ... WITH (UPDLOCK, READPAST, ROWLOCK) WHERE Status = 0 AND NextAttemptAt <= @Now AND (LockedUntil IS NULL OR LockedUntil < @Now) ORDER BY NextAttemptAt`, setting `LockedUntil = now + LeaseDuration` and `AttemptCount + 1`. No transaction is held while sending. Served by the filtered index `IX_Deliveries_Status_NextAttemptAt` (`[Status] = 0`).
+**Encoding.** Values are data: they are inserted as text and never parsed as templates, so a display name of `{{ 1+1 }}` prints as written.
 
-**Per delivery, own DI scope:**
+- `html` parts: every value is HTML-encoded (`WebUtility.HtmlEncode`) before it reaches the template, so `<script>` becomes `&lt;script&gt;` without the template doing anything. The layout receives the rendered `html` part as `content` without encoding, and `subject` and `product_name` encoded. Put values only in element text or in **quoted** attribute values (`href="{{ action_url }}"`), never in an unquoted attribute, a `<script>` or a `style`; link variables come from trusted code (Auth builds its links).
+- `subject`, `text`, `title` and `body` parts get the values unchanged; they are plain text (an in-app client must display them as text). The subject and the in-app title become one line (line breaks, tabs and other control characters turn into spaces) and are cut to 300 characters; every part is trimmed.
+- Secret variables (a single-use link) may appear only in the email `text` and `html` parts (D4); a completeness test fails if a subject, a title or an in-app body uses one.
 
-- No longer pending under this lease → skip (lost lease).
-- `ExpiresAt` passed → `Expired`, not rendered.
-- `AttemptCount > MaxAttempts` (earlier attempts died mid-send) → dead-lettered `attempts_exhausted`, no send.
-- Otherwise read `Data`; for **email only** decrypt `ProtectedData` in memory; render in the snapshotted culture; call the channel.
-- Save the outcome (plus any in-app row) in one save guarded by the lease. On `DbUpdateConcurrencyException` the lease was lost and the other owner's outcome stands.
-- After a successful save, run `DeliverySaveCallbacks` (the live push).
+**Fallback.** `EmbeddedTemplateStore` looks a part up in the requested culture, then in `en`; an unsupported culture goes straight to `en`. The culture is the one snapshotted on the notification (`RecipientCulture`), never `CultureInfo.CurrentUICulture`. A template that exists but does not parse fails instead of falling back. Each resource is read and parsed once and cached for the life of the process.
 
-**Lease safety margin** = `LeaseDuration / 5`, at least 30 s, at most half the lease (1 min with the default 5 min). With less lease left, the worker starts nothing more and **releases** the unstarted rest of the batch in one `UPDATE` (clears the lease, gives the attempt back), so the next poll takes them at once. The same release happens on shutdown. An outcome the channel already gave is saved even during shutdown, with a 30 s ceiling; the release has a 10 s ceiling.
+**Sandbox.** Templates are trusted code, reviewed in pull requests; values are not. Each part renders with a fresh model and a `TemplateContext` that has no built-in functions (so no `include`, `date.now` or `object.eval_template`), no template loader, no access to .NET members of a value (a value is a plain string; Scriban's own string `.size` and indexing remain reachable and harmless), `StrictVariables`, at most 1,000 loop iterations, 20 nested calls and 200,000 characters of output, and the invariant culture. Before rendering, the variables the template reads (collected from its Scriban syntax tree by `TemplateVariables`) are compared with those supplied, so a template cannot call anything that is not a supplied value; `this` never counts as supplied. Functions therefore cannot be declared (their names are not supplied), and the recursion limit is a second line of defence.
 
-**Retry backoff** (`DeliveryRetryPolicy`), with default `MaxAttempts` 5:
+**Errors.** Every failure throws `TemplateRenderException` with `TypeCode`, `Channel`, `Culture` and `Reason`: an undeclared type, a part missing in both cultures, a parse error (the parser's message, which quotes only the template), a variable that was not supplied (by name) or a run-time failure (position and exception type only, because the engine's message can quote a value). The message never contains a variable value; the delivery worker treats it as a permanent failure.
 
-| Failed attempt | Next attempt |
-| --- | --- |
-| 1 | +1 min |
-| 2 | +5 min |
-| 3 | +15 min |
-| 4 | +1 h |
-| 5 | dead-lettered |
+**Adding a type's templates.** Declare the type and its variables in an `INotificationTypeSource`; add every part for every default channel in `en`, `ms` and `zh-Hans` under `Templates/` of the same project (this module's `.csproj` already embeds `Templates\**\*.scriban`; another project needs that line); use the same placeholders in every culture; keep secret variables out of subjects and in-app parts; then run the unit tests. `TemplateCompletenessTests` checks each registered type: every part exists and parses (`Every_type_has_every_part_for_every_default_channel_and_culture`), the cultures use the placeholders of `en` (`Every_culture_uses_the_same_placeholders_as_en`), only declared variables and `product_name` are used (`Templates_use_only_declared_variables_and_product_name`), secrets stay out of subjects and in-app parts, with `this` counted as every secret (`Subjects_titles_and_in_app_bodies_never_use_secret_variables`), and no embedded template lacks a type or layout (`No_orphan_template_resources`). Two structural checks pin what placeholder sets cannot see, without reading the language: in every culture a link email's HTML has the secret variable as an `<a href="{{ action_url }}"` and its text part has it on a line of its own, and both parts state `{{ expires_in_minutes }}` (`Every_culture_of_a_link_email_has_the_link_in_an_href_and_the_expiry`); and the security notices `auth.password_changed`, `auth.token_reuse_detected`, `auth.account_locked`, `auth.mfa_changed`, `auth.new_device_login`, `auth.external_login_linked` and `auth.external_login_unlinked` keep `en`'s number of paragraphs (text blocks, HTML `<p>`) and its placeholder occurrences in every culture, so a dropped sentence such as "if this was not you, reset your password" fails (`Every_culture_of_a_security_notice_keeps_the_paragraphs_and_placeholders_of_en`).
 
-So a failing delivery is tried at +0, +1, +6, +21 and +81 minutes. The policy's 6-hour step only applies if `MaxAttempts` is raised above 5.
+## Scheduling
 
-**Reason codes in `LastError`** (lowercase, digits, underscores, ≤50; anything else is stored as `unknown`):
+`NotificationScheduler` (`Application/Scheduling/`, scoped) is the one place an integration event becomes rows. A consumer passes a `NotificationRequest(TypeCode, RecipientUserId, SourceMessageId, Consumer, Variables, ProtectedVariables, EmailOverride, ExpiresAt)` and, optionally, a callback that computes variables from the recipient's `UserContact` (local times). `ScheduleAsync` returns a `ScheduleOutcome`; every outcome leaves the event recorded in the inbox. In order:
 
-| Failure | Code | Outcome |
-| --- | --- | --- |
-| SMTP 5xx refusing the **recipient** | `smtp_550`, `smtp_553`, ... | dead-lettered at once |
-| Address does not parse | `invalid_address` | dead-lettered at once |
-| Any other SMTP reply (4xx, refused **sender**, refused message) | `smtp_{code}` | retried |
-| Timeout / socket error / broken SMTP conversation | `timeout` / `connection_failed` / `smtp_error` | retried |
-| Anything else (TLS, auth) | exception type in snake case, e.g. `ssl_handshake_exception` | retried |
-| Channel threw | `channel_error` | retried |
-| Missing/broken template, unknown type, unreadable data | `render_failed` | dead-lettered at once |
-| No channel registered | `channel_unavailable` | dead-lettered at once |
-| Claimed past `MaxAttempts` | `attempts_exhausted` | dead-lettered, not sent |
+1. An undeclared type code, or secret variables other than exactly the type's, throw `InvalidOperationException` (a programming error; the message names variables, never values).
+2. An event the consumer already processed (`IInbox.HasProcessedAsync`) returns `AlreadyProcessed` and writes nothing.
+3. Every protected value is checked (see [[#Security|Security]]); a failure records the event and returns `Refused`.
+4. `IUserContactDirectory.FindAsync` looks the recipient up once. None (unknown or deleted) records the event, logs one Information line with the user id and returns `RecipientNotFound`.
+5. Snapshots: the culture is `RecipientCulture.Resolve(contact.Locale)`; the variables are the request's, `display_name` (when the type declares it) and the callback's, and must be exactly the type's declared variables, or `InvalidOperationException`. The time zone is `TimeZoneResolver.Resolve(contact.TimeZone)`; an empty or unknown id means UTC and logs a Warning naming only the user id.
+6. Channels: the type's default channels, minus those the recipient switched off (`notify.UserPreferences`, read only for a type with an optional channel); a mandatory channel is always kept. The email destination is `EmailOverride` (the address a link was issued for) or else the contact's current address; one that is not a single valid address skips the email delivery with a Warning naming only the user id. Push, only while `Notifications:Push:Enabled`, gets one delivery per active device of the recipient (destination: the device id), except the devices of the request's `ExcludedSessionId` (the `NewDeviceSignedIn` consumer sets it to the new session, which is not told about itself); `IUserSessionDirectory` answers which of the devices' sessions are still active, and a device whose session ended is deactivated (`SessionEnded`) in the same save. No device left means no push delivery; the other channels go ahead. No channel left records the event and returns `NothingToDeliver`.
+7. Due times: every delivery is due now, except an **email** or a **push** of a type that is not `Critical` inside the recipient's quiet hours (`notify.UserSettings`), which is due at `QuietHours.NextAllowedAt(now, zone)`. Critical types (every `auth.*` type) and in-app deliveries are never deferred (D11).
+8. `Notification.Create` stores `Data` (JSON of the variables, keys sorted), `ProtectedData` (JSON of each secret variable to the request's ciphertext, **unchanged**; null when there is none), the priority, the culture, `ExpiresAt` from the request and the current trace id as `CorrelationId`; one `Delivery` per channel follows.
+9. The inbox record, the notification and its deliveries are saved in **one** save through `SaveChangesUnlessInboxDuplicateAsync`. A concurrent delivery of the same event that saved first makes it answer `false`: nothing is written and the outcome is `AlreadyProcessed`, never an exception. Otherwise `notifications.created` counts one and the outcome is `Scheduled`.
 
-Guarantees: **email is at least once** (a crash after the server accepted, or a lost lease, can send twice); **in-app is exactly once** (the row's key is the delivery id; a duplicate-key save is resolved as `Sent` without a second row).
+Anything else that throws (the database, the directory) is an infrastructure failure: the publishing module's outbox retries the event, and the inbox makes the retry safe.
 
-## Channels
+## Security
 
-| Channel | Status | Implementation |
-| --- | --- | --- |
-| Email | Built | `EmailChannel` → `SmtpEmailTransport` (MailKit `SmtpClient`, fresh connection per message, STARTTLS when `UseTls`, authenticates only when `Username` set). Locally Mailpit from `docker-compose.yml` (SMTP `127.0.0.1:1025`, UI `localhost:8025`). |
-| In-app | Built | `InAppChannel` stages the `InAppNotifications` row; after the save, `SignalRInAppNotificationPusher` sends `notificationReceived` to `Clients.User(userId)`. Push is best effort, bounded to 5 s, failures logged at Warning and ignored. The inbox is the source of truth. |
-| Push (FCM/APNs), SMS, webhooks | Not built | Listed as not built (D17): planned as their own plan, each behind an `Enabled` setting. |
+- **Secrets are checked by kind, never kept in the clear.** A `Link` secret is a single-use link that a template puts in an `href`, where HTML encoding does not stop a `javascript:` URL. The scheduler therefore decrypts each protected value with `ISecretProtector`, in memory, only to check it against its kind. A `Code` must be 4 to 10 ASCII digits (`NotificationScheduler.MinCodeLength` and `MaxCodeLength`; anything else is `unsafe_code`). A `Link` must be at most 2048 characters (`NotificationScheduler.MaxLinkLength`, measured on the decrypted text) and an absolute URI (`Uri.TryCreate(..., UriKind.Absolute)`) with scheme `http` or `https` (in any case: the scheme is normalized), a host and **no user info** (`https://app.example.test@evil.example.test/` reads like the app's own host but goes elsewhere). The plaintext is dropped at once: it is never stored, logged or put in an exception message, and the row keeps the event's ciphertext as is. A value that does not decrypt (`CryptographicException`) or fails the check refuses the whole event: the inbox records it (so a poison event is not retried for ever), a Warning names only the event id, the type code and a fixed `Reason` (`undecryptable` when it does not decrypt, `unsafe_url` for a link's scheme, host, user info or length, `unsafe_code` for a code that is not 4 to 10 digits), and nothing else is created. The delivery worker decrypts again only while rendering an email (ADR 0020).
+- **One plain address per email.** `EmailDestination.IsValid` (`Domain/Deliveries/`) accepts exactly one address that `System.Net.Mail.MailAddress` parses to itself, with no display name, white space, control character (a line break could inject a header), comma or semicolon, and at most 320 characters. The scheduler skips an email delivery whose address fails it, and `Notification.AddDelivery` refuses one as a second line of defence.
+- **Nothing personal in logs or metrics.** Logs name user ids, event ids and type codes only; never an address, a link, a display name or another variable value. Metric tags carry only fixed values: the type code, the channel and the result.
+- **A push token is a bearer value.** The FCM registration token is stored (it is the address FCM sends to) but never logged, returned by an endpoint, put in an exception message or a metric tag; `PushDevice`, `PushMessage` and the registration command print no token. A push destination is the device id, so delivery rows and the administrator's list never hold the token. A queued push to a device that changed hands since is refused (`device_reassigned`).
+- **Hub tickets are bearer secrets for 30 seconds.** `HubTicketTokens` makes them from 32 random bytes; only their SHA-256 is stored, and a ticket is never logged, stored, put in an exception message or in a metric tag. One works for one request on `/hubs/notifications` only, so a ticket that leaks into a proxy log (a proxy writes the URL before it forwards the request, so the ticket may not be spent yet) is worth one request for at most 30 seconds. A JWT is never read from a query string ([[#Realtime hub|Realtime hub]], ADR 0021).
 
-Adding a channel: implement `INotificationChannel` (internal, scoped), add an enum value to `NotificationChannel` (never renumber), register it, add templates for its parts in `EmbeddedTemplateStore.PartsOf`. A channel reports expected failures as `ChannelSendResult.Transient/Permanent(code)`, never as exceptions, and never logs an address, link or body.
+## Email channel
 
-## Templates (ADR 0019)
+`EmailChannel` (`Infrastructure/Channels/Email/`, scoped like every channel) delivers the `Email` deliveries: it builds an `EmailMessage(To, Subject, TextBody, HtmlBody?)` (`Application/Abstractions/`) from the delivery's destination and the rendered subject, text and HTML, and hands it to `IEmailTransport`. Nothing is stored or logged there, because the message may hold a decrypted single-use link; for the same reason `EmailMessage`, `RenderedMessage` and `DeliveryWork` (and the other records that hold an address, a rendered text or a variable value) override `PrintMembers`, so a compiler-generated `ToString` in a log line or an assertion message prints only ids and codes. `NotificationsModule.AddEmailChannel` registers the channel, the transport and the options.
 
-Scriban files embedded as resources in the assembly of the type's source (`<EmbeddedResource Include="Templates\**\*.scriban" />` in the csproj).
+**The SMTP transport.** `SmtpEmailTransport` (singleton) is Plan 2's Auth `SmtpEmailSender`, moved here with classified failures. It uses MailKit's `SmtpClient` with a fresh connection per message (STARTTLS when `Notifications:Email:UseTls` is on, otherwise none), authenticates only when `Username` is set, sends and disconnects; `Timeout` bounds the connect and the send. A failure while saying goodbye after the server accepted the message is ignored, so it cannot cause a second send. Locally, Mailpit from `docker-compose.yml` catches the mail: SMTP on `127.0.0.1:1025` and the inbox at <http://localhost:8025> (loopback only, no login).
 
-| Channel | Files | Rendered as |
-| --- | --- | --- |
-| Email | `Templates/Email/{type}.{culture}.subject.scriban`, `.text.scriban`, `.html.scriban` | subject, plain text, HTML inside `_layout.{culture}.html.scriban` |
-| In-app | `Templates/InApp/{type}.{culture}.title.scriban`, `.body.scriban` | title, body (plain text) |
+**Failures.** The transport throws `EmailSendException(isPermanent, reason)`: the reason is a short code and the whole exception message, and the original exception is never attached, because its message (the server's reply) can quote the address. The channel turns it into `ChannelSendResult.Permanent` or `Transient` with that code (one that is not a short code becomes `unknown`), and the delivery worker dead-letters or retries on its schedule ([[#Background processing|Background processing]]).
 
-Today: 108 email parts (12 types × 3 cultures × 3 parts) + 24 in-app parts (4 types × 3 × 2) + 3 layouts.
+| Failure | Reason (`LastError`) | Kind |
+|---|---|---|
+| The address does not parse (`MailboxAddress.TryParse`); nothing is sent | `invalid_address` | permanent |
+| The server refuses the recipient (`RecipientNotAccepted`) with a 5xx reply | `smtp_{code}`, such as `smtp_550` or `smtp_553` | permanent |
+| Any other SMTP reply: a 4xx, a refused **sender** (`SenderNotAccepted`, even with a 5xx: a configuration fault), a refused message, an unexpected reply | `smtp_{code}`, such as `smtp_451`, `smtp_550` or `smtp_554` | transient |
+| MailKit's or the socket's timeout | `timeout` | transient |
+| A socket error: connection refused, reset, unreachable | `connection_failed` | transient |
+| A broken SMTP conversation (`SmtpProtocolException`, not connected) | `smtp_error` | transient |
+| Anything else (TLS handshake, authentication) | the exception type in snake case, such as `ssl_handshake_exception` or `authentication_exception` | transient |
 
-Rendering rules:
+A permanent failure dead-letters the delivery after one attempt, without a retry; a transient one is retried at +1, +5, +15 and +60 minutes and then dead-lettered. A failure of one delivery never stops the others in the batch. The transport logs one Information line when an email was sent, and a Warning with the reason, whether it is permanent and the exception type when it was not: never the address, the bodies or the server's reply.
 
-- Templates see only strings: the supplied variables plus `product_name` (from config; reserved). No built-in functions, no `include`, no template loader, no .NET members, `StrictVariables`, loop limit 1,000, recursion 20, output 200,000 chars, invariant culture.
-- In `html` parts every value is HTML-encoded before it enters the model. Put values only in element text or **quoted** attributes.
-- Subjects and in-app titles become one line, max 300 chars.
-- A template's own variables must be `$` locals; `this` is always refused (it would expose secrets).
-- Lookup falls back to `en` when the culture's part is missing; a part that exists but does not parse is an error.
-- Any failure is a `TemplateRenderException` (never quotes a value) → delivery dead-lettered `render_failed`.
-- Secret variables may appear only in email `text` and `html` parts.
-- `ms` and `zh-Hans` texts (templates, layouts, error messages) are **drafts** awaiting native review.
+### Changes from Plan 2
 
-### Adding a template
+Plan 2's Auth module sent its emails itself (`IEmailSender`, `AuthEmails` and two outbox handlers); they were removed in the email cut-over. What changed for the recipient and the operator:
 
-1. Declare the type and its variables in an `INotificationTypeSource`.
-2. Add every part for every default channel in `en`, `ms` and `zh-Hans` under `Templates/` of the same project (a project other than this module needs the `EmbeddedResource` line).
-3. Use the same placeholders in every culture; keep secrets out of subjects and in-app parts.
-4. Run the unit tests. `TemplateCompletenessTests` fails on a missing part, a placeholder mismatch across cultures, an undeclared variable, a secret in the wrong part, or an orphan template file.
+- **Templates and language.** Every email is rendered from this module's templates, with an HTML and a text part, in the recipient's saved language (`en`, `ms`, `zh-Hans`; [[#Recipient culture and time zone|Recipient culture]]) instead of English only. Some subjects changed: the registration-attempt notice is "Sign-up attempt with your email address"; an administrator-created account gets `auth.account_created` ("Your account is ready: set your password") and a forced reset `auth.password_reset_required` ("An administrator asked you to set a new password") instead of the self-service reset email.
+- **More notices.** A password change, a lockout and a detected refresh-token reuse are now emailed too (`auth.password_changed`, `auth.account_locked`, `auth.token_reuse_detected`).
+- **No stale links.** A link that was replaced or used before the Auth outbox ran is never published, so it is never emailed ([[modulith-backend Module - Auth#Publishing|Auth: Publishing]]).
+- **Asynchronous, with retries.** The Auth outbox only publishes; the delivery worker sends. An SMTP outage no longer fails and retries the Auth outbox handler: it delays the email, which is retried on the schedule above and then dead-lettered; a rejected address is dead-lettered at once; a link that expires while it waits is not sent (`Expired`).
+- **Settings.** `Auth:Email` became `Notifications:Email` with the same keys and defaults; a host that still has an `Auth:Email` key does not start ([[#Configuration|Configuration]], D15).
 
-## Secrets in events (ADR 0020)
+## Push channel
 
-- Auth builds the single-use link (from `Auth:Links`) and publishes it re-encrypted with the shared `ISecretProtector` (Data Protection purpose `TemplateName.Secrets.v1`) as `ProtectedActionUrl`.
-- Notifications stores that ciphertext unchanged in `Notifications.ProtectedData`.
-- Plaintext exists only in memory at two points: the scheduler's URL check, and the worker's email render.
-- Never in a subject, an in-app text, a log, a metric tag or `LastError`. Records that may hold a secret or address override `PrintMembers` so `ToString` shows ids only.
-- Consequence: the Data Protection key ring in `auth.DataProtectionKeys` also protects pending links in `notify.*`. It must be encrypted at rest before production (production checklist item; see [[modulith-backend - Auth and Security]]).
+Push is **off by default** (`Notifications:Push:Enabled`, [[#Configuration|Configuration]]); turning it on and adding a Firebase project and credentials delivers the types that declare push to every device the user is signed in on. Decided in [[modulith-backend ADR 0039 - Session Bound Push Devices|ADR 0039]]: FCM only (iOS through FCM with the APNs key uploaded to Firebase), devices bound to the session that registered them, one delivery per device.
 
-## Hub and tickets (ADR 0021)
+**Devices.** The app registers its FCM token on every start (and after each sign-in, and whenever FCM rotates it): the call is an idempotent upsert, so a device deactivated for any reason comes back with the app's next start rather than its next sign-in (`POST /api/v1/notifications/devices`, [[#Endpoints|Endpoints]]). A registration is an upsert by the token's hash: a token seen before moves to the caller and the current session (the access token's `sid`) and is reactivated, so a phone signed in again, or one that changed hands, keeps one row. A new token registered in the same session replaces the one the session had (`Replaced`): it is the token the app had before FCM rotated it. Beyond `Notifications:Push:MaxDevicesPerUser` (10) active devices the oldest registrations are deactivated (`Replaced`). Two registrations of one token at once collide on the unique hash and are staged again from fresh reads (`ConflictRetry`). The routes work while push is off, so an app can register before an operator turns it on.
 
-Why tickets: a browser WebSocket cannot send headers, so SignalR's JS client puts the credential in `?access_token=`. A JWT there would leak into proxy logs and be valid for the whole API for 10 minutes.
+**Sending.** `PushChannel` (`Infrastructure/Channels/Push/`, registered only while push is enabled) loads the device in the worker's scope, so a deactivation is saved with the delivery's outcome:
 
-- `POST /api/v1/notifications/hub-tickets` returns a 32-byte random ticket (base64url, 43 chars). Only its SHA-256 is stored. Lifetime `TicketLifetime` (30 s).
-- The `HubTicket` scheme reads tickets **only** on `/hubs/notifications` and below: from `access_token`, else `Authorization: Bearer`. Consumption is one `UPDATE ... OUTPUT inserted.UserId WHERE ConsumedAt IS NULL AND ExpiresAt > @now`, so two racing requests cannot both win.
-- Success gives a principal with only `sub`, expiring after `ConnectionLifetime` (10 min). The hub closes the connection then (`CloseOnAuthenticationExpiration`); the client reconnects with fresh tickets.
-- The hub also accepts the normal JWT, but **only in the `Authorization` header**. A JWT in the query string is refused.
-- A connection is two requests (negotiate + WebSocket), so it needs **two tickets**. The client's token factory must fetch a new ticket on every call; a cached value fails with 401. With `skipNegotiation: true` + WebSockets transport it is one request, one ticket.
-- WebSockets only. Stateful reconnect off. No `Origin` check (the hub accepts no cookie, so there is nothing for a hostile page to ride on).
-- Rate limit: `TicketsPerMinute` (30) per user per minute, fixed window, partition `user:{sub}`. In memory per instance by default; shared through Redis with `Caching:Provider = redis`.
-- Multi-instance: without Redis a push reaches only connections on the instance that delivered it. With Redis the SignalR backplane carries it everywhere. Tickets live in SQL, so negotiate and WebSocket may hit different instances.
-- `access_token` values are masked in Serilog events and the `url.query` trace tag.
+| Situation | Reason | Kind | Device |
+|---|---|---|---|
+| The device row no longer exists (the cleanup removed it) | `device_not_found` | permanent | none |
+| The device is inactive | `device_inactive` | permanent | none |
+| Another user registered the device since (a phone that changed hands) | `device_reassigned` | permanent | kept (the new owner's) |
+| Its session is no longer active | `session_ended` | permanent | deactivated, `SessionEnded` |
+| Otherwise | sent through `IPushTransport` | | below |
 
-## Preferences and quiet hours
+The title and body are the `title` and `body` parts, cut to 200 and 1000 characters; the message carries `notificationId`, `typeCode` and `category` as data, and a `Critical` or `High` notification is urgent (Android `HIGH`, APNs priority `10`; otherwise `NORMAL` and `5`). Secret variables never reach push.
 
-Preferences:
+**The FCM transport.** `FcmPushTransport` sends `POST https://fcm.googleapis.com/v1/projects/{ProjectId}/messages:send` through the named client `push-provider` on the resilience pipeline of the same name ([[modulith-backend Building Block - Infrastructure Common#Add a pipeline for a new provider|infrastructure-common]]); the pipeline does not retry the `POST` (no `RetryUnsafeMethods`), so the worker's schedule is the retry. The OAuth token comes from `GoogleFcmAccessTokenSource` (`Google.Apis.Auth`, scope `firebase.messaging`): the service account of `Notifications:Push:Fcm:CredentialsJson`, or Google's application default credentials when it is empty; the credential caches and refreshes its token. A failure is classified by the FCM `errorCode` in the answer's details, else by the status alone; the answer's body is never logged or attached, because it can quote the token:
 
-- Default is **on** for every channel a type uses. A row is stored only for "off".
-- `PUT` validates every item first, in order; the first invalid item answers the request and nothing is stored. The last duplicate for the same type and channel wins.
-- Switching on deletes the row; switching on a mandatory channel is a no-op (200).
-- Concurrent updates by the same user are retried by `ConflictRetry` (3 attempts; the last saves plainly, so a remaining conflict is 409 `concurrency.conflict`).
-- Changes affect deliveries created afterwards only.
+| FCM answer | Reason | Kind | Device |
+|---|---|---|---|
+| `UNREGISTERED` | `fcm_unregistered` | permanent | deactivated, `RejectedByProvider` |
+| `SENDER_ID_MISMATCH` | `fcm_sender_id_mismatch` | permanent | kept: most often the server's own Firebase project is wrong, and deactivating would silence every device |
+| `INVALID_ARGUMENT` | `fcm_invalid_argument` | permanent | kept (may be the payload) |
+| `QUOTA_EXCEEDED`, `UNAVAILABLE`, `INTERNAL` | `fcm_quota_exceeded`, `fcm_unavailable`, `fcm_internal` | transient | kept |
+| `THIRD_PARTY_AUTH_ERROR` (the APNs key in Firebase is wrong) | `fcm_third_party_auth_error` | transient (a configuration fault) | kept |
+| The OAuth token cannot be obtained | `fcm_auth_failed` | transient | kept |
+| No FCM error code: the status alone (401, 403, 408, 429 and 5xx transient, any other 4xx permanent) | `fcm_http_{status}` | per status | kept: a 403 or 404 without the code may be the project's configuration, not the token |
+| A connection failure, a timeout, an open circuit breaker | `connection_failed`, `timeout`, `circuit_open` | transient | kept |
 
-Quiet hours:
+The transport logs one Information line per accepted push and a Warning per refusal (reason, permanence), naming the delivery id, the device id and the type code only. While push is off no channel is registered: a push delivery left pending from before is dead-lettered with `channel_unavailable`.
 
-- A daily window `[start, end)` in the user's **Auth** time zone (changed through `PUT /api/v1/auth/me`, read-only here). `end < start` crosses midnight.
-- Defers **email** of **non-`Critical`** types only. In-app is never deferred.
-- `"HH:mm"` only (`HourMinuteJsonConverter`); `"24:00"`, `"7"`, `"07:00:00"` → 400 `request.malformed`.
-- One null, or equal times → 400 `notifications.invalid_quiet_hours`.
-- `RowVersion` on the profile; conflicts retried like preferences.
+## SMS channel
 
-## Configuration
+SMS is **off by default** (`Notifications:Sms:Enabled`, [[#Configuration|Configuration]]); turning it on and adding Twilio credentials texts the types that declare SMS. Today that is two types, Auth's phone codes (`auth.phone_verification` to verify a number and `auth.phone_sign_in` to sign in with it, both mandatory SMS); Auth's `Auth:Phone:Enabled` (and `Auth:Phone:SignInEnabled` for sign-in) turns its routes on, and they are turned on together. Decided in [[modulith-backend ADR 0040 - Phone Verification Codes and SMS|ADR 0040]]: Twilio only, the code generated and checked by Auth, a code-kind secret variable; sign-in in [[modulith-backend ADR 0041 - Phone Number Sign-in|ADR 0041]].
 
-From the options classes and `appsettings.json` (they agree). All sections are validated on start.
+**Scheduling.** The scheduler texts the request's `SmsOverride` (the pending number a phone code was issued for) or else the recipient's verified `UserContact.PhoneNumber`; a destination that is not a number in E.164 skips the SMS delivery with a Warning naming only the user id. While SMS is off the channel is dropped as push is, so a type whose only channel is SMS records its event with `NothingToDeliver` and is never retried. SMS follows quiet hours like email and push, but the phone code is `Critical` and never deferred.
 
-| Key | Default | Range / notes |
-| --- | --- | --- |
-| `Notifications:Templates:ProductName` | `TemplateName` | Required, ≤100. `{{ product_name }}` and the email footer |
-| `Notifications:Email:Host` | `localhost` | Required. Default = Mailpit |
-| `Notifications:Email:Port` | `1025` | 1-65535 |
-| `Notifications:Email:UseTls` | `false` | STARTTLS. Must be `true` when `Username` is set, unless `Host` is loopback |
-| `Notifications:Email:Username` | empty | User secrets or env only. Empty = no SMTP auth |
-| `Notifications:Email:Password` | empty | User secrets or env only |
-| `Notifications:Email:From` | `no-reply@localhost.test` | Must be a valid address |
-| `Notifications:Email:FromName` | `TemplateName` | ≤100 |
-| `Notifications:Email:Timeout` | `00:00:30` | 1 s - 5 min, per connect and per send |
-| `Notifications:Delivery:Enabled` | `true` | Integration tests set `false` and dispatch by hand |
-| `Notifications:Delivery:PollingInterval` | `00:00:05` | 1 s - 1 h |
-| `Notifications:Delivery:BatchSize` | `10` | 1-100 |
-| `Notifications:Delivery:MaxAttempts` | `5` | 1-10 |
-| `Notifications:Delivery:LeaseDuration` | `00:05:00` | 30 s - 1 h. Keep above the slowest batch |
-| `Notifications:Hub:TicketLifetime` | `00:00:30` | 5 s - 5 min |
-| `Notifications:Hub:ConnectionLifetime` | `00:10:00` | 1 min - 1 h |
-| `Notifications:Hub:TicketsPerMinute` | `30` | 1-1000 |
-| `Notifications:Retention:HubTickets` | `01:00:00` | After `ExpiresAt`. Zero/empty = off; negative refused at start. **Not in `appsettings.json`** |
-| `Notifications:Retention:Notifications` | `180.00:00:00` | After `CreatedAt`. Not in `appsettings.json` |
-| `Notifications:Retention:InAppNotifications` | `180.00:00:00` | After `CreatedAt`. Not in `appsettings.json` |
+**Sending.** `SmsChannel` (`Infrastructure/Channels/Sms/`, registered only while SMS is enabled) sends the rendered one-line `text` part to the delivery's number through `ISmsTransport`; a destination that is not a number is `invalid_number`, permanent. The worker decrypts the secret `code` for SMS as for email (never for in-app or push).
 
-Building-block settings that matter here: `Retention:Inbox` (7 days), `Retention:BatchSize` (1000), `Jobs:MaxBatchesPerRun` (100), `Jobs:{JobName}:Enabled` and `Jobs:{JobName}:Interval`, `Outbox:PollingInterval` (5 s, part of the latency), `Caching:Provider`.
+**The Twilio transport.** `TwilioSmsTransport` sends `POST https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json`, a form with `To`, `Body` and `From` or `MessagingServiceSid`, with Basic authentication (the account SID and auth token), through the named client `sms-provider` on the resilience pipeline of the same name ([[modulith-backend Building Block - Infrastructure Common#Add a pipeline for a new provider|infrastructure-common]]). The pipeline does not retry the `POST` (no `RetryUnsafeMethods`); the delivery worker's schedule does.
 
-**Old `Auth:Email` refused (D15).** SMTP settings moved from `Auth:Email` to `Notifications:Email` with the same keys and defaults. `LegacyEmailSettingsCheck` fails start-up if **any** key exists under `Auth:Email` from any source (settings file, user secrets, env var `Auth__Email__Host`), with the message `Auth:Email has moved to Notifications:Email ...`. It exists so production mail is never silently sent to the default `localhost`. Rename the keys (`Notifications__Email__Host` etc.). `Auth:Links` and `Auth:Verification` stay in Auth.
+| Twilio answer | Reason | Kind |
+|---|---|---|
+| Code 21211 (invalid `To`), 21614 (not a mobile), 21408 (region not enabled), 21610 (the recipient replied STOP) | `twilio_{code}` | permanent |
+| Code 20003 (authentication), 21606 (a `From` that is not the account's), 21659 | `twilio_{code}` | transient (a configuration fault: fixing it lets the waiting deliveries through) |
+| No such code: the status alone (401, 408, 429 and 5xx transient, any other 4xx permanent), also when the answer is not Twilio's JSON or its `code` is not an integer | `twilio_http_{status}` | per status |
+| A connection failure, a timeout, an open circuit breaker | `connection_failed`, `timeout`, `circuit_open` | transient |
 
-## Retention and cleanup jobs (ADR 0028)
+On success the transport returns Twilio's message SID when it matches `^(SM|MM)[0-9a-f]{32}\z` (else none, with a Warning naming the delivery id), and the delivery keeps it in `ProviderMessageId`. A SID that is not one never fails a text that was sent: a throw there would make the worker retry and text again. The answer's body is never logged or attached (it can quote the number); the transport logs one Information line per accepted text and a Warning per refusal, naming the delivery id only. While SMS is off no channel is registered: an SMS delivery left pending from before is dead-lettered with `channel_unavailable`.
 
-Each derives from `BatchedCleanupJob`: `DELETE TOP (@Batch)` loops, strictly older than `now - retention`.
+**Delivery guarantees.** SMS is at least once and best effort, never guaranteed:
 
-| Job | Interval | Deletes |
-| --- | --- | --- |
-| `NotificationsHubTicketsCleanup` | hourly | `HubTickets` with `ExpiresAt` older than 1 h, consumed or not |
-| `NotificationsRowsCleanup` | daily | `Notifications` older than 180 days with **no `Pending` delivery**; deliveries go by cascade, dead letters included |
-| `NotificationsInAppCleanup` | daily | `InAppNotifications` older than 180 days, **read or unread**, independently of the notification |
-| `NotificationsInboxCleanup` (building block, from `AddInbox`) | daily | `InboxMessages` processed more than `Retention:Inbox` (7 days) ago |
+- `Sent` means Twilio accepted the message, not that the phone received it. Delivery receipts (Twilio status callbacks) are a planned follow-up; `ProviderMessageId` is what they will key on, and today it lets support look the message up in Twilio.
+- A transient failure is retried by the delivery worker's schedule (1, 5, 15, 60 minutes), never past the notification's `ExpiresAt`: a phone code expires with the code, so a text that waited too long is `Expired`, never sent. A permanent failure dead-letters with its reason, and an administrator can retry it ([[#Delivery administration|Delivery administration]]).
+- Idempotency: the integration event is consumed once (the inbox) and creates one notification (the unique source index). Twilio's Messages API has no idempotency key, and a `POST` that timed out, or whose answer was lost after Twilio accepted it, may have reached Twilio, so the worker's retry can text the same code twice (the same code, because the stored ciphertext is rendered again).
+- A user who receives nothing requests a new code after Auth's cooldown.
 
-Migrations, in order: `InitialNotifications` (2026-10-09), `AddDeliveryAdminIndexes` (2026-10-16), `AddCleanupIndexes` (2026-10-20).
+**What to monitor.**
+
+- **Latency.** A code reaches the phone about two polling intervals after the request (Auth's outbox, then the delivery worker). Watch `notifications.delivery.duration` and `notifications.deliveries` with `channel` `sms`; lower `Outbox:PollingInterval` and `Notifications:Delivery:PollingInterval` if codes arrive too slowly.
+- **Failures.** A rise in SMS `retry` or `dead_lettered` results; a `twilio_20003` or `twilio_21606` reason means the credentials or the sender are wrong, and every text waits until they are fixed.
+- **Volume.** A jump in `notifications.created` for `auth.phone_verification` or `auth.phone_sign_in` beyond your sign-up and sign-in rates can be SMS pumping.
+- **Stale number data.** A rise in Auth's `auth.invalid_phone_number` answers for one region can mean the phone number library's metadata is out of date ([[modulith-backend Module - Auth#Phone number|Auth: Phone number]]).
+
+**Before production** (also in the [[modulith-backend Deployment - Production Checklist|production checklist]]): turn on Twilio's SMS Pumping Protection for Programmable Messaging; limit Twilio's geo permissions to the regions in `Auth:Phone:AllowedRegions`; set a spend limit (a usage trigger on SMS spend, and auto-recharge off or capped); and send Twilio's usage triggers and the signals above to the operators. The per-user limits bound one account; many accounts can still pump, and these are the guards across accounts.
 
 ## Error codes
 
-Messages in `Resources/NotificationsErrorMessages.resx` with `.ms` and `.zh-Hans` (drafts).
+<!-- Every error code the module returns ({module}.snake_case), its HTTP status, its params and its English message. Messages live in Resources/{Module}ErrorMessages.resx with .ms.resx and .zh-Hans.resx (ADR 0009). -->
 
-| Code | HTTP | When |
-| --- | --- | --- |
-| `notifications.notification_not_found` | 404 | Mark-read on an unknown id or another user's notification |
-| `notifications.unknown_type` | 400 | Preferences `PUT` names a type not in the catalog |
-| `notifications.channel_not_supported` | 400 | Preferences `PUT` names a channel the type does not use |
-| `notifications.channel_mandatory` | 400 | Preferences `PUT` tries to switch off a mandatory channel |
-| `notifications.invalid_quiet_hours` | 400 | One time null, or start equals end |
-| `notifications.delivery_not_found` | 404 | Retry of an unknown delivery |
-| `notifications.delivery_not_retryable` | 409 | Retry of a delivery that is not dead-lettered (including one another request just retried) |
-| `notifications.delivery_expired` | 409 | Retry of a dead letter past its `ExpiresAt` |
+Declared in the domain (`Domain/Deliveries/DeliveryErrors.cs`, `Domain/InApp/InAppNotificationErrors.cs`, `Domain/Preferences/PreferenceErrors.cs`, `Domain/PushDevices/PushDeviceErrors.cs`); `notifications.device_not_found` is returned by `DELETE /api/v1/notifications/devices/{id:guid}`; `notifications.notification_not_found` is returned by `POST /api/v1/notifications/inbox/{id:guid}/read`; `notifications.unknown_type`, `notifications.channel_not_supported` and `notifications.channel_mandatory` are returned by `PUT /api/v1/notifications/preferences` and `notifications.invalid_quiet_hours` by `PUT /api/v1/notifications/preferences/quiet-hours`; `notifications.delivery_not_found`, `notifications.delivery_not_retryable` and `notifications.delivery_expired` are returned by `POST /api/v1/admin/notifications/deliveries/{id:guid}/retry`. The preference routes also answer with the common `validation.failed`, `request.malformed` and `concurrency.conflict` problems and use `http.401` for a caller without a user id; none of them is a Notifications code.
 
-Common codes also returned: `http.401`, `http.403`, `validation.failed`, `request.malformed`, `concurrency.conflict`, `pagination.invalid_sort`, `pagination.invalid_cursor`, `pagination.cursor_mismatch`, `rate_limit.exceeded`. See [[modulith-backend - Errors, Localization and Logging]].
+| Code | Status | Params | English message |
+|---|---|---|---|
+| `notifications.delivery_not_retryable` | 409 | none | Only a dead-lettered delivery can be retried. |
+| `notifications.delivery_expired` | 409 | none | The delivery has expired and cannot be retried. |
+| `notifications.delivery_not_found` | 404 | `id` | Delivery '{id}' was not found. |
+| `notifications.notification_not_found` | 404 | `id` | Notification '{id}' was not found. |
+| `notifications.device_not_found` | 404 | `id` | Device '{id}' was not found. |
+| `notifications.invalid_quiet_hours` | 400 | none | Quiet hours need both a start and an end time, and the two must differ. Send both as null to clear them. |
+| `notifications.unknown_type` | 400 | `typeCode` | Notification type '{typeCode}' does not exist. |
+| `notifications.channel_not_supported` | 400 | `typeCode`, `channel` | Notification type '{typeCode}' is not delivered through the '{channel}' channel. |
+| `notifications.channel_mandatory` | 400 | `typeCode`, `channel` | The '{channel}' channel cannot be switched off for notification type '{typeCode}'. |
+
+`Resources/NotificationsErrorMessages` and its `.ms` and `.zh-Hans` files hold every message under its code; the Malay and Simplified Chinese texts were reviewed by native speakers on 2026-11-30. Every `notifications.*` code added later goes into all three (architecture tests check the keys and the placeholders).
+
+## Events
+
+<!-- Domain events (internal, dispatched through the module outbox) and integration events (published in *.Contracts), with their handlers. -->
+
+The module raises no events and has no outbox. It consumes Auth's integration events (`TemplateName.Modules.Auth.Contracts`, D2, D6) with one `internal sealed IIntegrationEventHandler<T>` per event in `Application/AuthEvents/`. Each builds a `NotificationRequest` (with `AuthEventRequests`) and calls the [[#Scheduling|scheduler]]; its inbox consumer name is its full type name. `AddApplicationHandlers` registers them, so they run whenever Auth's outbox publishes.
+
+| Integration event | Consumer | Notification type | Variables the consumer passes |
+|---|---|---|---|
+| `EmailVerificationRequestedIntegrationEvent` | `EmailVerificationRequestedIntegrationEventHandler` | `auth.email_verification` | `expires_in_minutes`; secret `action_url` = `ProtectedActionUrl` (ciphertext as is); email to the event's `Email`; `ExpiresAt` = the link's |
+| `PasswordResetRequestedIntegrationEvent` | `PasswordResetRequestedIntegrationEventHandler` | `auth.password_reset` (`SelfService`), `auth.password_reset_required` (`ForcedByAdmin`), `auth.account_created` (`CreatedByAdmin`); another reason throws | as above |
+| `RegistrationAttemptedIntegrationEvent` | `RegistrationAttemptedIntegrationEventHandler` | `auth.registration_attempted` | none (the scheduler adds `display_name`) |
+| `PasswordChangedIntegrationEvent` | `PasswordChangedIntegrationEventHandler` | `auth.password_changed` | `occurred_at`, `time_zone` |
+| `UserLockedOutIntegrationEvent` | `UserLockedOutIntegrationEventHandler` | `auth.account_locked` | `locked_until` (`LockoutEnd`), `time_zone` |
+| `RefreshTokenReuseDetectedIntegrationEvent` | `RefreshTokenReuseDetectedIntegrationEventHandler` | `auth.token_reuse_detected` | `occurred_at`, `time_zone` |
+| `MfaChangedIntegrationEvent` | `MfaChangedIntegrationEventHandler` | `auth.mfa_changed` | `change` (`Change` as a code: `Enabled` is `enabled`, `Disabled` `disabled`, `RecoveryCodesRegenerated` `recovery_codes_regenerated`, `ResetByAdmin` `reset_by_admin`, `RecoveryCodeUsed` `recovery_code_used`; another value throws), `occurred_at`, `time_zone` |
+| `NewDeviceSignedInIntegrationEvent` | `NewDeviceSignedInIntegrationEventHandler` | `auth.new_device_login` | `ip_address` (`IpAddress`, or `""` when it is null), `occurred_at`, `time_zone` |
+| `ExternalLoginLinkedIntegrationEvent` | `ExternalLoginLinkedIntegrationEventHandler` | `auth.external_login_linked` | `provider` (`ProviderDisplayName`), `occurred_at`, `time_zone` |
+| `ExternalLoginUnlinkedIntegrationEvent` | `ExternalLoginUnlinkedIntegrationEventHandler` | `auth.external_login_unlinked` | `provider` (`ProviderDisplayName`), `occurred_at`, `time_zone` |
+| `PhoneVerificationRequestedIntegrationEvent` | `PhoneVerificationRequestedIntegrationEventHandler` | `auth.phone_verification` | `expires_in_minutes`; secret `code` = `ProtectedCode` (ciphertext, unchanged); `SmsOverride` = `PhoneNumber` (the pending number, not the user's verified one); the notification expires with the code |
+| `PhoneSignInCodeRequestedIntegrationEvent` | `PhoneSignInCodeRequestedIntegrationEventHandler` | `auth.phone_sign_in` | `expires_in_minutes`; secret `code` = `ProtectedCode` (ciphertext, unchanged); `SmsOverride` = `PhoneNumber` (the account's verified number); the notification expires with the code |
+| `PhoneNumberChangedIntegrationEvent` | `PhoneNumberChangedIntegrationEventHandler` | `auth.phone_number_changed` | `kind` (`Added` is `added`, `Replaced` `replaced`, `Removed` `removed`), `last_digits`; `occurred_at` in the user's time zone |
+
+Values are formatted by the consumer: `expires_in_minutes` is the time from consumption to `ExpiresAt` in whole minutes, rounded up and at least 1 (invariant digits); `occurred_at` and `locked_until` are `yyyy-MM-dd HH:mm` (invariant) in the recipient's time zone, and `time_zone` is the recipient's IANA id, or `UTC` when it is empty or unknown. Each consumer passes exactly the variables its type declares. The notices without a link email the recipient's current address; the link types email the address the link was issued for and expire with the link.
+
+These consumers are the only way Auth's emails are sent: Auth has no email code of its own. The delivery worker sends their email deliveries through the [[#Email channel|email channel]] and their in-app deliveries through the in-app channel.
+
+## Configuration
+
+<!-- Configuration sections and keys the module reads, with defaults. -->
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Notifications:Templates:ProductName` | `TemplateName` | The product's name as recipients know it: `{{ product_name }}` in every template and the email footer. Required, at most 100 characters; validated at start. |
+| `Notifications:Email:Host` | `localhost` | The SMTP host. The default (`localhost:1025`, no TLS) is Mailpit from `docker-compose.yml`. |
+| `Notifications:Email:Port` | `1025` (1-65535) | The SMTP port. |
+| `Notifications:Email:UseTls` | `false` | Upgrade the connection with STARTTLS. Turn it on for every real server: the host refuses to start with a `Username` and `false` unless `Host` is a loopback address (`localhost`, `127.0.0.1`, `::1`), because the credentials would travel in clear; the message names `Notifications:Email:UseTls` and never quotes a value. |
+| `Notifications:Email:Username` | empty (user secrets or environment) | The SMTP account. When empty the transport does not authenticate. Never set it in a file. |
+| `Notifications:Email:Password` | empty (user secrets or environment) | The SMTP password. Never set it in a file. |
+| `Notifications:Email:From` | `no-reply@localhost.test` | The sender address; it must be a valid email address. |
+| `Notifications:Email:FromName` | `TemplateName` | The display name shown next to the sender address (up to 100 characters). |
+| `Notifications:Email:Timeout` | `00:00:30` (1 second to 5 minutes) | How long connecting and sending may each take. |
+| `Notifications:Delivery:Enabled` | `true` | Runs the delivery worker. The integration tests set `false` and dispatch by hand. |
+| `Notifications:Delivery:PollingInterval` | `00:00:05` | The pause between polls once the due deliveries are drained; `00:00:01` to `01:00:00`. |
+| `Notifications:Delivery:BatchSize` | `10` | The most deliveries one worker claims per batch; 1 to 100. A full batch is followed at once by the next. |
+| `Notifications:Delivery:MaxAttempts` | `5` | The attempts a delivery gets before it is dead-lettered (blueprint 10.4); 1 to 10. |
+| `Notifications:Delivery:LeaseDuration` | `00:05:00` | How long a claimed batch stays hidden from other workers; `00:00:30` to `01:00:00`. Keep it longer than the slowest batch of sends. A fifth of it (at least 30 seconds, at most half) is the safety margin: no delivery starts with less lease left ([[#Background processing\|Background processing]]). |
+| `Notifications:Hub:TicketLifetime` | `00:00:30` | How long a hub ticket can be used; `00:00:05` to `00:05:00`. |
+| `Notifications:Hub:ConnectionLifetime` | `00:10:00` | How long a hub connection opened with a ticket stays open before the hub closes it; `00:01:00` to `01:00:00`. |
+| `Notifications:Hub:TicketsPerMinute` | `30` | The most hub tickets one user gets per minute (a connection takes two); 1 to 1000. Beyond it, 429 `rate_limit.exceeded`. |
+| `Notifications:Retention:HubTickets` | `01:00:00` (1 hour) | How long a hub ticket is kept after its `ExpiresAt`, consumed or not, before the hourly `NotificationsHubTicketsCleanup` deletes it. |
+| `Notifications:Retention:Notifications` | `180.00:00:00` (180 days) | How long a notification is kept after its `CreatedAt`, with its deliveries (dead-lettered ones included), unless a delivery is still pending (`NotificationsRowsCleanup`, daily). |
+| `Notifications:Retention:InAppNotifications` | `180.00:00:00` (180 days) | How long an inbox row is kept after its `CreatedAt`, read or unread (`NotificationsInAppCleanup`, daily). |
+| `Notifications:Retention:PushDevices` | `30.00:00:00` (30 days) | How long a push device is kept after its `DeactivatedAt`; an active device stays (`NotificationsPushDevicesCleanup`, daily). |
+| `Notifications:Push:Enabled` | `false` | Turns the push channel on. Off: no push delivery is created, the preferences API neither shows nor accepts the channel, and no push channel is registered. |
+| `Notifications:Push:Provider` | `fcm` | The push provider; `fcm` (any case) is the only accepted value. |
+| `Notifications:Push:MaxDevicesPerUser` | `10` (1-100) | The most active devices a user has; registering one more deactivates the oldest. |
+| `Notifications:Push:RegistrationsPerMinute` | `10` (1-1000) | The most device registrations per user per minute; beyond it, 429 `rate_limit.exceeded`. |
+| `Notifications:Push:Fcm:ProjectId` | empty | The Firebase project id; required while push is enabled, or the host does not start. |
+| `Notifications:Push:Fcm:CredentialsJson` | empty (user secrets or environment) | The service-account JSON. Empty means Google's application default credentials (`GOOGLE_APPLICATION_CREDENTIALS`, workload identity); when set it must be a JSON object whose `type` is `service_account`, or the host does not start (the message names the key, never the value). Never set it in a file. |
+| `Notifications:Sms:Enabled` | `false` | Turns the SMS channel on. Off: no SMS delivery is created (a phone code event is recorded with nothing to deliver), the preferences API neither shows nor accepts the channel, and no SMS channel is registered. Turn it on together with `Auth:Phone:Enabled`: a host with `Auth:Phone:Enabled` on and this off logs a start-up Warning (`PhoneWithoutSmsCheck`), because codes are then stored but never texted while each request still spends the user's cooldown and daily cap. |
+| `Notifications:Sms:Provider` | `twilio` | The SMS provider; `twilio` (any case) is the only accepted value. |
+| `Notifications:Sms:Twilio:AccountSid` | empty | The Twilio account SID (`AC...`); required while SMS is enabled, or the host does not start. |
+| `Notifications:Sms:Twilio:AuthToken` | empty (user secrets or environment) | The account's auth token; required while SMS is enabled. A secret: never in a file. |
+| `Notifications:Sms:Twilio:From` / `MessagingServiceSid` | empty | Exactly one is required while SMS is enabled: a sender number in E.164, or a Messaging Service (`MG...`) that picks the sender. An alphanumeric sender id or a short code goes in the Messaging Service, because `From` must be a number. |
+
+Every `Notifications:Retention` key is a `TimeSpan`: a row goes only when strictly older than it, `00:00:00` or an empty value turns that cleanup off, and a negative value stops the host at start. The batch size (`Retention:BatchSize`) and the most batches a run may take (`Jobs:MaxBatchesPerRun`) are building-block settings ([[modulith-backend - API Service#Retention|API host]]); `Jobs:{JobName}:Enabled` and `Jobs:{JobName}:Interval` (for example `Jobs:NotificationsRowsCleanup:Interval`) stop or reschedule one job.
+
+The `Notifications:Email`, `Notifications:Delivery`, `Notifications:Hub`, `Notifications:Push`, `Notifications:Sms` and `Notifications:Retention` keys are validated on start (`ValidateDataAnnotations().ValidateOnStart()`); `EmailOptions` also refuses a `Username` without `UseTls` on a host that is not a loopback address (`IValidatableObject`), and the `Auth:Email` check below still runs. The base `appsettings.json` holds development defaults for `Notifications:Email` (`localhost`, no TLS) that every other environment must override.
+
+**Moved from `Auth:Email` (D15).** Plan 2 read the SMTP settings from `Auth:Email`. The keys, defaults and ranges are unchanged; only the section moved, because Auth no longer sends mail. A host that still has **any** key under `Auth:Email`, from any source (`appsettings*.json`, user secrets, an environment variable such as `Auth__Email__Host`), does not start: `LegacyEmailSettingsCheck` fails the validation of `Notifications:Email` with `Auth:Email has moved to Notifications:Email (see docs/modules/notifications.md#configuration).` The message names no configured value. Rename each key, for example `dotnet user-secrets remove "Auth:Email:Password" --project src/Host/TemplateName.Api` and `dotnet user-secrets set "Notifications:Email:Password" "..." --project src/Host/TemplateName.Api`, or `Notifications__Email__Host` in place of `Auth__Email__Host` in the environment. `Auth:Links` and `Auth:Verification` stay in Auth, which builds the links.
+
+## Data
+
+<!-- The schema, its tables and indexes, and the migrations in order. -->
+
+Schema `notify`, owned by `NotificationsDbContext` (`Infrastructure/Persistence/`), which is also the module's `IUnitOfWork` and the host of its inbox (`ApplyInbox()`). There is **no outbox** table: nothing in this module raises a domain event, so the context does not call `ApplyOutbox()`. Writes go through EF Core and the repositories in `Application/Abstractions/` (`INotificationRepository`, `IInAppNotificationRepository`, `IPreferenceRepository`, `IHubTicketRepository`, plus `IInbox`); the list endpoints (the inbox, the unread count and the administrator's delivery list) read through Dapper, filtering by hand. None of the tables is soft-deleted (they are logs and per-user settings), so no query needs an `IsDeleted` filter. The module reads no `auth.*` table: user ids are plain columns, with no foreign key across the schema boundary. Keys are `SequentialGuid`s set by the domain (`ValueGeneratedNever`), except the hub ticket's hash and the composite keys. Every timestamp, `DateTime` or `DateTimeOffset`, is `datetime2(3)` holding UTC (`ApplyDefaultConventions`); a `DateTime` comes back with kind `Utc`, a `DateTimeOffset` with offset zero. Enums are `tinyint` (the values are persisted and never renumbered).
+
+| Table | Purpose | Indexes |
+|---|---|---|
+| `notify.Notifications` | The `Notification` aggregate. `TypeCode nvarchar(100)`, `Culture nvarchar(16)`, `Priority tinyint`, `Data nvarchar(max)` (JSON of non-secret variables), `ProtectedData nvarchar(max)` (JSON of variable name to Data Protection ciphertext, never decrypted here), `CorrelationId nvarchar(32)`, `SourceMessageId`, `RecipientUserId`, `CreatedAt`, `ExpiresAt`. | `PK_Notifications`, `IX_Notifications_SourceMessageId_TypeCode_RecipientUserId` (**unique**: one notification per event, type and recipient), `IX_Notifications_RecipientUserId` (the administrator's list filtered by recipient), `IX_Notifications_CreatedAt` (the cleanup) |
+| `notify.Deliveries` | One channel's attempt series (`Delivery`). `Channel tinyint`, `Status tinyint`, `Destination nvarchar(320)`, `AttemptCount`, `NextAttemptAt`, `LockedUntil`, `LastError nvarchar(200)`, `ProviderMessageId nvarchar(64)` (the provider's id for a sent message: Twilio's message SID for SMS, null otherwise), `RenderedSubject nvarchar(300)`, `CreatedAt`, `SentAt`, `DeadLetteredAt`, `ExpiresAt`. | `PK_Deliveries`, `IX_Deliveries_NotificationId` (FK to `Notifications`, cascade), `IX_Deliveries_Status_NextAttemptAt` (the worker's claim: key `(Status, NextAttemptAt)`, `INCLUDE (Channel, LockedUntil)`, filtered `[Status] = 0`, so only pending rows are indexed), `IX_Deliveries_CreatedAt_Id` (`CreatedAt DESC, Id DESC`; the administrator's list), `IX_Deliveries_Status_CreatedAt_Id` (`Status, CreatedAt DESC, Id DESC`; the same list filtered by status) |
+| `notify.InAppNotifications` | What a user sees in the inbox (`InAppNotification`). The key **is** the delivery id, so a retried delivery cannot insert a second row. `TypeCode nvarchar(100)`, `Category tinyint`, `Title nvarchar(200)`, `Body nvarchar(2000)`, `CreatedAt`, `ReadAt`. No foreign keys (the user is another module's; the notification is reached through the delivery). | `PK_InAppNotifications`, `IX_InAppNotifications_UserId_CreatedAt_Id` (`UserId, CreatedAt DESC, Id DESC`; the inbox list), `IX_InAppNotifications_UserId` (filtered `[ReadAt] IS NULL`; unread count and mark-all-read), `IX_InAppNotifications_CreatedAt` (the cleanup, across all users) |
+| `notify.UserPreferences` | A per type and channel choice (`UserPreference`), stored only when it differs from the type's default. `TypeCode nvarchar(100)`, `Channel tinyint`, `IsEnabled`, `UpdatedAt`. | `PK_UserPreferences` (`UserId`, `TypeCode`, `Channel`) |
+| `notify.UserSettings` | The `UserNotificationProfile` entity (the table keeps the plan's name). `UserId` is the key; the quiet hours are the nullable `time` columns `QuietHoursStart` and `QuietHoursEnd` (both null for none); `UpdatedAt`; `RowVersion rowversion`. | `PK_UserSettings` (`UserId`) |
+| `notify.HubTickets` | Single-use SignalR tickets (`HubTicket`). The key is `TokenHash varbinary(32)` (SHA-256 of the ticket; the ticket itself is never stored), `UserId`, `CreatedAt`, `ExpiresAt`, `ConsumedAt`. Rows are short-lived but stay after use: the hourly `NotificationsHubTicketsCleanup` deletes them `Notifications:Retention:HubTickets` (1 hour) after they expire, consumed or not ([[#Cleanup\|Cleanup]]); between runs the per-user limit of the ticket route bounds the growth. | `PK_HubTickets` (`TokenHash`), `IX_HubTickets_ExpiresAt` (the cleanup) |
+| `notify.PushDevices` | The push devices (`PushDevice`). `Id`, `UserId`, `SessionId`, `Platform tinyint`, `TokenHash varbinary(32)`, `Token nvarchar(max)` (at most 4096 characters, enforced by the request validator), `DeviceName nvarchar(100)`, `AppVersion nvarchar(50)`, `CreatedAt`, `LastRegisteredAt`, `DeactivatedAt`, `DeactivationReason tinyint`. No foreign key (the user and session are Auth's). | `PK_PushDevices`, `IX_PushDevices_TokenHash` (**unique**: one row per token), `IX_PushDevices_UserId` (filtered `[DeactivatedAt] IS NULL`; a user's active devices), `IX_PushDevices_DeactivatedAt` (the cleanup) |
+| `notify.InboxMessages` | Which consumer has processed which integration event (`InboxMessage`, a building block): `MessageId`, `Consumer nvarchar(400)`, `ProcessedAt`. The daily job `NotificationsInboxCleanup` (registered by `AddInbox<NotificationsDbContext>()`) deletes rows processed more than `Retention:Inbox` (7 days) ago. | `PK_InboxMessages` (`MessageId`, `Consumer`), `IX_InboxMessages_ProcessedAt` (the cleanup) |
+| `notify.__EFMigrationsHistory` | Applied migrations of this module. | none |
+
+Rules the repositories and the context keep:
+
+- **Whole aggregates.** `INotificationRepository.GetDeliveryAsync` returns the tracked delivery and loads its notification with all its deliveries into the same context, so a settle or retry saves through the unit of work; `GetByDeliveryIdAsync` returns that notification itself, for the delivery worker, which needs its data and culture. The `Notification` maps its deliveries through the `_deliveries` backing field. `IInAppNotificationRepository.Add` stages an in-app row.
+- **The lease and the status are the delivery's concurrency tokens.** `Deliveries.LockedUntil` is mapped with `IsConcurrencyToken()` (no schema change): an update of a delivery saves only while `LockedUntil` still holds the value that was read, else EF throws `DbUpdateConcurrencyException`. The delivery worker relies on it to settle only what it still holds (see [[#Background processing|Background processing]]). `Deliveries.Status` is a concurrency token too, for the one transition without a lease, an administrator's retry of a dead-lettered delivery (its lease is `null`, so the lease token alone would not notice that the delivery was sent or retried meanwhile): two retries, or a retry against a delivery the worker has settled, find the status changed and fail instead of overwriting it (see [[#Delivery administration|Delivery administration]]). The worker's own saves start from `Pending` and are unaffected.
+- **The inbox and the notification save together.** A consumer checks `IInbox.HasProcessedAsync`, stages the notification and its deliveries, calls `IInbox.Record` and saves once with `IUnitOfWork.SaveChangesUnlessInboxDuplicateAsync`. It answers `false` (the pending changes are discarded, nothing was written) **only** when the failure is the inbox primary key `PK_InboxMessages`, which is how a concurrent second delivery of the same event loses the race (`Inbox<NotificationsDbContext>.IsDuplicate`). A violation of any other unique key, in particular `IX_Notifications_SourceMessageId_TypeCode_RecipientUserId`, is still thrown, so it cannot be mistaken for "already processed"; the outbox retry then finds the inbox row and does nothing. EF inserts the inbox row before the notification, so two consumers racing on the same event fail on the inbox key.
+- **Consuming a hub ticket.** `IHubTicketRepository.TryConsumeAsync` is one `UPDATE notify.HubTickets SET ConsumedAt = @now OUTPUT inserted.UserId WHERE TokenHash = @hash AND ConsumedAt IS NULL AND ExpiresAt > @now` (raw SQL, parameterized, `datetime2` parameters), the rule of `HubTicket.CanConsume`: of two concurrent callers exactly one gets the user id and the other `null`. A ticket is spent at its expiry instant. It bypasses the change tracker. A hash that is not exactly 32 bytes is refused with `ArgumentException` before the query: the parameter is `varbinary(32)`, and SqlClient would cut a longer value to its first 32 bytes.
+- **Marking all read.** `IInAppNotificationRepository.MarkAllReadAsync` is one `ExecuteUpdateAsync` over the user's unread rows created at or before `now`; rows created later stay unread. It bypasses the change tracker.
+- **Concurrency of the profile.** `UserSettings.RowVersion` makes two simultaneous quiet-hours updates conflict (`DbUpdateConcurrencyException`) instead of the last one winning silently; `ConflictRetry` settles it and a conflict that survives the retries reaches the host as 409.
+
+Migrations (`Infrastructure/Persistence/Migrations/`), in order:
+
+1. `InitialNotifications`: creates the schema and every table above.
+2. `AddDeliveryAdminIndexes`: `IX_Notifications_RecipientUserId` and `IX_Deliveries_Status_CreatedAt_Id` for the delivery list.
+3. `AddCleanupIndexes`: the indexes the cleanup jobs delete by: `IX_Notifications_CreatedAt`, `IX_InAppNotifications_CreatedAt`, `IX_HubTickets_ExpiresAt` and, for the inbox cleanup, `IX_InboxMessages_ProcessedAt`. Indexes only; no data changes.
+4. `AddPushDevices`: the `notify.PushDevices` table and its three indexes.
+5. `AddDeliveryProviderMessageId`: adds the nullable `notify.Deliveries.ProviderMessageId` (`nvarchar(64)`). Additive only; `Down` drops the column and the SIDs with it.
+
+Add one with the command in [`CLAUDE.md`](https://github.com/jackyjiale-oss/modulith-backend/blob/904de544c2193654cdf0e16c921fa99303f39fa8/CLAUDE.md#commands), using `--context NotificationsDbContext`. `MigrateModuleDatabasesAsync` applies this context after Auth's, because `AddNotificationsModule` registers it with `AddModuleDbContext`; the integration test factory migrates it once and Respawn clears every schema between tests.
+
+## Background processing
+
+<!-- Hosted services, outbox handlers and scheduled jobs the module runs. -->
+
+`NotificationCatalogStartupCheck` (`Infrastructure/Catalog/`) touches the catalog once when the host starts, so an invalid type declaration fails the start.
+
+**The delivery worker** (D14, `Infrastructure/Deliveries/`). `DeliveryBackgroundService` runs the singleton `DeliveryDispatcher` while `Notifications:Delivery:Enabled` is set, like the outbox's background service: it drains the due deliveries (a full batch is followed at once by the next), then waits `PollingInterval` on `TimeProvider`. A failed poll (the database is down) is logged at Error and the next poll tries again; on shutdown it stops between deliveries and leaves what it claimed to its lease. Several workers (threads or instances) can run at once:
+
+1. **Claim.** One statement claims up to `BatchSize` deliveries: `UPDATE` over `SELECT TOP (@BatchSize) ... FROM [notify].[Deliveries] WITH (UPDLOCK, READPAST, ROWLOCK) WHERE Status = 0 AND NextAttemptAt <= @Now AND (LockedUntil IS NULL OR LockedUntil < @Now) ORDER BY NextAttemptAt`, setting `LockedUntil = now + LeaseDuration` and `AttemptCount = AttemptCount + 1`, with `OUTPUT` of the id, the attempt count and the lease. `READPAST` makes concurrent claims skip each other's rows; `Status = 0` is a literal so the filtered index `IX_Deliveries_Status_NextAttemptAt` serves it. No transaction is held while sending.
+2. **Per delivery, in its own scope,** while more than the lease safety margin is left (then it stops and releases the rest, below): the delivery and its notification are loaded; one that is no longer pending under this lease is left alone. One whose `ExpiresAt` has passed (`now >= ExpiresAt`) is `Expired`, never rendered or sent. One claimed after `MaxAttempts` (earlier attempts ended without an outcome: the process died mid-send) is dead-lettered with `attempts_exhausted` without sending. Otherwise the variables are read from `Data`, plus, **for email only**, `ProtectedData` decrypted with `ISecretProtector` in memory; the message is rendered in the notification's snapshotted `Culture` and handed to the `INotificationChannel` registered for the delivery's channel as a `DeliveryWork` (ids, type, category, destination, rendered message).
+3. **Settle under the lease.** The channel answers a `ChannelSendResult`: `Sent` (`MarkSent`: `SentAt`, `RenderedSubject`), a transient failure (`ScheduleRetry` with the next due time below, or `DeadLetter` once the attempts are used up) or a permanent one (`DeadLetter` at once). The outcome and any row the channel staged are saved in **one** save, guarded by the lease (`LockedUntil` is the concurrency token, see [[#Data|Data]]): a worker whose lease ran out and whose delivery was re-claimed cannot overwrite the new owner's outcome; it logs that it lost the lease and moves on. After the save, the channel's after-save work (`DeliverySaveCallbacks`, such as the in-app push) runs.
+
+| Failed attempt | Next attempt due |
+|---|---|
+| 1 | 1 minute later |
+| 2 | 5 minutes later |
+| 3 | 15 minutes later |
+| 4 | 1 hour later |
+| 5 (`MaxAttempts`) | none: dead-lettered |
+
+| Failure | Reason code (`LastError`) | Outcome |
+|---|---|---|
+| Transient, as the channel reports it | the channel's code, e.g. `smtp_451`, `timeout`, `connection_failed` ([[#Email channel\|Email channel]]) | retry on the schedule above |
+| The channel threw | `channel_error` | retry on the schedule above |
+| Permanent, as the channel reports it | the channel's code, e.g. `smtp_550`, `invalid_address` ([[#Email channel\|Email channel]]), `fcm_unregistered`, `session_ended` ([[#Push channel\|Push channel]]) | dead-lettered at once |
+| Template missing or broken, unknown type, unreadable `Data` or `ProtectedData` | `render_failed` | dead-lettered at once |
+| No channel registered for the delivery's channel (Error logged once per batch) | `channel_unavailable` | dead-lettered at once |
+| Claimed again after `MaxAttempts` | `attempts_exhausted` | dead-lettered without sending |
+
+So with the defaults a failing delivery is tried at +0, +1 min, +6 min, +21 min and +81 min, then dead-lettered (the 6-hour step of `DeliveryRetryPolicy` applies only when `MaxAttempts` is raised). A link waiting for a retry past its `ExpiresAt` (a reset link lives 30 minutes) is expired at its next claim, not sent. An administrator can put a dead-lettered delivery back through the [[#Delivery administration|retry route]] (`Delivery.Retry`). A reason is a short code: `ChannelSendResult.Transient`/`Permanent` refuse anything but lowercase letters, digits and underscores starting with a letter (at most 50, with nothing after the last character: a trailing line break is refused too), and the worker checks again before storing it (`ChannelSendResult.IsReasonCode`), storing and logging `unknown` for a result built around the factories, so `LastError` and the logs never hold free text, an address or a link.
+
+**Latency.** With the defaults a message reaches the recipient two polling intervals (about 10 s) plus processing after the request that caused it: the Auth outbox dispatcher polls every 5 seconds (`Outbox:PollingInterval`) and the delivery worker every 5 seconds (`Notifications:Delivery:PollingInterval`), one after the other (a password change took 10 to 12 seconds to reach Mailpit and a connected hub client when tried by hand). Lower the two intervals for faster delivery, at the cost of more polling queries.
+
+**The lease, its safety margin and the release.** The attempt is counted when a delivery is **claimed**. Immediately before it starts a delivery, the worker checks how much of the lease is left: with less than the **lease safety margin** (`DeliveryOptions.LeaseSafetyMargin`: a fifth of `LeaseDuration`, at least 30 seconds but never more than half the lease, so one minute with the default five-minute lease, 15 seconds with the 30-second minimum) it starts nothing more, because a send begun that late could still be running when the lease runs out and another worker re-claims the delivery (the settle then fails on the concurrency token and the email may have gone twice: the at-least-once rule below). The deliveries of the batch it did not start are then **released** with one statement, `UPDATE [notify].[Deliveries] SET LockedUntil = NULL, AttemptCount = AttemptCount - 1 WHERE Id IN (...) AND LockedUntil = @lease AND Status = 0` (parameterized ids): they lose the lease and get back the attempt their claim counted, so the next poll claims them at once and claims alone can never use up `MaxAttempts`. The statement touches only rows still pending under this worker's lease, so one another worker has re-claimed or settled is left alone. Like an outcome's save it is not cancelled by shutdown but bounded by a fixed 10-second ceiling (`DeliveryDispatcher.ReleaseTimeout`); a failure is logged (Warning, the count and the exception type only) and ignored, since the lease still expires on its own. The margin is derived from the lease rather than from the email channel's `Timeout`, because the worker is channel-agnostic: keep `LeaseDuration` well above the slowest batch, and a fifth of it above the slowest single send (each SMTP step is bounded by `Notifications:Email:Timeout`, 30 seconds by default).
+
+**Shutdown.** Cancelling the worker (the host stopping) stops it before the next delivery and interrupts a send in progress (that delivery stays leased, keeps its attempt and is re-claimed after the lease, since its message may be out); the deliveries of the batch it had not started are released as above, so a deploy delays them only until the next instance polls. Once a channel has answered, though, the outcome is saved regardless, with a fixed 30-second ceiling instead of the stopping token: a message the server already accepted is recorded `Sent` rather than sent again after the lease.
+
+**At least once for email and push, exactly once in-app.** A crash after the SMTP server (or FCM) accepted a message but before the outcome was saved sends it again when the lease runs out; a lost lease can also mean two sends. In-app delivery is exactly once: `InAppChannel` stages the `InAppNotification` with the **delivery id** as its key, and the worker saves it in the same save as `Sent`; should the row already exist (a duplicate key), the delivery counts as delivered and is settled `Sent` without a second row. The live push (`IInAppNotificationPusher`: `SignalRInAppNotificationPusher`, see [[#Realtime hub|Realtime hub]]) runs only after that save, best effort and bounded: a failure is logged at Warning with its exception type and ignored, because the inbox is the source of truth (a failed hub send, such as the Redis backplane's while Redis is down, by `SignalRInAppNotificationPusher` itself, which never throws for one; anything another pusher throws, by `InAppChannel`), and a push still running after 5 seconds (`InAppChannel.PushTimeout`, on `TimeProvider`) is cancelled and abandoned with a Warning, so a hub client that stops reading cannot stall the worker.
+
+**The inbox rule.** The consumers run inside the publishing module's outbox dispatch, at least once and possibly concurrently (an outbox retry after this module committed, or two dispatchers past an expired lease). Each consumer only writes rows, quickly, and records the event in `notify.InboxMessages` (key: event id and consumer name) in the **same save** as the notification and its deliveries, so the record and the rows commit together or not at all. A repeat finds the record and does nothing; a concurrent duplicate loses on the inbox key, its save is discarded and it returns without an error. An event that creates nothing (unknown recipient, refused link, no channel left) is recorded too, so it is not retried. A consumer that ever needs slow work must queue it rather than do it inline (D3, ADR 0018). **The record is kept for `Retention:Inbox`** (the building-block option, not a `Notifications:` one; 7 days by default, never below one day, and always longer than the time Auth's outbox retries an event, which `Outbox:MaxAttempts` sets: 12 min 35 s by default). The cleanup job deletes a record only after that window, so a late retry still finds it and the event is not delivered twice; an operator who raises `Outbox:MaxAttempts` far must raise `Retention:Inbox` too, or the host refuses to start (ADR 0028, [[modulith-backend Building Block - Infrastructure Common#Cleanup jobs|infrastructure-common]]). Setting `Retention:Inbox` to zero keeps every record.
+
+### Cleanup
+
+Four recurring jobs delete what has outlived its retention (ADR 0028; `Infrastructure/Retention/`, registered by `AddNotificationsModule` through `NotificationsModule.AddRetention`, run by the scheduler described in [[modulith-backend Building Block - Infrastructure Common#Recurring jobs|infrastructure-common]]). Each derives from `BatchedCleanupJob` on `NotificationsDbContext`: a `DELETE TOP (@Batch)` loop of `Retention:BatchSize` rows (1000), at most `Jobs:MaxBatchesPerRun` batches (100) per run, so a backlog drains over several runs. A row goes only when it is strictly older than the cutoff (`now` minus the retention, on `TimeProvider`): a row exactly at the retention stays until the next run. A retention of `00:00:00` or empty turns that job off. A job that fails is recorded `Failed` and tried again at the next interval; the other jobs are unaffected. The inbox rows are cleaned by `NotificationsInboxCleanup` under `Retention:Inbox` ([[#Background processing|The inbox rule]]), not by these.
+
+| Job | Interval | Deletes | Retention key (default) |
+|---|---|---|---|
+| `NotificationsHubTicketsCleanup` | hourly | `HubTickets` with `ExpiresAt` older than the retention, consumed or not | `HubTickets` (1 hour) |
+| `NotificationsRowsCleanup` | daily | `Notifications` with `CreatedAt` older than the retention and no delivery still `Pending`; their deliveries go by cascade | `Notifications` (180 days) |
+| `NotificationsInAppCleanup` | daily | `InAppNotifications` with `CreatedAt` older than the retention, read or unread | `InAppNotifications` (180 days) |
+| `NotificationsPushDevicesCleanup` | daily | `PushDevices` with `DeactivatedAt` older than the retention; an active device stays however old | `PushDevices` (30 days) |
+
+- **A ticket goes by its expiry, not its consumption.** A hub ticket lives seconds (`Notifications:Hub:TicketLifetime`, 30 seconds), so waiting for `ExpiresAt` plus the hour covers a consumed ticket too; consumption is no reason to delete it and a ticket that has not expired is never deleted.
+- **A notification with a pending delivery stays.** The statement skips a notification that still has a delivery in status `Pending` (`NOT EXISTS` over `IX_Deliveries_NotificationId`), however old: that message is still owed to the recipient. A notification whose deliveries are all settled (`Sent`, `Expired` or `DeadLettered`) goes once it is older than the retention; once the worker settles the last pending one the next run takes it.
+- **Deliveries go by cascade, dead letters with their notification.** The foreign key from `Deliveries.NotificationId` to `Notifications` cascades (`NotificationConfiguration`, migration `InitialNotifications`), so one `DELETE` of the notifications of a batch removes their deliveries in the same statement and the same transaction; nothing else references a notification. A dead-lettered delivery is therefore kept for an administrator to find and retry until its notification is 180 days old, and never deleted earlier. The job reports notifications, not deliveries, and `Retention:BatchSize` bounds notifications, not delivery rows.
+- **The inbox rows have their own clock.** An `InAppNotifications` row refers to its notification by id only (no foreign key), so `NotificationsInAppCleanup` is its own statement: it deletes read and unread rows alike at 180 days without waiting for the notification (which may stay for a pending delivery) and without being taken along when the notification goes first.
+- **Cheap to construct.** The scheduler resolves every job once at start to read its name and interval, so a job's constructor reads its option and opens no connection (`NotificationsCleanupJobTests.A_job_constructor_opens_no_connection`).
+- **Indexes.** Every predicate has an index (`AddCleanupIndexes`, [[#Data|Data]]); `NotificationsCleanupJobTests.Cleanup_predicates_use_their_indexes` loads a table of mostly live rows with an old tail, compiles each job's statement for the cutoff the job would bind and checks that the plan seeks `IX_HubTickets_ExpiresAt`, `IX_Notifications_CreatedAt` (and `IX_Deliveries_NotificationId` for the pending check) and `IX_InAppNotifications_CreatedAt` and never scans a table.
 
 ## Observability
 
-Meter `TemplateName.Notifications`, exported whenever the host exports metrics. Tags carry fixed values only.
+<!-- Log messages, ActivitySource and Meter names, and metrics the module emits. -->
+
+**Metrics.** `NotificationsMetrics` (`Infrastructure/Observability/`, behind `INotificationsMetrics` in `Application/Abstractions/`) creates the meter `TemplateName.Notifications` through `IMeterFactory`; `AddNotificationsModule` adds it to OpenTelemetry with `ConfigureOpenTelemetryMeterProvider`, so it is exported whenever the host exports metrics. Tags carry fixed values only: never a user id or an address.
 
 | Instrument | Tags | Counts |
-| --- | --- | --- |
-| `notifications.created` | `type` | Notifications created (not repeats or refusals) |
-| `notifications.deliveries` | `channel` (`email`, `in_app`), `result` (`sent`, `retry`, `dead_lettered`, `expired`) | Settled attempts |
-| `notifications.delivery.duration` | `channel` | ms per settled attempt |
+|---|---|---|
+| `notifications.created` | `type`: the type code | Notifications the scheduler created (not repeats, refusals or events that created nothing) |
+| `notifications.deliveries` | `channel` (`email`, `in_app`, `sms`, `push`), `result` (`sent`, `retry`, `dead_lettered`, `expired`) | Delivery attempts the worker settled (an attempt that lost its lease is not counted) |
+| `notifications.delivery.duration` (histogram, `ms`) | `channel` | How long one settled attempt took, from loading the delivery to saving its outcome |
 
-Logs never carry an address, link, rendered text, ticket or variable value: only user ids, event ids, delivery ids, type codes and reason codes. Dead letters log at Error.
+**Logs** (`NotificationScheduler`): Information when the recipient does not exist (user id) or no channel is left (event id, type code); Warning when a protected value is refused (event id, type code and the fixed reason `undecryptable`, `unsafe_url` or `unsafe_code`), an email address is not valid (user id) or a time zone is unusable (user id). (`DeliveryDispatcher`, by delivery id, channel, attempt and reason code): Debug when sent; Warning on a retry (with the next due time), a render failure (the `TemplateRenderException`, which never quotes a value), unreadable stored variables or a channel that threw (exception **type** only); Error when dead-lettered, when no channel is registered (once per batch) and when a delivery could not be processed at all (left to its lease); Information when expired, when too little lease was left to start the next delivery (the count released) or when a lease was lost; Warning when releasing the unstarted deliveries failed (count and exception type). `InAppChannel`: Warning when a push failed (exception type only) or timed out (the in-app notification id and the bound only). `SignalRInAppNotificationPusher`: Warning when the hub send failed, for instance the Redis backplane's while Redis is down (the in-app notification id and the exception type only: a Redis exception's message names the user's channel). `SmtpEmailTransport`: Information when an email was sent; Warning when it was not, with the reason code, whether it is permanent and the exception type, or that the address is not valid. `DeliveryBackgroundService`: Error when a poll failed. The `HubTicket` scheme writes ASP.NET Core's own authentication lines (Debug when it authenticated, Information with the fixed message `The hub ticket is not valid.` when it refused one). No line carries an address, a link, a rendered text, a hub ticket or another variable value.
 
-## How another module sends a notification
+## Testing
 
-There is no "send" API. A module raises an event; Notifications reacts.
+<!-- Where the module's unit and integration tests live and what they cover. -->
 
-1. In the publishing module, add a `public sealed record XxxIntegrationEvent : IIntegrationEvent` to its `.Contracts` project. Publish it from an outbox domain-event handler with `Id = IOutboxMessageContext.MessageId` (see [[modulith-backend - Events, Outbox and Jobs]]).
-2. Any secret (a link) goes in the event as `ISecretProtector` ciphertext, built by the publisher.
-3. Reference that `.Contracts` project from the Notifications csproj.
-4. Declare the type(s) in an `INotificationTypeSource` and register it in `AddNotificationsModule` (`services.AddSingleton<INotificationTypeSource, ...>()`). Today the interface is internal to Notifications, so the source lives in this module; the docs say it moves to a new `Notifications.Contracts` project when a module wants to declare its own types.
-5. Add the templates for every default channel and culture.
-6. Add an `IIntegrationEventHandler<XxxIntegrationEvent>` in Notifications that builds a `NotificationRequest` and calls `NotificationScheduler.ScheduleAsync`. `AddApplicationHandlers` picks it up.
-7. Run unit tests (catalog, completeness, architecture boundary tests).
+Unit tests: `tests/TemplateName.UnitTests/Notifications/`. `NotificationTests`, `DeliveryTests`, `DeliveryRetryPolicyTests`, `InAppNotificationTests`, `UserNotificationProfileTests`, `UserPreferenceTests` (also the preference errors), `QuietHoursTests` and `HubTicketTests` cover the domain; the quiet-hours tests look up the IANA id `America/New_York` with `TimeZoneInfo.FindSystemTimeZoneById`, so a runtime without the zone fails them instead of skipping. `NotificationCatalogTests` covers the catalog rules and the start-up check; `ScribanNotificationRendererTests` the renderer (layout, HTML encoding, values never parsed as templates, a missing variable reported without any value, the `en` fallback, the current UI culture ignored, invariant numbers, the one-line subject, the sandbox, parse errors and concurrent renders); `TemplateVariablesTests` the syntax-tree collector (`this` in every form, and definitions that never run, cannot hide a read); `TemplateCompletenessTests` the template rules over the production catalog, and the checker that enforces them (`TemplateCompletenessChecker`) against `TestNotificationTypeSource`, where it must pass a complete type and report every planted problem. That source's templates under `Notifications/Templates/` are embedded in the test assembly with the names a module's `Templates` folder gets. The per-type completeness theories run over Auth's twelve types (they are plain theories, so an empty catalog fails them instead of skipping them, and `Production_catalog_is_not_empty` guards it by name). `AuthNotificationTypesTests` covers the security rules (every type `Security`, `Critical`, email mandatory; only `auth.password_changed`, `auth.token_reuse_detected`, `auth.external_login_linked` and `auth.external_login_unlinked` have an optional in-app channel; `auth.mfa_changed` and `auth.new_device_login` are email only), the variables and secrets of each type and that the module registers the source; `AuthNotificationRenderTests` renders every type, default channel and culture through the real catalog, store and renderer (no exception, one-line subject, the layout footer, the link shown once encoded in the `html` and raw in the `text`, no link in an in-app body, a `<b>x</b>` display name encoded in the `html` and literal in the `text`), which catches a mistyped placeholder. `RecipientCultureTests` covers the locale mapping (including that the current UI culture is ignored) and `TimeZoneResolverTests` the IANA lookup and the UTC fallback. The Windows-id case accepts whatever the runtime resolves, so the tests give the same result on Windows and on Linux with ICU. `NotificationSchedulerTests` (over NSubstitute repositories, directory and protector, with the real catalog and `TestNotificationTypeSource`'s `Normal` type `test.welcome`, built by `NotificationSchedulerHarness`) cover the scheduling steps: snapshots, a disabled optional channel next to a kept mandatory email, quiet hours deferring a normal email to the window's end while a security notice and in-app deliveries are never deferred, an unusable time zone treated as UTC with a Warning naming only the user id, unsupported locales snapshotted as `en`, a missing recipient, protected values stored unchanged, links with a non-http scheme, with user info, longer than 2048 characters or that do not decrypt refused with nothing created and the Warning's `Reason` (`unsafe_url` or `undecryptable`), a link of exactly 2048 characters and one with an uppercase scheme accepted, an already processed event, a lost inbox race, the email override, invalid addresses skipped, and undeclared variables. `AuthEventHandlerTests` runs each consumer through the real scheduler (`Maps_*_to_its_type_and_variables`, the three reset reasons, the five kinds of MFA change and `Unknown_change_kind_throws`, a new-device sign-in with and without an address, the rounding of `expires_in_minutes`, local times in an unusable zone). `MfaNotificationTemplateTests` renders `auth.mfa_changed` and `auth.new_device_login` in every culture (five different sentences for the five kinds, and no address line when the address is unknown). `ExternalLoginEventHandlerTests` runs the two social-login consumers through the real scheduler (the type, the exact variables with the provider's display name, a provider that is no longer configured shown by its key, the email and in-app deliveries, an unusable time zone read as `UTC`) and `ExternalLoginNotificationTemplateTests` renders both notices in every culture and channel (the linked and unlinked parts differ, the provider and the local time appear, the provider is encoded in the `html` and literal in the `text`, and the English notice says "added" or "removed" and not the other). `NotificationTests` covers the address rule of `AddDelivery` and `NotificationsMetricsTests` the instruments and their tags. `DeliveryTests` also covers `ScheduleRetry`, `DeliveryOptionsTests` the worker's defaults and ranges and that a disabled background service never polls, and `ChannelSendResultTests` that a reason must be a short code (a trailing line break included). The email channel: `EmailChannelTests` (`Maps_permanent_and_transient_failures`, the message built from the delivery, a reason that is not a short code stored as `unknown`, a missing destination, other exceptions left to the worker), `SmtpFailureClassificationTests` (each SMTP reply, network and protocol failure to its code, the server's text never in the reason), `SecretBearingRecordTests` (`EmailMessage`, `RenderedMessage`, `DeliveryWork`, `NotificationRequest`, the renderer's `RenderRequest`, `InAppNotificationPushed` and `InAppNotificationResponse` override `PrintMembers`, so their `ToString` prints ids, codes and variable names but no address, rendered text or link), `EmailOptionsTests` (the `Notifications:Email` defaults and ranges, and a `Username` without `UseTls`: refused for a remote host or one that only looks local, with no value in the message, allowed on `localhost`, `127.0.0.1` and `::1`) and `LegacyEmailSettingsCheckTests` (`Old_section_stops_the_host_with_a_pointer` for a settings file, an environment variable and an in-memory key; the new section and other `Auth` sections start). Architecture tests include the module in `Assemblies.Modules` and `Assemblies.ErrorMessageResources`: module boundary, layering, naming, translation completeness and this document's outline.
 
-The recipient must be a user Auth knows (`IUserContactDirectory`); the only way to email another address is `EmailOverride`.
+Integration tests: `tests/TemplateName.IntegrationTests/Notifications/NotificationsPersistenceTests.cs` runs against the real SQL Server container and covers the round trip of a notification with its deliveries, UTC `datetime2(3)` values (kind `Utc`), the unique notification index, the inbox race of two contexts saving the same event (one `true`, one `false`, one notification row; a duplicate on the notification index still throws), hub ticket consumption by two concurrent callers and at expiry, mark-all-read, preferences with the quiet-hours columns, and the schema itself (column types, keys and index definitions read back from `sys.*`). `AuthEventConsumptionTests` publishes Auth events through the host's `IIntegrationEventPublisher` with an explicit id: a password change creates email and in-app deliveries in the user's culture, an MFA change and a new-device sign-in create one email each in the user's culture (`Mfa_change_and_new_device_create_one_email_each_in_the_user_culture`) and a repeat of either creates nothing more, a social-login link and unlink create an email and an in-app notice each in the user's culture with the provider's display name (`External_login_link_and_unlink_create_an_email_and_an_in_app_notice_each_in_the_user_culture`, repeats create nothing more), the same event consumed twice (one after the other, and twice at once) creates one notification without an exception, no stored value in `notify.Notifications`, `notify.Deliveries` or `notify.InboxMessages` contains the plaintext link, a non-http or undecryptable link creates nothing but the inbox record, `Refused_link_is_logged_with_a_fixed_reason_and_no_value` (with the real Data Protection: a value that is not even Base64Url logs `undecryptable`, a link with user info `unsafe_url`, and no log line holds the link, the token, the ciphertext or the address), and an unknown user creates nothing without throwing. The Auth integration tests run these consumers too, next to the `RecordingIntegrationEventHandler<T>` the factory registers for every Auth event. `Auth/MfaFlowTests.Enroll_sign_in_step_up_trust_and_recover` ([[modulith-backend Module - Auth#Testing|Auth module, Testing]]) reads the emails of a whole two-step verification life: five `auth.mfa_changed` in Chinese for a `zh-Hans` user and no `auth.new_device_login`.
 
-## Gotchas
+The delivery worker's tests call the dispatcher by hand (`Notifications:Delivery:Enabled` is `false` in the factory), or `IntegrationTestBase.DispatchNotificationsAsync()`, which runs the Auth outbox dispatcher and then the delivery dispatcher until neither finds anything due, without moving the clock. The factory registers `DeliveryTestTypeSource` (types `test.delivery_email`, `test.delivery_in_app` and `test.delivery_missing_template`, with `en` templates embedded from `Notifications/Templates/` of the test assembly), `RecordingEmailSender` as the `IEmailTransport` (the real `EmailChannel` hands it every message; it records the attempts and the accepted messages, fails on demand with `FailNext(EmailSendException)` or `FailAlways`, can park a message, and reads a link's token from the text part; `RecordingEmailSenderTests` covers it) and a `RecordingInAppNotificationPusher`. `DeliveryDispatcherTests` covers a due delivery sent once, a delivery deferred by quiet hours, the retry schedule up to dead-lettering after five attempts (Review Focus 3), a permanent failure, `Rejected_recipient_is_dead_lettered_without_retry_and_logs_no_address` (Review Focus 3: one attempt, `smtp_550`, no retry however long the worker polls, and neither the address nor the link in any log line of any category or in `LastError`), a permanent failure of one recipient not blocking the others in its batch, a reset link expiring while it waits for a retry, two dispatchers over 40 deliveries sending each once (Review Focus 4), a worker that lost its lease not overwriting the new owner, a missing template (`render_failed`), no channel registered (`channel_unavailable`), a delivery claimed past `MaxAttempts`, a shutdown during a send that still saves the answered outcome (sent once), the claimed-but-unstarted rest of a batch released on shutdown, on a lease that ran out and inside the safety margin (pending, no lease, the attempt given back, sent once by the very next batch) and a delivery still started just outside the margin, a channel's free-text reason stored and logged as `unknown` (a scripted channel in place of the email channel, because the real one already refuses free text), and that the plaintext link reaches the channel but no `notify` row and no log line (a host whose only logger is a `RecordingLoggerProvider`). `SmtpEmailTransportTests` runs the SMTP transport against a Mailpit container (`MailpitFixture`, Testcontainers, the image pinned to the tag in `docker-compose.yml`, which a test compares; it accepts recipients at `example.com` only, `MP_SMTP_ALLOWED_RECIPIENTS`): the text and HTML parts, sender and subject read back through Mailpit's REST API, a text-only message, `Rejected_recipient_is_classified_permanent` (Mailpit's 550 at `RCPT TO`: permanent `smtp_550`, nothing stored, no address in the exception or the log), `Refused_sender_is_classified_transient` (Mailpit's chaos triggers, `MP_ENABLE_CHAOS`, answer `MAIL FROM` with 550: transient `smtp_550`), a malformed address (permanent `invalid_address`), a refused connection (transient `connection_failed`) and a cancelled token. The Auth integration tests read their emails through this whole path (`DispatchNotificationsAsync`, [[modulith-backend Module - Auth#Testing|Auth: Testing]]). `InAppChannelTests` covers the row keyed by the delivery id and its push, a retry after a crash not duplicating the row, a failed push not failing the delivery, and `Push_that_never_completes_is_abandoned_after_the_timeout` (a push that ignores its token: the delivery is `Sent` before it starts, the worker still waits 1 ms short of the bound on the fake clock and returns at it, with a Warning naming only the id).
 
-- **Quiet hours do nothing today.** Every shipped type is `Critical`, so no email is ever deferred. The feature only bites once a non-critical type is added.
-- **Security emails cannot be switched off.** Only the in-app copy of four types is optional.
-- **Two tickets per connection.** A client token factory that caches its value fails the WebSocket step with 401.
-- **Redis changes behaviour.** Without `Caching:Provider = redis`, live pushes and the ticket rate limit are per instance. With Redis down, pushes fail and new hub connections close; the inbox is still complete.
-- **The sender-refused case retries for 81 minutes.** A wrong `Notifications:Email:From` (5xx to `MAIL FROM`) is classified transient on purpose, so every email retries and only then dead-letters. Watch the Warning log line, not only the dead-letter metric. After fixing it, retry the dead letters; expired reset links (30 min) answer 409.
-- **Dead letters vanish with their notification after 180 days.** Retry or investigate before then.
-- **Unread inbox rows are deleted after 180 days too.** Raise `Notifications:Retention:InAppNotifications` or set it to zero to keep them.
-- **A pending delivery keeps its notification forever** until it settles.
-- **The `Auth:Email` section must be gone entirely** from every config source, or the host will not start.
-- **Upgrading makes `Admin` hold two new permissions**, which changes who may assign `Admin`.
-- **Admin retries are not audited** beyond one log line with the delivery id and administrator id; the row does not record who retried.
-- **Match a push to its inbox row by `id`**, not `createdAt`: the pushed time has sub-millisecond precision, the stored one is rounded to milliseconds.
-- **SignalR closes expired connections by the system clock**, not `TimeProvider` (matters in tests).
-- **Unread count stops at 1000.**
+The inbox routes: `tests/TemplateName.UnitTests/Notifications/Inbox/` holds `MarkReadCommandHandlerTests` (another user's row and an unknown id answer alike, an already read row is not saved again) and `ListInboxQueryValidatorTests` (page size range, the sort allow-list). `tests/TemplateName.IntegrationTests/Notifications/InboxEndpointTests.cs` runs them through the host against the real database, inserting rows directly (the 1000-row cap test with one `INSERT ... SELECT`): the owner filter, newest-first order, `unreadOnly` and the cursor mismatch in both directions, 45 rows on three instants walked forward and back, rows arriving between pages, the capped and exactly-1000 counts, idempotent mark-read with a 404 body identical for another user's row and an unknown id, mark-all-read leaving later rows unread, `A_user_id_in_the_query_or_the_body_is_ignored_by_the_inbox_routes` (another user's id as `?userId=` on the list, the unread count, mark-read and mark-all-read, and as a `userId` body field: only the caller's rows are read or marked), and a 401 on every route without a token.
 
-## Doc vs code
+The preference and quiet-hours routes: `tests/TemplateName.UnitTests/Notifications/Preferences/` holds `UpdatePreferencesCommandValidatorTests` (1 and 100 items valid, 0 and 101 not, a missing list, a null item, a blank or over-long type code, an undefined channel), `GetPreferencesQueryHandlerTests` (code order whatever the registration order, defaults, a stored "off" row, stale rows ignored), `UpdatePreferencesCommandHandlerTests` (all or nothing for each of the three codes, the last duplicate wins, a superseded duplicate still validated, re-enabling deletes the row, enabling a mandatory channel is a no-op, the retry of a conflicting save) and `QuietHoursHandlerTests` (set, update, clear, one-sided and equal windows with `notifications.invalid_quiet_hours` and nothing stored, a window across midnight, the Auth time zone and the `UTC` fallback, the retry). The quiet-hours rules are tested on the handler and not on a validator because they answer with their own code. `tests/TemplateName.IntegrationTests/Notifications/PreferenceEndpointTests.cs` runs them through the host against the real database: `Defaults_show_every_type_with_mandatory_flags` (against the registered catalog, the exact JSON members), `Disabling_in_app_for_password_changed_is_stored_and_honoured` (a `PasswordChanged` event published through `IIntegrationEventPublisher` after the `PUT` creates only the email delivery), re-enabling removing the row and bringing the in-app delivery back, `Disabling_mandatory_email_is_rejected_and_nothing_changes` (a valid item in the same request is not stored either), `Unknown_type_and_unsupported_channel_are_rejected`, duplicates, preferences of another user untouched, `A_user_id_in_the_query_or_the_body_is_ignored_by_the_preference_routes` (another user's id as `?userId=` and as a `userId` body field on both preference and both quiet-hours routes: the caller's data is read and changed, the other user's rows stay as they were), `Quiet_hours_of_one_user_are_not_visible_to_or_changed_by_another` (Bob, signed in after Alice, sees no window, sets and clears his own; Alice's stays), `Concurrent_updates_of_the_same_item_do_not_fail` (two `PUT`s at once, five rounds each for creating and for deleting the row; with the retry reduced to one attempt it fails), invalid and malformed bodies as 400 problems, `Quiet_hours_round_trip_and_clear` (`"23:30"` and `"07:00"` round-trip, the columns read back), `Quiet_hours_response_shows_the_auth_time_zone` (changed through `PUT /api/v1/auth/me`, an empty or unknown stored id shown as `UTC`), `"24:00"`, `"7"` and other malformed times as `request.malformed`, one-sided and equal windows rejected with the stored window unchanged, quiet hours set through the API deferring a `Normal` type's email to 07:00 while in-app and a security notice are not deferred, and a 401 on every route without a token.
 
-Code wins. `docs/modules/notifications.md` is accurate on almost everything checked (routes, permissions, defaults, ranges, retry schedule, error codes, type table). Found:
+The hub: `tests/TemplateName.UnitTests/Notifications/` holds `HubTicketAuthenticationHandlerTests` (`Ticket_outside_the_hub_path_is_ignored`, `Ticket_in_the_bearer_header_is_accepted_on_negotiate`, the query value on the WebSocket request and its precedence over the header, `Absent_ticket_is_no_result` (also a JWT-shaped header, left to the JWT scheme), `Used_or_expired_ticket_fails` with one message, a query value that is not a ticket failing without a lookup, two `access_token` values, `Principal_expires_after_connection_lifetime`, and the ticket format), `IssueHubTicketCommandHandlerTests` (only the hash is stored, the configured lifetime, a new ticket each time, no ticket without a user id), `HubOptionsTests`, `SubClaimUserIdProviderTests` and `SignalRInAppNotificationPusherTests` (the payload to `Clients.User`; a failed send logged with its type, not its message, and not thrown; the caller's cancellation propagating unlogged). `tests/TemplateName.IntegrationTests/Notifications/HubTests.cs` connects the SignalR .NET client over WebSockets to the real host: on the test server its `WebSocketFactory` sends a new ticket as `access_token`, as a browser does, and `Dotnet_client_fetches_a_new_ticket_for_negotiate_and_for_the_websocket` runs the unmodified client over Kestrel. They cover `Connected_client_receives_its_in_app_notification` (a `PasswordChanged` event published with the host's publisher and dispatched by hand: the payload is the inbox row; two tickets fetched and consumed), `Client_that_skips_negotiate_connects_with_one_ticket` (the documented JavaScript set-up with the .NET client: one provider call, one ticket, and the push arrives), `Another_users_notification_is_not_received` (Alice and Bob both connected; pushes alternate Bob, Alice, Bob, Alice, and each connection receives exactly its own two in order, so a leaked push would break the order without any wait on the clock), `Expired_ticket_cannot_connect` (31 seconds later: 401 on negotiate), `Reused_ticket_cannot_connect`, `Jwt_in_query_string_is_rejected` and `Jwt_bearer_handler_does_not_read_the_query_string`, `Ticket_endpoint_requires_a_token_and_is_no_store`, `Ticket_does_not_authenticate_any_other_endpoint`, `Ticket_endpoint_limits_each_user`, `Connection_closes_when_the_ticket_principal_expires` and `Ticket_value_is_not_logged_or_traced` (a host with every ASP.NET Core log level on, a recording Serilog sink and the production trace options: neither ticket appears in any event, property or tag, and the masked forms do). SignalR closes expired connections by the system clock, so these tests set the host's fake clock to the real time first. The factory's in-app pusher records each push and then hands it to the host's real `SignalRInAppNotificationPusher`.
+<!--#if (caching == "redis")-->
+The hub across instances (the Redis backplane, two hosts on one Valkey, the shared ticket limit, a delivery with Valkey stopped, recovery) is tested by `tests/TemplateName.IntegrationTests/Redis/RedisBackplaneTests.cs` ([[modulith-backend Building Block - Platform Redis#Tests|platform-redis: Tests]]).
+<!--#endif-->
+`IntegrationTestBase.DispatchNotificationsAsync(services)` runs the outbox and delivery dispatchers of a derived host.
 
-- The doc's "Inbox" section says "Nothing in this module deletes one" (an inbox row). The code has `InAppNotificationsCleanupJob`, which deletes rows after 180 days, read or unread. The doc's own Cleanup and Operations sections say so; the Inbox line is stale.
-- The doc's Background processing intro and the `DeliveryBackgroundService` XML summary say that on shutdown the worker "leaves what it claimed to its lease". The dispatcher actually **releases** the claimed but unstarted deliveries at once (attempt given back). Only the delivery being sent waits for its lease. The doc's own "Shutdown" paragraph is correct.
-- `DeliveryRetryPolicy` and the domain table list a 6-hour step "after failed attempt 5"; with default `MaxAttempts` 5 the fifth failure dead-letters, so the 6-hour step is unreachable unless `MaxAttempts` is raised. The doc notes this in Background processing but not in the domain table.
-- `Notifications:Retention:*` keys are documented with defaults but are absent from `appsettings.json`; the defaults come from `NotificationsRetentionOptions` only.
+The delivery administration: `tests/TemplateName.UnitTests/Notifications/` holds `DestinationMaskTests` (`Mask_*`: the address, null and blank, a one- or two-character local part, no `@`, an empty local part or domain, a very long address, accented, CJK, emoji and combining characters counted as letters, several `@`, never more than the first letter) and `NotificationsPermissionSourceTests` (`Codes_are_unique_module_resource_action`, both flagged `AdminDefault`, every constant declared, accepted by the Auth synchronizer next to the other modules' sources). `tests/TemplateName.IntegrationTests/Notifications/AdminDeliveryTests.cs` runs the routes through the host with deliveries created by the real scheduler and settled by the real worker: `Anonymous_is_401_and_without_permission_is_403` (both routes; a user holding every other permission gets 403 and the retry does nothing), `List_filters_by_status_channel_type_and_recipient_and_masks_destination` (exact JSON members, every filter alone and combined, no address anywhere in the body), `List_pages_by_cursor` (seven rows on three instants walked forward, back and oldest first, the cursor refused with any of the four filters changed), invalid values, `Retry_resends_a_dead_letter_once` (dead-lettered through `RecordingEmailSender.FailAlways`, retried, dispatched: exactly one email, `Sent`, a second run sends nothing), `Retry_of_a_sent_delivery_is_409` (and a pending one, and an unknown id as 404), `Retry_of_an_expired_link_is_409`, `Concurrent_retries_put_the_delivery_back_once` (two requests at once, six rounds: one 202, one 409, one email) and `A_stale_retry_cannot_restore_a_delivery_that_was_sent_in_the_meantime` (a delivery read before the worker sent it cannot be saved back to pending; without the status token both of these fail). `tests/TemplateName.IntegrationTests/Auth/AuthSeederTests.cs` covers the permissions' side: `Auth_admin_defaults_are_unchanged`, `Admin_receives_flagged_permission_when_first_declared_but_not_after_removal`, a new `Admin` role getting every flagged code, a re-declared deprecated code not given to `Admin` again, and `SuperAdmin` holding the new codes.
 
-## Open questions
+The whole flow: `tests/TemplateName.IntegrationTests/Notifications/NotificationFlowTests.cs` runs the real host, database, Auth outbox, inbox, templates, delivery worker and hub, with only the SMTP transport replaced (`RecordingEmailSender`), and the dispatchers run by hand. `Register_confirm_login_change_password_notifies_by_email_and_in_app` registers a user with locale `zh-Hans`, checks that the confirmation email is Chinese and its link confirms the account, signs in, connects to the hub with tickets, changes the password and checks the Chinese security email, the one in-app row, the inbox listing, the unread count of 1, the push (same id as the row) and the count of 0 after marking it read; every request comes from its own `X-Test-Client-Address`. `Auth_outbox_retry_sends_one_email` (Review Focus 1) makes a second consumer of the verification event fail once after Notifications consumed it: the Auth outbox retries with the same event id and, after two rounds, there is one email, one notification and one delivery. `NotificationHubClient` (in the test infrastructure) is the hub client `HubTests` and the flow test share. CI runs the whole suite with coverage (`coverage.testconfig.json`): the Notifications `Domain` and `Application` namespaces are inside the 80 % line gate with the rest of the module code.
 
-- When will `Notifications.Contracts` be created so other modules can declare their own types and templates, and will `INotificationTypeSource` move there?
-- Quiet hours and the `Normal`/`Low` priorities and the `Account`/`System` categories have no production user. Which future types are expected to use them?
-- The `ms` and `zh-Hans` templates, layouts and error messages are still drafts (Plan 3 Part C1). Who reviews them, and before which release?
-- Push (FCM/APNs) and SMS are planned "as their own plan". No issue or date is in the repo.
-- Should admin retries be written to the Audit trail, given the row does not record who retried?
+Cleanup: `NotificationsRetentionOptionsTests` (unit) pins the defaults (1 hour, 180 days, 180 days), that a negative value is refused at start and that zero or empty is accepted. `NotificationsCleanupJobTests` (integration, real SQL Server) seeds rows either side of each cutoff and asserts exactly what goes: for each job a row exactly at the retention stays and one second older goes; `Deliveries_go_with_their_notification`; `A_notification_with_a_pending_delivery_stays` (and goes after the delivery is settled); `Dead_lettered_deliveries_go_with_a_180_day_old_notification_not_before`; `In_app_rows_go_read_or_unread_without_their_notification`; `A_consumed_ticket_goes_after_it_expires_not_at_consumption` and `A_ticket_still_valid_stays`; a backlog of notifications drains over several runs with its deliveries; a retention of zero or empty turns each job off; the constructors open no connection; `Each_job_reads_its_own_retention_key` sets one non-default retention per job over rows at every age and checks that only that job's table changes; and `Cleanup_predicates_use_their_indexes` reads the execution plan of the three statements.
 
-## Source
+## Operations and known limits
 
-- Module: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/NotificationsModule.cs
-- Endpoints: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Endpoints/NotificationEndpoints.cs and https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Endpoints/AdminDeliveryEndpoints.cs
-- Scheduler: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Scheduling/NotificationScheduler.cs
-- Type catalog: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Catalog/AuthNotificationTypeSource.cs
-- Auth event consumers: https://github.com/jackyjiale-oss/modulith-backend/tree/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Application/AuthEvents
-- Domain: https://github.com/jackyjiale-oss/modulith-backend/tree/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Domain
-- Delivery worker: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Deliveries/DeliveryDispatcher.cs and https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Deliveries/DeliveryOptions.cs
-- Email: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Email/SmtpEmailTransport.cs and https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Email/LegacyEmailSettingsCheck.cs
-- Templates: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Templates/ScribanNotificationRenderer.cs and https://github.com/jackyjiale-oss/modulith-backend/tree/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Templates
-- Hub: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Hubs/HubTicketAuthenticationHandler.cs
-- Retention: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Retention/NotificationsRetentionOptions.cs
-- Host: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Host/TemplateName.Api/Program.cs and https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/src/Host/TemplateName.Api/appsettings.json
-- Module doc: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/modules/notifications.md
-- ADRs: https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/adr/0018-in-process-integration-events-with-inbox.md · https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/adr/0019-embedded-scriban-notification-templates.md · https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/adr/0020-secrets-in-cross-module-events.md · https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/adr/0021-signalr-hub-tickets.md · https://github.com/jackyjiale-oss/modulith-backend/blob/6f94b66/docs/adr/0028-retention-policy-and-the-inbox-window.md
+What to watch and what the module does not do. Metrics and logs: [[#Observability|Observability]].
+
+**Operations**
+
+- **Watch the dead-letter metric** (`notifications.deliveries` with `result=dead_lettered`, and the Error log line per dead letter). A sender the SMTP server refuses (a 5xx reply to the `MAIL FROM`, `SenderNotAccepted`: a wrong or unauthorised `Notifications:Email:From`) fails every email alike, so it is classified **transient**: each email is retried for about 81 minutes, which leaves time to fix the configuration, and only then dead-lettered, so the dead-letter metric and the Error log line still show it eventually (the Warning per failed attempt, with `smtp_550` or the like, shows it at once). Emails whose retries ran out before the fix stay dead-lettered: after fixing it, put the dead letters back through the [[#Delivery administration|retry route]]; one whose link has expired (a reset link lives 30 minutes) answers 409 `notifications.delivery_expired`.
+- **Other SMTP failures are retried.** A refused message (554), an authentication failure, a TLS failure and a timeout are transient: five attempts over about 81 minutes (at +0, +1, +6, +21 and +81 minutes), then dead-lettered. A link that expires meanwhile is marked `Expired`, not sent.
+- **SMTP credentials need TLS.** With a `Username` set and `Notifications:Email:UseTls` off, the host refuses to start unless `Notifications:Email:Host` is a loopback address (`localhost`, `127.0.0.1`, `::1`). Without a `Username` nothing secret is sent, but turn TLS on for every real server anyway.
+- **Lease and batch sizing.** Keep `Notifications:Delivery:LeaseDuration` well above the slowest batch of sends, and its safety margin (a fifth of it) above the slowest single send; what a batch cannot start in time is released for the next poll ([[#Background processing|Background processing]]).
+- **Data is cleaned on a schedule.** `NotificationsHubTicketsCleanup` deletes hub tickets an hour after they expire, `NotificationsRowsCleanup` deletes notifications with their deliveries 180 days after creation (never one with a pending delivery) and `NotificationsInAppCleanup` deletes inbox rows after 180 days, read or not; the inbox-message rows go after `Retention:Inbox` (7 days) by `NotificationsInboxCleanup` ([[#Cleanup|Cleanup]]). A user who has not opened the inbox for 180 days loses the unread rows; raise `Notifications:Retention:InAppNotifications` to keep them longer, or set it to `00:00:00` to keep them all. Dead letters are removed only with their notification, so watch them (above) before they are 180 days old.
+
+**Known limits**
+
+- **Live pushes are per instance by default (D13).** Only the connections on the instance that delivered a notification receive its push, and each instance counts tickets alone.
+  <!--#if (caching == "redis")-->
+  With `Caching:Provider = redis` a push reaches the user's connections on every instance (the Redis backplane) and the ticket limit is one shared count. While Redis is down no push is live (not even on the delivering instance), new hub connections are closed, and the ticket limit is counted per instance again.
+  <!--#endif-->
+  The inbox is always complete, so a missed push is found there.
+- **Email is at least once.** A crash or a lost lease after the SMTP server accepted a message sends it again; in-app delivery is exactly once.
+- **A time-zone change after a deferral is not applied.** Quiet hours are evaluated when the delivery is created, so a delivery deferred to the end of the window keeps that time if the user then changes the time zone or the window.
+- **New `ms` and `zh-Hans` text starts as a draft.** The existing templates, layouts and error messages were reviewed on 2026-11-30; text added later needs its own native review before a release (CONTRIBUTING, Section 5).
+- **The `unreadOnly` plan is reasoned, not measured** ([[#Inbox|Inbox]]); mark-read races keep the last save's time; a push's `createdAt` is not millisecond-rounded like the row's.
+- **Admin retries are not audited** beyond a log line with the delivery id and the administrator's id ([[#Delivery administration|Delivery administration]]).
+- **Push is FCM only.** A direct APNs transport, web-push specifics beyond FCM's defaults, silent or data-only pushes, topics and delivery receipts are not built; the `IPushTransport` seam leaves room for another transport. A push to a device whose sign-in session ended is never sent, so `auth.password_changed` (which ends every other session) has no push.
+- **Not built (D17):** scheduling and cancellation, digests, the SMS channel (planned as its own plan with the phone number in Auth, switched on by an `Enabled` setting and off by default), webhooks, provider callbacks and delivery tracking beyond `Sent`, a suppression list, bulk sends, attachments, fallback channels, an admin template editor with preview and test send, a global mute and a synced `NotificationTypes` table. Each is a backlog item with its blueprint section.
+
+## Concurrency (`ETag` and `If-Match`)
+
+`PUT /api/v1/notifications/preferences` and `PUT /api/v1/notifications/preferences/quiet-hours` take an optional `If-Match` and answer a stale one with 412 `concurrency.precondition_failed` (ADR 0038); `GET` of both and their successful updates carry the version as `ETag`. The preferences version covers every (type, channel, enabled) of the view `GET` returns, defaults included, because that view is what the client edits: a release that adds a type or a channel, or changes a default, changes every user's version, so a tag read before it answers 412 once and the client reads again. The quiet-hours version covers start and end (both null without a window or a settings row), not the time zone, which belongs to Auth. Without `If-Match` both keep their behaviour ("the last one wins" after a conflict). With it, each attempt of the save retry checks the version against its own fresh read, so a change made in between answers 412 instead of being overwritten.
+
+## Changelog
+
+<!-- Link to the changelog entries for this module's commit scope. -->
+
+Changes to this module are the [[modulith-backend - Changelog]] entries with scope `notifications` (release-please prints them as **notifications:**). To list them from git: `git log --oneline -E --grep='^[a-z]+\(notifications\)!?:'`.

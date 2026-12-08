@@ -65,7 +65,9 @@ The vault is a git repo backed up to a private GitHub repository
 - Use `git status` to check for changes made in Obsidian between sessions, and
   commit those too.
 - Never commit API keys or passwords. `.env`, `.mcp.json` and files with
-  `secret` or `api_key` in the name are git-ignored.
+  `secret` or `api_key` in the name are git-ignored, except modulith-backend's
+  mirrored decision records in `01_Projects/modulith-backend/Decisions/`
+  (titles only; the sync still scans their text).
 
 ## Folder structure (PARA)
 
@@ -221,6 +223,7 @@ Unix shell, so run the underlying scripts through bash instead:
 ```bash
 bash .scripts/vault-stats.sh          # Note counts and recent activity
 bash .scripts/transcript-extract.sh <youtube-url>   # Save a YouTube transcript to 00_Inbox/Clippings/ (needs yt-dlp)
+python3 .scripts/sync_repo_docs.py <project> ...  # Mirror a project's repo docs (cloud-verification, modulith-backend); see .scripts/README.md
 ```
 
 Optional add-ons, not set up yet:

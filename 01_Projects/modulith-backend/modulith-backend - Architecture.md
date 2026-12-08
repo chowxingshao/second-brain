@@ -1,437 +1,305 @@
 ---
-created: 2026-11-17
-tags: [modulith-backend, backend, dotnet, architecture, modular-monolith, conventions]
-status: active
+created: 2026-12-08
+synced: 2026-12-08
+tags: [modulith-backend, mirror]
+status: mirror
+source: https://github.com/jackyjiale-oss/modulith-backend/blob/07ec050b18518c7f36aa4a70143bf00eacc50afb/docs/architecture/overview.md
 ---
 
-# modulith-backend - Architecture
+> [!info] Mirrored from [docs/architecture/overview.md](https://github.com/jackyjiale-oss/modulith-backend/blob/07ec050b18518c7f36aa4a70143bf00eacc50afb/docs/architecture/overview.md) at `07ec050`. Edit the repo, not this note; the next sync overwrites it. Back to [[modulith-backend]].
 
-`modulith-backend` is a **modular monolith**: one ASP.NET Core 10 process (`TemplateName.Api`) that hosts business modules, each owning its code, its SQL Server schema and its migrations. This note covers the solution layout, what each building-block project holds and who may reference whom, the shape of a module, how the boundaries are enforced, the command and query handlers with their decorators, the `Result` pattern, the path of a request, how `Program.cs` composes the host, the main coding conventions and the outbound HTTP resilience pipelines. The one-line why: module boundaries of a service design without the cost of many deployables, with the boundary that matters most (between modules) protected by the compiler through `internal`.
+# Architecture overview
 
-Related: [[modulith-backend]] · [[modulith-backend - API Conventions]] · [[modulith-backend - Data and Persistence]] · [[modulith-backend - Events, Outbox and Jobs]] · [[modulith-backend - Errors, Localization and Logging]] · [[modulith-backend - Testing]] · [[modulith-backend - Decisions]] · [[modulith-backend - Starting a New Project]] · [[modulith-backend Module - Sample]] · [[Backend]]
+`TemplateName` is a modular monolith: one ASP.NET Core 10 process (`TemplateName.Api`) hosting business modules that each own their code, their SQL Server schema and their migrations. Modules share only the building blocks and talk to each other through `*.Contracts` projects. This page is the map; the details live in the linked documents.
 
-Last checked against source: 2026-11-17 (commit `bd686ef`)
+## Module map
 
-## The things to remember
+```mermaid
+flowchart TD
+    Api["Host: TemplateName.Api<br/>pipeline, health, OpenAPI"]
 
-1. **A module is one assembly that is `internal` by default.** The only public type is `{Module}Module` (plus EF Core migrations and model snapshots). Another module can reference only the module's optional `.Contracts` project.
-2. **Only Auth has a `.Contracts` project today.** "Two projects per module" is the rule (ADR 0001), but Notifications, Audit and Sample offer nothing to other modules, so each ships one project.
-3. **Layers are folders, not projects.** `Domain/`, `Application/`, `Infrastructure/`, `Endpoints/` live in one project. The compiler does not stop a layer violation inside a module; architecture tests do, at test time.
-4. **No MediatR.** An endpoint injects `ICommandHandler<…>` or `IQueryHandler<…>` directly. Scrutor wraps every handler in two decorators: validation inside, logging outside (ADR 0005).
-5. **Expected failures are return values.** Handlers return `Result` or `Result<T>` with an `Error(Code, Message, Type)`; exceptions are for bugs and infrastructure faults and become a 500 (ADR 0002).
-6. **`AddApplicationDecorators()` is called once and last** in `Program.cs`. A handler registered after it is not wrapped.
-7. **The architecture tests only see what is listed in `Assemblies.cs`.** A new module needs a line there; `ModuleRegistrationTests` fails if a project on disk is missing from it.
-8. **Outbound HTTP goes through `AddExternalHttpClient`**, never a bare `AddHttpClient`: total timeout, retry, circuit breaker, attempt timeout, with values under `Resilience:Pipelines:{name}` (ADR 0029).
+    subgraph Modules["Business modules (internal by default)"]
+        Auth["TemplateName.Modules.Auth<br/>Domain · Application · Infrastructure · Endpoints"]
+        %%#if (notifications)
+        Notifications["TemplateName.Modules.Notifications<br/>Domain · Application · Infrastructure · Endpoints"]
+        %%#endif
+        %%#if (includeSample)
+        Sample["TemplateName.Modules.Sample<br/>Domain · Application · Infrastructure · Endpoints"]
+        %%#endif
+        Audit["TemplateName.Modules.Audit<br/>Domain · Application · Infrastructure · Endpoints"]
+        %%#if (files)
+        Files["TemplateName.Modules.Files<br/>Domain · Application · Infrastructure · Endpoints"]
+        %%#endif
+        Contracts["TemplateName.Modules.{Module}.Contracts<br/>integration events, public interfaces<br/>(one per module that offers any)"]
+    end
 
-## Solution layout
+    subgraph BuildingBlocks["Building blocks (src/BuildingBlocks)"]
+        Web["Web.Common<br/>ProblemDetails, security, localization, observability"]
+        Infra["Infrastructure.Common<br/>persistence, outbox, inbox, jobs, idempotency, HTTP resilience"]
+        App["Application.Common<br/>handlers, decorators, pagination, messages"]
+        Kernel["SharedKernel<br/>Result, Error, Entity, AggregateRoot"]
+        %%#if (caching == "redis")
+        Redis["Platform.Redis (optional)<br/>Redis cache level, rate limiter, SignalR backplane"]
+        %%#endif
+    end
 
-The solution file is `TemplateName.slnx` (the XML solution format). `TemplateName` is the placeholder that `dotnet new` replaces with the project name.
-
-| Path | Holds |
-| --- | --- |
-| `TemplateName.slnx` | The projects, grouped in solution folders. Contains the `<!-- modulith:modules -->` anchor where a new module is inserted |
-| `src/BuildingBlocks/` | Five shared projects: `SharedKernel`, `Application.Common`, `Infrastructure.Common`, `Web.Common`, `Platform.Redis` (optional) |
-| `src/Host/TemplateName.Api/` | The only executable: `Program.cs`, `HostCommand.cs` (the `migrate` and `healthcheck` modes), `appsettings.json` |
-| `src/Modules/{Module}/` | One folder per module with `TemplateName.Modules.{Module}` and, when needed, `TemplateName.Modules.{Module}.Contracts`. Modules today: Auth, Notifications, Audit, Sample |
-| `tests/` | `TemplateName.ArchitectureTests`, `TemplateName.UnitTests`, `TemplateName.IntegrationTests`. See [[modulith-backend - Testing]] |
-| `build/` | `deploy/` (roll-out and maintenance hooks), `docker/Dockerfile`, `licenses/` (allow-list), `pack/` (the NuGet template package project), `scripts/` (smoke test, module scaffolding, index generator, checks), `template-content/` (files that replace their root counterparts in a generated project). See [[modulith-backend - Tooling and CI]] |
-| `templates/modulith-module/` | The item template behind `dotnet new modulith-module`: a module skeleton named `ProjectPrefix.Modules.ModuleName` with an optional `.Contracts` project. See [[modulith-backend - Starting a New Project]] |
-| `docs/` | `README.md` (index), `architecture/overview.md`, `adr/`, `building-blocks/`, `modules/`, `services/api.md`, `superpowers/index/` (generated code map; start at `MAP.md`) |
-| Root files | `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` (central package versions), `Version.props`, `global.json`, `docker-compose.yml`, `CLAUDE.md` |
-
-Project folder = project name = assembly name = root namespace. Every project keeps a `packages.lock.json`.
-
-## Building blocks and who may reference whom
-
-| Project | Holds | Project references | Notable packages |
-| --- | --- | --- | --- |
-| `TemplateName.SharedKernel` | `Result`, `Result<T>`, `Error`, `ErrorType`, `ValidationError`, `Entity<TId>`, `AggregateRoot<TId>`, `IDomainEvent`, `IHasDomainEvents`, `IIntegrationEvent`, `IAuditable`, `ISoftDeletable`, `SequentialGuid`, the `Auditing/` attributes (`[Audited]`, `[AuditIgnore]`, `[AuditMask]`) | none | none |
-| `TemplateName.Application.Common` | `Messaging/` (command, query and event handler contracts, the two decorators, `AddApplicationHandlers`, `AddApplicationDecorators`, `IIntegrationEventPublisher`), `Pagination/` (cursor paging), `Identity/` (`ICurrentUser`, `IPermissionChecker`, `IPermissionSource`), `Data/` (`IDbConnectionFactory`), `Localization/` (error message localizer), `Security/` (`ISecretProtector`), `Auditing/` (the audit integration event) | SharedKernel | Scrutor, FluentValidation, Dapper |
-| `TemplateName.Infrastructure.Common` | `Persistence/` (module `DbContext` registration, interceptors, migrations runner), `Outbox/`, `Inbox/`, `Jobs/` (recurring-job scheduler), `Idempotency/` (and the `platform` schema), `Caching/`, `Http/` (resilience pipelines), `Messaging/`, `Security/` (Data Protection secret protector), `Auditing/` (audit trail interceptor) | SharedKernel, Application.Common | EF Core SQL Server, Dapper, `Microsoft.Extensions.Caching.Hybrid`, `Microsoft.Extensions.Http.Resilience` |
-| `TemplateName.Web.Common` | `Results/` (`Result` to ProblemDetails), `Errors/` (exception handlers), `Middleware/`, `Security/` (CORS, rate limiting, permission authorization), `Identity/` (`ICurrentUser` over `HttpContext`), `Localization/`, `Observability/` (Serilog, OpenTelemetry) | SharedKernel, Application.Common | Serilog, OpenTelemetry, `Microsoft.AspNetCore.OpenApi` |
-| `TemplateName.Platform.Redis` (optional) | Redis as the cache second level, the Redis rate limiter, the SignalR backplane, a health check. See [[modulith-backend - Caching and Redis]] | all four above | StackExchange.Redis |
-
-The dependency rules, checked against the `.csproj` files at `bd686ef`:
-
-| Project | May reference | Must not reference |
-| --- | --- | --- |
-| SharedKernel | nothing | everything else |
-| Application.Common | SharedKernel | Infrastructure.Common, Web.Common |
-| Infrastructure.Common | SharedKernel, Application.Common | Web.Common, any module |
-| Web.Common | SharedKernel, Application.Common | Infrastructure.Common, any module |
-| Platform.Redis | the four other building blocks | any module. **Only the host references it** |
-| `Modules.{Module}` | the four building blocks, its own `.Contracts`, another module's `.Contracts` | another module's main project, Platform.Redis |
-| `Modules.{Module}.Contracts` | SharedKernel only, no package and no framework reference | everything else |
-| `TemplateName.Api` (host) | every building block and every module's main project | nothing is forbidden; it is the composition root |
-
-Real references today: Auth references `Auth.Contracts`; Notifications references `Auth.Contracts` (never Auth); Audit and Sample reference no module at all.
-
-Infrastructure.Common and Web.Common are siblings: neither references the other. That is why a module's endpoint file imports from both (`WithIdempotency()` from Infrastructure.Common, `ToProblem()` and `RequirePermission()` from Web.Common).
-
-Test projects see `internal` types through `InternalsVisibleTo` entries in `src/Directory.Build.props` (the three test assemblies plus `DynamicProxyGenAssembly2`).
-
-## The shape of a module
-
-### Projects
-
-| Project | Visibility | Content |
-| --- | --- | --- |
-| `TemplateName.Modules.{Module}` | `internal`, except `{Module}Module`, migrations and model snapshots | Everything the module does |
-| `TemplateName.Modules.{Module}.Contracts` (optional) | `public` | Only public sealed records, enums and interfaces: integration events (`{Noun}{PastTenseVerb}IntegrationEvent`) and interfaces other modules may call (Auth: `IUserContactDirectory`) |
-
-Why two and not five (ADR 0001, 2026-10-07): one project per layer forces every type to be `public` so the layers can see each other, which removes the protection between modules, and gives about 35 projects. Why not one: without a separate contracts project another module would have to reference the whole module.
-
-### Folder layout (fixed)
-
+    Api --> Auth
+    %%#if (notifications)
+    Api --> Notifications
+    %%#endif
+    %%#if (includeSample)
+    Api --> Sample
+    %%#endif
+    Api --> Audit
+    %%#if (files)
+    Api --> Files
+    %%#endif
+    Api --> Web
+    Api --> Infra
+    Api --> App
+    %%#if (caching == "redis")
+    Api -. "Caching:Provider = redis" .-> Redis
+    %%#endif
+    Auth -. "other modules only via" .-> Contracts
+    %%#if (includeSample)
+    Sample -. "other modules only via" .-> Contracts
+    %%#endif
+    %%#if (notifications)
+    Notifications -. "reads Auth only via" .-> Contracts
+    %%#endif
+    %%#if (files)
+    Files -. "offers its" .-> Contracts
+    %%#endif
+    Auth --> Web
+    Auth --> Infra
+    Auth --> App
+    Auth --> Kernel
+    %%#if (notifications)
+    Notifications --> Web
+    Notifications --> Infra
+    Notifications --> App
+    Notifications --> Kernel
+    %%#endif
+    Audit --> Web
+    Audit --> Infra
+    Audit --> App
+    Audit --> Kernel
+    %%#if (files)
+    Files --> Web
+    Files --> Infra
+    Files --> App
+    Files --> Kernel
+    %%#endif
+    %%#if (includeSample)
+    Sample --> Web
+    Sample --> Infra
+    Sample --> App
+    Sample --> Kernel
+    %%#endif
+    Web --> App
+    Infra --> App
+    Web --> Kernel
+    Infra --> Kernel
+    App --> Kernel
+    %%#if (caching == "redis")
+    Redis --> Infra
+    Redis --> Web
+    %%#endif
 ```
-TemplateName.Modules.Sample/
-├── Domain/LeaveRequests/            # aggregate, errors catalogue, status enum, Events/
-├── Application/
-│   ├── Abstractions/                # ILeaveRequestRepository, IUnitOfWork (one per module)
-│   ├── LeaveRequests/Submit/        # command + handler + validator (one folder per use case)
-│   ├── LeaveRequests/Approve/
-│   ├── LeaveRequests/GetById/       # query + handler + response
-│   ├── LeaveRequests/List/
-│   ├── SamplePermissions.cs
-│   └── SamplePermissionSource.cs
-├── Infrastructure/Persistence/      # SampleDbContext, entity configuration, repository, Migrations/
-├── Endpoints/                       # LeaveRequestEndpoints + HTTP request/response records
-├── Resources/                       # SampleErrorMessages(.ms|.zh-Hans).resx
-└── SampleModule.cs
-```
 
-| Folder | Holds | May depend on |
-| --- | --- | --- |
-| `Domain/` | Aggregates, value objects, domain events, the `{Aggregate}Errors` catalogue. One aggregate per folder, named in the plural | SharedKernel only (see Doc vs code for what the test really checks) |
-| `Application/` | Commands, queries, handlers, validators, response records, repository and unit-of-work interfaces, permissions | `Domain/`, Application.Common, Dapper (queries read through `IDbConnectionFactory`) |
-| `Infrastructure/` | `{Module}DbContext`, entity configurations, repositories, migrations, background jobs, external clients | everything in the module except `Endpoints/` |
-| `Endpoints/` | Minimal API route groups and the HTTP request and response records | `Application/`, Web.Common, Infrastructure.Common extensions |
-| `Resources/` | The module's error messages in `en`, `ms`, `zh-Hans`. Absent when the module defines no error code (Audit) | |
-| `Templates/` | Only in a module that declares notification types (Notifications): embedded Scriban files | |
+- **Host** (`src/Host/TemplateName.Api`, [[modulith-backend - API Service|`docs/services/api.md`]]) wires the building blocks and modules in `Program.cs`: services, the middleware pipeline, health checks, OpenAPI and the `/api/v1` route group.
+- **Modules** (`src/Modules/{Module}`, one document per module under [`docs/modules/`](https://github.com/jackyjiale-oss/modulith-backend/blob/07ec050b18518c7f36aa4a70143bf00eacc50afb/docs/modules)) are two projects: `TemplateName.Modules.{Module}` with `Domain/`, `Application/`, `Infrastructure/`, `Endpoints/` and `Resources/` folders, and `TemplateName.Modules.{Module}.Contracts`, the only project another module may reference (ADR 0001).
+  <!--#if (notifications)-->
+  A module that declares notification types also has `Templates/`, its embedded notification templates. Notifications ships one project only.
+  <!--#endif-->
+  A module with nothing to offer other modules ships one project only (Audit), and one that defines no error code has no `Resources/` folder (Audit). The entry point `{Module}Module` (`Add{Module}Module`, `Map{Module}Endpoints`) is the only public type.
+- **Auth** ([[modulith-backend Module - Auth|`docs/modules/auth.md`]]) is the identity module: users, sessions, roles, permissions and the audit log in the `auth` schema, with the sign-in, token, password and administration endpoints, social login (the client posts a Google, Apple, Microsoft, Facebook or generic OpenID Connect proof and the backend verifies it and issues its own tokens; ADR 0032, [[modulith-backend - Social Login Setup|setup guide]]), and two-step verification (an authenticator app with single-use recovery codes, a step-up before sensitive actions, trusted devices and an administrator's reset; ADRs 0022 to 0025). It implements `IPermissionChecker` for the whole host; no other module references it (its `TemplateName.Modules.Auth.Contracts` project holds its integration events and `IUserContactDirectory`; Auth publishes the events from its outbox).
+  <!--#if (notifications)-->
+  The Notifications module consumes them.
+  <!--#endif-->
+<!--#if (notifications)-->
+- **Notifications** ([[modulith-backend Module - Notifications|`docs/modules/notifications.md`]]) is the module through which every message the template sends goes (Auth sends no email itself): it consumes the integration events other modules publish and renders and delivers them by email and in-app in the recipient's language. It holds the code-defined notification type catalog with its embedded templates, the recipient culture and time zone rules, its `notify` schema, the consumers of Auth's integration events (which create notification and delivery rows through its inbox), the delivery worker with the email (SMTP, `Notifications:Email`) and in-app channels, the inbox, preference and hub-ticket APIs, the SignalR hub (`/hubs/notifications`) that pushes new in-app notifications, and the administrator's delivery list and retry. It references `TemplateName.Modules.Auth.Contracts` only, never the Auth module, and no module references it.
+<!--#endif-->
+<!--#if (files)-->
+- **Files** ([[modulith-backend Module - Files|`docs/modules/files.md`]]) stores uploaded images, documents and video in the `files` schema and a private local store outside the site (`Files:Local:RootPath`): a streamed multipart upload checked by content, a scan seam, images re-encoded without their metadata and given a WebP thumbnail, owner-only downloads with Range support, a per-user quota and a cleanup job ([[modulith-backend ADR 0044 - File Storage Module|ADR 0044]]); a video gets a thumbnail too when the project installs ffmpeg and sets `Files:Video:FfmpegPath` (off by default, [[modulith-backend ADR 0045 - Video Poster with ffmpeg|ADR 0045]]). Its `TemplateName.Modules.Files.Contracts` project holds `IFileDirectory` and `FileDeletedIntegrationEvent`, through which another module attaches a file by its id; it references no module.
+<!--#endif-->
+- **Audit** ([[modulith-backend Module - Audit|`docs/modules/audit.md`]]) keeps the audit trail: who changed which field of which record, from which value to which, in the `audit` schema, read through `GET /api/v1/admin/audit/trails`. It is one project with no `.Contracts` project (it offers nothing to other modules), no `Resources/` folder and no error code. It references no module and no module references it: an entity marked `[Audited]` in any module has its changes written, in the same save, to that module's own outbox, and the Audit module consumes them as `EntityChangesRecordedIntegrationEvent` (defined in `Application.Common`) through its inbox. Auth's security log (`auth.AuthAuditLogs`) is a different log and stays in Auth (ADR 0030).
+- **Building blocks** ([[modulith-backend Building Block - Shared Kernel|`shared-kernel`]], [[modulith-backend Building Block - Application Common|`application-common`]], [[modulith-backend Building Block - Infrastructure Common|`infrastructure-common`]], [[modulith-backend Building Block - Web Common|`web-common`]]) hold everything every module needs.
+  <!--#if (caching == "redis")-->
+  [[modulith-backend Building Block - Platform Redis|`platform-redis`]] is the exception: an optional project only the host references, active with `Caching:Provider = redis`, that a solution without Redis deletes (ADR 0027).
+  <!--#endif-->
 
-### The entry point
-
-`{Module}Module` is a public static class with two extension methods. `SampleModule` is the smallest complete example:
-
-| Method | Called from | Does |
-| --- | --- | --- |
-| `Add{Module}Module(services[, configuration])` | `Program.cs`, after `AddInfrastructureCommon`, before `AddApplicationDecorators` | `AddModuleDbContext<SampleDbContext>("sample")`, `AddOutbox<SampleDbContext>(assembly)`, `AddApplicationHandlers(assembly)`, `AddErrorMessages<SampleErrorMessages>()`, registers the `IPermissionSource`, the repository, and `IUnitOfWork` resolved to the module's own `DbContext` |
-| `Map{Module}Endpoints(app)` | `Program.cs`, on the `/api/v1` route group | Calls each `Map{Aggregate}Endpoints()` of the `Endpoints/` folder |
-
-Variations seen in the code:
-
-- A module that consumes integration events calls `AddInbox<TContext>()` instead of (or beside) `AddOutbox` (Audit, Notifications).
-- A module with options takes `IConfiguration` and binds them with `ValidateOnStart()` (Audit, Auth, Notifications).
-- Auth has two more public methods: `SeedAuthModuleAsync` (roles, permissions, first administrator) and `MapAuthWellKnownEndpoints` (the JWKS document at the root, outside `/api/v1`). Notifications adds `MapNotificationsHub`.
-- Permissions reach Auth without a reference: each module registers an `IPermissionSource` and the Auth seeder collects all of them.
-
-`IUnitOfWork` is **defined per module** (in `Application/Abstractions/`), not in a building block. A generic one could not know which module's context to commit, which is also why there is no transaction decorator.
-
-## How the boundaries are enforced
-
-Three mechanisms, strongest first.
-
-1. **The compiler.** Module types are `internal`, and a project can only use what it references. Another module that references `Auth.Contracts` cannot name an Auth entity.
-2. **Architecture tests** (`tests/TemplateName.ArchitectureTests`, NetArchTest plus reflection). They run in `dotnet test` and in CI.
-3. **Review**, for what a test cannot see (meaning, domain language, the set of folders).
-
-| Test class | Rule |
-| --- | --- |
-| `LayeringTests` | SharedKernel has no dependency on EF Core, ASP.NET Core or any `TemplateName.Application*`, `Infrastructure*`, `Web*` namespace |
-| `LayeringTests` | Application.Common does not depend on `TemplateName.Infrastructure*` or `TemplateName.Web*` |
-| `LayeringTests` | Per module: `Domain` does not depend on the module's `Application`, `Infrastructure` or `Endpoints`, nor on EF Core or ASP.NET Core |
-| `LayeringTests` | Per module: `Application` does not depend on the module's `Infrastructure` or `Endpoints` (Dapper is allowed on purpose) |
-| `LayeringTests` | Only the host references Platform.Redis, checked in the compiled references and in the `.csproj` files |
-| `ModuleBoundaryTests` | A module assembly references no `TemplateName.Modules.*` assembly except itself and `*.Contracts` |
-| `ContractsTests` | A contracts project references only SharedKernel (compiled and in the `.csproj`, no package), holds only public sealed records, enums and interfaces, names its events `…IntegrationEvent` implementing `IIntegrationEvent`, and references no module assembly |
-| `ConventionTests` | Handlers are sealed and not public; domain events are sealed and end in `DomainEvent`; a module has exactly one public `…Module` type and nothing else public except migrations and model snapshots |
-| `NamingConventionTests` | Role suffixes (`Command`, `Query`, `Validator`, `Handler`, `Repository`, `DbContext`, `Configuration`), forbidden suffixes, `Async` on task-returning methods, `CancellationToken cancellationToken` last |
-| `ModuleRegistrationTests` | Every `.csproj` under `src/Modules` is listed in `Assemblies.Modules` or `Assemblies.Contracts`, so no module escapes the rules above |
-
-The same project also holds tests about auditing, translations, migrations, documentation and OpenAPI compatibility. Those belong to [[modulith-backend - Testing]] and [[modulith-backend - Versioning and Releasing]].
-
-Not enforced by any test: `Endpoints` depending on `Infrastructure` inside a module, and `Infrastructure` depending on `Endpoints`. At `bd686ef` the first happens in exactly one file (Auth's `JwksEndpoints.cs` imports the module's `Infrastructure` namespace); the second does not happen. `{Module}Module.cs` sits in the module's root namespace, outside all four layers, so it may wire everything.
-
-## Command and query handlers
-
-Contracts live in `TemplateName.Application.Common.Messaging`:
-
-| Type | Signature | Notes |
-| --- | --- | --- |
-| `ICommand`, `ICommand<TResponse>` | marker interfaces (both extend `IBaseCommand`) | A command is a `sealed record` |
-| `IQuery<TResponse>` | marker interface | A query is a `sealed record` |
-| `ICommandHandler<TCommand>` | `Task<Result> HandleAsync(TCommand, CancellationToken)` | |
-| `ICommandHandler<TCommand, TResponse>` | `Task<Result<TResponse>> HandleAsync(…)` | |
-| `IQueryHandler<TQuery, TResponse>` | `Task<Result<TResponse>> HandleAsync(…)` | |
-| `IDomainEventHandler<TEvent>` | `Task HandleAsync(TEvent, CancellationToken)` | Run by the outbox dispatcher, not decorated |
-| `IIntegrationEventHandler<TEvent>` | `Task HandleAsync(TEvent, CancellationToken)` | Run by the in-process publisher, not decorated |
-
-The handler interfaces put no generic constraint on the message type. The marker interfaces exist so the naming tests can find every command and query.
-
-### Registration
-
-- **`AddApplicationHandlers(assembly)`**, called by each module: a Scrutor scan registers every command, query and domain event handler (internal ones included) as its handler interfaces, scoped. Integration event handlers are registered as their own type with one registration record per event type, so the publisher can create one consumer without the others. FluentValidation validators of the assembly are registered too, internal ones included.
-- **`AddApplicationDecorators()`**, called once by the host, last: `TryDecorate` for the three command and query handler shapes, validation first and logging second. The last decorator registered is the outermost, so a call runs **logging, then validation, then the handler**.
-
-### The two decorators
-
-| Decorator | Does |
-| --- | --- |
-| `LoggingDecorator` (outermost) | Logs `Processing {RequestName}` and `Completed {RequestName} in {ElapsedMs} ms` at Information, or `Failed {RequestName} with {ErrorCode} in {ElapsedMs} ms` at Warning for a failed `Result`. Does not catch exceptions: the global exception handler logs them once |
-| `ValidationDecorator` | Runs every `IValidator<T>` for the message, collects all failures, groups them by property path with every dotted segment camel-cased (`Items[0].Name` becomes `items[0].name`) and returns a `ValidationError` without calling the handler. No validator registered means straight through |
-
-Because logging is outside validation, a validation failure is logged as a failed request with code `validation.failed`.
-
-Each decorator is a static class with three nested generic classes (one per handler shape). The naming test for `Handler` skips nested types for that reason.
-
-What is deliberately **not** a decorator (ADR 0005, 2026-10-07):
-
-| Concern | Where it lives instead |
-| --- | --- |
-| Authorization | At the endpoint: `.RequirePermission(code)` and the fallback policy |
-| Transaction | Explicit: the handler calls its module's `IUnitOfWork.SaveChangesAsync`, one atomic save that also writes the outbox rows |
-| Caching | Explicit `HybridCache.GetOrCreateAsync` inside the query handler |
-
-MediatR was rejected because it moved to a commercial licence from version 13 and hides who calls whom behind a mediator. The cost of the chosen design: decorator order is a registration convention. `HandlerRegistrationTests` (unit tests) proves logging is outermost for all three shapes and that domain event handlers are not decorated.
-
-## The Result pattern
-
-All types are in `TemplateName.SharedKernel`.
-
-| Type | Shape |
-| --- | --- |
-| `Result` | `IsSuccess`, `IsFailure`, `Error`. Factories `Success()`, `Failure(error)`, `Success<T>(value)`, `Failure<T>(error)`. The constructor throws for a success with an error or a failure without one |
-| `Result<T>` | Adds `Value`, which **throws `InvalidOperationException` on a failed result**. Implicit conversions from `T` and from `Error`, so a handler can `return value;` or `return SomeErrors.NotFound(id);` |
-| `Error` | An unsealed record `(Code, Message, Type)` with optional `Parameters` (values for the localized message). Factories: `Validation`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `Failure`, `Unavailable`. `Error.None` marks success |
-| `ErrorType` | `Validation`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `Failure`, `Unavailable` |
-| `ValidationError` | A sealed record extending `Error` with `Errors` (field name to messages); its code is always `validation.failed` |
-
-Where each layer uses it:
-
-- **Domain**: a domain method returns `Result` (for example `leaveRequest.Approve(approverId)`), with errors from the aggregate's static `{Aggregate}Errors` catalogue.
-- **Handler**: returns the domain result, or its own failure such as "not found" after a repository returned `null`. Repositories return `T?` and never throw for a missing row.
-- **Endpoint**: the only place that turns a `Result` into HTTP: `result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblem()`.
-
-`ToProblem()` (Web.Common) maps `ErrorType` to a status: `Validation` 400, `Unauthorized` 401, `Forbidden` 403, `NotFound` 404, `Conflict` 409, `Unavailable` 503, anything else 500. The ProblemDetails body, error code naming and message localization are in [[modulith-backend - Errors, Localization and Logging]].
+The arrows are project references, and architecture tests (`tests/TemplateName.ArchitectureTests`) enforce them: SharedKernel has no dependencies; Application.Common does not depend on Infrastructure.Common or Web.Common; a module's `Domain` depends on nothing but SharedKernel; its `Application` does not depend on its `Infrastructure` or `Endpoints`; no module references another module except its `.Contracts`.
+<!--#if (caching == "redis")-->
+Only the host references Platform.Redis.
+<!--#endif-->
 
 ## Request lifecycle
 
-One request, using `POST /api/v1/sample/leave-requests/{id}/approve` as the example.
+A request passes the middleware in the order `Program.cs` registers it ([[modulith-backend - API Service#Pipeline|`docs/services/api.md`]] has the full table):
 
-1. **Middleware.** The request passes the pipeline in the order `Program.cs` registers it: forwarded headers, authentication, localization, exception handler, status code pages, trace id, security headers, HTTPS, request logging, routing, CORS, rate limiter, authorization, idempotency. The order and the reason for each slot are in [[modulith-backend - API Conventions]].
-2. **Authorization.** Every endpoint needs a signed-in caller unless it says `.AllowAnonymous()` (the fallback policy). `.RequirePermission(code)` asks `IPermissionChecker`, which Auth implements. See [[modulith-backend - Auth and Security]].
-3. **Binding.** The endpoint method binds route, query and body. `RouteHandlerOptions.ThrowOnBadRequest` is on, so malformed input throws and the exception handler answers 400 `request.malformed`.
-4. **Endpoint.** It builds a command or query record and calls the injected handler interface. Identity comes from `ICurrentUser`, never from the body (the approver is the caller).
-5. **Decorators.** Logging starts a timer, validation runs the validators. A validation failure returns here.
-6. **Command handler.** Loads the aggregate through the repository (EF Core), calls a domain method that returns a `Result` and raises domain events, then calls `IUnitOfWork.SaveChangesAsync`.
-7. **One save.** In that single `SaveChanges`, interceptors stamp audit columns, turn deletes into soft deletes, write the audit change set and write the domain events to the module's outbox table. Business rows and outbox rows commit together. Detail: [[modulith-backend - Data and Persistence]].
-8. **Query handler** (for a read): Dapper over `IDbConnectionFactory`, with `IsDeleted = 0` written in the SQL because Dapper bypasses the EF Core soft-delete filter.
-9. **Response.** The endpoint maps the `Result`: `200`, `201` with a `Location` path, `204`, or ProblemDetails.
-10. **After the response.** The module's outbox dispatcher (a hosted service) delivers the saved domain events to their `IDomainEventHandler<>`s, at least once. A handler that must tell another module publishes an integration event. Detail: [[modulith-backend - Events, Outbox and Jobs]].
+```mermaid
+flowchart LR
+    Client --> FH["1 Forwarded headers"] --> AuthN["1a Authentication"] --> Loc["1b Localization"] --> EH["2 Exception handler"]
+    EH --> SCP["3 Status code pages"] --> Trace["4 X-Trace-Id"] --> Sec["5 Security headers"] --> Https["6 HSTS + HTTPS redirect<br/>(not in Development)"]
+    Https --> Log["7 Request logging"] --> Route["8 Routing"] --> Cors["9 CORS"] --> RL["9a Rate limiter"] --> AuthZ["10 Authorization"]
+    AuthZ --> Idem["11 Idempotency-Key"] --> EP["12 Endpoint"]
+```
 
-Consequence: anything that crosses a module boundary is eventually consistent. Nothing spans two modules in one transaction.
+**Authentication and authorization.** Every endpoint requires a signed-in user unless it says `.AllowAnonymous()` (the fallback policy). Authentication (slot 1a) validates the `Authorization: Bearer` access token, an ES256 JWT the Auth module issued, with no database read; a missing or invalid token leaves the request anonymous and never fails there. It runs before localization so the token's saved `locale` claim picks the response language ahead of `Accept-Language` (ADR 0009). Authorization (slot 10) runs after routing and the rate limiter: an endpoint with `.RequirePermission(code)` asks `IPermissionChecker`, which the Auth module implements over a per-user set cached for 30 seconds, because permissions are never carried in the token (ADR 0016). Anonymous callers get 401 and signed-in callers without the permission 403, both as ProblemDetails, and both are counted by the rate limiter. Other modules declare their permissions with `IPermissionSource` and depend only on `Application.Common`'s `IPermissionChecker` and `ICurrentUser`, never on the Auth module.
+<!--#if (includeSample)-->
+The Sample module's `LeaveRequestEndpoints` is the example.
+<!--#endif-->
+A sensitive action asks for a fresh identity through the token's `auth_time` and `amr` claims (a step-up, ADR 0023), again with no database read. Details: [[modulith-backend Module - Auth#Access tokens|Auth module]], [[modulith-backend Module - Auth#Multi-factor authentication|Auth: Multi-factor authentication]] and [[modulith-backend - API Service#Pipeline|`docs/services/api.md`]].
 
-## Host composition (`Program.cs`)
+<!--#if (includeSample)-->
+The Sample module's `LeaveRequestEndpoints` is the worked example.
+<!--#endif-->
+Inside an endpoint:
 
-`Program.cs` is top-level statements, about 180 lines, and the only place where the building blocks and modules meet.
+1. The endpoint binds the body or query (malformed input throws, and the exception handler answers `400 request.malformed`), builds a command or query record and calls the injected `ICommandHandler<…>` or `IQueryHandler<…>`.
+2. The handler is wrapped by the decorators: logging (outermost) then validation. Validation failures return `400 validation.failed` with camel-cased field `errors` without reaching the handler (ADR 0005).
+3. A command handler loads the aggregate through its repository, calls a domain method that returns a `Result` and raises domain events, and saves through the module's unit of work. In that one `SaveChanges` the interceptors run in this order: `AuditableEntityInterceptor` stamps the audit columns, `SoftDeleteInterceptor` turns deletes into soft deletes, `AuditTrailInterceptor` writes the field changes of `[Audited]` entities as one change set to the module's `OutboxMessages` table (ADR 0030), and `DomainEventsToOutboxInterceptor` writes the domain events to the same table (ADR 0006, ADR 0007). The audit trail runs after the soft-delete conversion, so a soft delete is already an update of `IsDeleted`, and before the domain events, so both kinds of outbox row are added in the same save.
+4. A query handler reads with Dapper through `IDbConnectionFactory` and filters `IsDeleted = 0` itself; list queries page by cursor (ADR 0010).
+5. The endpoint maps the `Result`: success to `200`/`201`/`204`, failure to RFC 9457 ProblemDetails via `ToProblem()` (ADR 0002). Every problem response carries `code`, `traceId` (equal to the `X-Trace-Id` header) and, when the error has parameters, `params`; `detail` is localized from the signed-in user's saved `locale` claim, else from `Accept-Language` (ADR 0009).
+6. After the response, the module's outbox background service dispatches the saved domain events to their `IDomainEventHandler<>`s, at least once per handler (ADR 0007).
 
-### Command modes
+## Background work and several instances
 
-| First argument | Behaviour |
-| --- | --- |
-| `healthcheck` | Handled **before** `CreateBuilder`: one GET to `/health/live` on this machine, one line of output, exit 0 or 1. No host is built |
-| `migrate` | The host is built (so every module context is known) but never started: applies all migrations and exits 0 or 1. No Kestrel, no background service |
-| anything else | Runs the web host |
+Work that does not belong to a request runs in hosted services of the API process, and each takes its work under a SQL lease, so a second instance joins in without a second process and without doing the same work twice:
 
-Both modes are described in [[modulith-backend - Docker and Deployment]].
+- **Outbox dispatchers**, one per module context with an outbox, publish saved domain events (ADR 0007).
+<!--#if (notifications)-->
+- **The delivery worker** of the Notifications module sends emails and writes the in-app inbox ([[modulith-backend Module - Notifications#Background processing|Notifications]]).
+<!--#endif-->
+- **The recurring-job scheduler** (`RecurringJobBackgroundService`, ADR 0026) runs the jobs that `AddRecurringJob` registered, one instance at a time per job, and records each run in `platform.JobStates`. Today every job is a cleanup that deletes what has outlived its retention in bounded batches: the outbox and inbox of each context, `platform.IdempotencyKeys`, and the modules' own tables ([[modulith-backend Building Block - Infrastructure Common#Cleanup jobs|`infrastructure-common`]], ADR 0028).
+  <!--#if (files)-->
+  The Files module's `FilesCleanup` also deletes blobs from the storage root: those of purged rows, abandoned uploads and blobs no row owns ([[modulith-backend Module - Files#Retention|Files: Retention]]).
+  <!--#endif-->
 
-### Service registration order
+State that is shared between instances is per instance by default: the permission cache and the rate-limit counters.
+<!--#if (notifications)-->
+So are the SignalR pushes.
+<!--#endif-->
+<!--#if (caching == "redis")-->
+With `Caching:Provider = redis` the optional Platform.Redis project shares them, and the API serves from the database, degraded, when Redis fails (ADR 0027).
+<!--#endif-->
+Outbound HTTP calls go through named resilience pipelines with a timeout, retries and a circuit breaker (ADR 0029).
 
-| # | Call | Why it sits there |
-| --- | --- | --- |
-| 1 | `builder.AddObservability()` | Logging first |
-| 2 | `AddInfrastructureCommon(configuration)` | Before `AddWebCommon`, so the concurrency exception handler runs ahead of the global one. Registers `TimeProvider`, the options, the Dapper connection factory, the EF interceptors, the integration event publisher, Data Protection, the `platform` context, the job scheduler and caching |
-| 3 | `AddWebCommon()` | ProblemDetails, the global exception handler, `ICurrentUser`, `ThrowOnBadRequest` |
-| 4 | `AddApiLocalization(configuration)` | Request localization |
-| 5 | `ConfigureHttpJsonOptions` | Enums as strings in JSON |
-| 6 | `AddOpenApi("v1", …)` | The OpenAPI document with the Bearer scheme |
-| 7 | `AddHealthChecks()` | Each module context adds its own `ready` check |
-| 8 | `AddHttpSecurity(configuration)` | CORS, rate limiting, forwarded headers |
-| 9 | `AddPermissionAuthorization()` | The permission handler and the fallback policy |
-| 10 | `AddAuthModule`, `AddNotificationsModule`, `AddSampleModule`, `AddAuditModule` | One line per module. Audit may sit anywhere among them |
-| 10a | `AddPlatformRedis(configuration)` | A no-op unless `Caching:Provider` is `redis`. After 2 and 7 |
-| 11 | Kestrel options bound lazily | So `Kestrel:Limits:*` apply and tests can override |
-| 12 | **`AddApplicationDecorators()`** | Last: it wraps every handler registered above it |
+## Data ownership
 
-### Start-up, then endpoints
+One SQL Server database, one schema per owner, each with its own `__EFMigrationsHistory` table and its own `ready` health check named after the schema (ADR 0003). No module reads or writes another schema; cross-module data flows through integration events or `*.Contracts` interfaces.
 
-- Migrations run on start **only** when `Database:ApplyMigrationsOnStartup` is set (local development). A deployed database is migrated by the `migrate` mode, which ignores the flag.
-- The Auth seeder runs unless `Auth:Seed:RunOnStartup` is `false` (default `true`).
-- Health endpoints (`/health/live`, `/health/ready`) are anonymous and exempt from rate limiting. OpenAPI and Scalar are mapped outside Production only.
-- `var api = app.MapGroup("/api/v1")`, then one `api.Map{Module}Endpoints()` per module. Two things map at the root instead: Auth's well-known documents and the Notifications SignalR hub.
-- `public partial class Program;` at the end exists so the integration tests can use `WebApplicationFactory<Program>`.
+| Schema | Owner | Context | Tables | Migrations |
+|---|---|---|---|---|
+| `platform` | Infrastructure.Common (building block) | `PlatformDbContext` | `IdempotencyKeys`, `JobStates` | `src/BuildingBlocks/TemplateName.Infrastructure.Common/Idempotency/Migrations/` |
+| `auth` | Auth module | `AuthDbContext` | `Users`, `PasswordHistory`, `UserRoles`, `Roles`, `Permissions`, `RolePermissions`, `UserExternalLogins`, `UserSessions`, `RefreshTokens`, `VerificationCodes`, `PhoneVerificationCodes`, `UserMfaMethods`, `RecoveryCodes`, `MfaChallenges`, `TrustedDevices`, `AuthAuditLogs`, `DataProtectionKeys`, `OutboxMessages`, `OutboxMessageConsumers` | `src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Persistence/Migrations/` |
+<!--#if (notifications)-->
+| `notify` | Notifications module | `NotificationsDbContext` | `Notifications`, `Deliveries`, `InAppNotifications`, `UserPreferences`, `UserSettings`, `HubTickets`, `InboxMessages` (no outbox) | `src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Persistence/Migrations/` |
+<!--#endif-->
+<!--#if (includeSample)-->
+| `sample` | Sample module | `SampleDbContext` | `LeaveRequests`, `OutboxMessages`, `OutboxMessageConsumers` | `src/Modules/Sample/TemplateName.Modules.Sample/Infrastructure/Persistence/Migrations/` |
+<!--#endif-->
+<!--#if (files)-->
+| `files` | Files module | `FilesDbContext` | `FileObjects`, `OutboxMessages`, `OutboxMessageConsumers` (the blobs are outside the database, under `Files:Local:RootPath`) | `src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Persistence/Migrations/` |
+<!--#endif-->
+| `audit` | Audit module | `AuditDbContext` | `AuditTrails`, `InboxMessages` (no outbox) | `src/Modules/Audit/TemplateName.Modules.Audit/Infrastructure/Persistence/Migrations/` |
 
-### Anchors and template switches
+`MigrateModuleDatabasesAsync` applies every registered context's migrations in registration order (`platform` first, because `AddInfrastructureCommon` registers it before any module). The tables of each module are described in its document; `platform.IdempotencyKeys` in [[modulith-backend Building Block - Infrastructure Common#Idempotency|`infrastructure-common`]] and `platform.JobStates` under [[modulith-backend Building Block - Infrastructure Common#Recurring jobs|recurring jobs]].
 
-- `// modulith:module-usings`, `// modulith:module-registrations` and `// modulith:module-endpoints` are anchor comments. `build/scripts/add-module.sh` (run by `dotnet new modulith-module`) inserts a new module's lines there. The same idea exists in `TemplateName.slnx`, the host and test `.csproj` files, the `Dockerfile`, `Assemblies.cs` and `CONTRIBUTING.md` (list in `build/scripts/module-anchors.txt`). Do not delete an anchor.
-- `//#if (notifications)`, `//#if (includeSample)` and `//#if (caching == "redis")` are `dotnet new` conditionals. In the repository they are plain comments and everything is on.
+## Cross-module communication
 
-## Coding conventions
+<!--#if (includeSample && notifications && files)-->
+There are five modules today (Sample, Auth, Notifications, Audit and Files).
+<!--#endif-->
+Auth's outbox handlers turn ten domain events into the integration events of `TemplateName.Modules.Auth.Contracts`, which also holds `IUserContactDirectory` (see [[modulith-backend Module - Auth#Events|`docs/modules/auth.md`]]).
+<!--#if (notifications)-->
+Notifications references that project only and consumes the events through its inbox (see [[modulith-backend Module - Notifications#Events|`docs/modules/notifications.md`]]).
+<!--#endif-->
+<!--#if (includeSample)-->
+Sample uses neither.
+<!--#endif-->
+<!--#if (files)-->
+The Files module's `TemplateName.Modules.Files.Contracts` holds `IFileDirectory` (is this file usable by this user?) and `FileDeletedIntegrationEvent`, which its outbox publishes when a file is deleted; a module that attaches files references that project, stores only the file's id and handles the event through its inbox ([[modulith-backend Module - Files#Attaching a file in your module|Files: Attaching a file in your module]]). No module uses them yet.
+<!--#endif-->
+The Audit module is fed differently: its input event, `EntityChangesRecordedIntegrationEvent`, is defined in `Application.Common` (not in a module's contracts, because every module's outbox publishes it and Audit must not reference every module's contracts), and every module's outbox runs one handler for it, registered once for the host. A contracts project references only `TemplateName.SharedKernel` and holds only public sealed records, enums and interfaces (`ContractsTests`).
+<!--#if (notifications)-->
+One message, from the endpoint to the recipient:
 
-The full rules are in `docs/coding-conventions.md`. Most are enforced: `.editorconfig` with `EnforceCodeStyleInBuild` (violations fail a Release build, where warnings are errors), the architecture tests, or the commit hook.
+```mermaid
+flowchart LR
+    Ep["Auth endpoint<br/>(register, change password, ...)"] -->|"one save"| Ob[("auth.OutboxMessages")]
+    Ob -->|"Auth outbox dispatcher"| Pub["Auth publishing handler<br/>IIntegrationEventPublisher"]
+    Pub -->|"Auth.Contracts event"| Con["Notifications consumer<br/>+ notify.InboxMessages"]
+    Con -->|"one save"| Rows[("notify.Notifications<br/>notify.Deliveries")]
+    Rows -->|"delivery worker"| Em["Email channel<br/>SMTP / Mailpit"]
+    Rows -->|"delivery worker"| In["In-app channel<br/>notify.InAppNotifications"]
+    In -->|"push, best effort"| Hub["SignalR hub<br/>/hubs/notifications"]
+```
+<!--#endif-->
 
-### Names by role
+The rules for when a boundary is crossed:
 
-| Role | Pattern | Example |
-| --- | --- | --- |
-| Command | `{Verb}{Noun}Command` | `ApproveLeaveRequestCommand` |
-| Query | `Get{Noun}Query`, `List{Nouns}Query`, `Search{Nouns}Query` | `GetLeaveRequestByIdQuery` |
-| Handler | `{MessageName}Handler` | `ApproveLeaveRequestCommandHandler` |
-| Validator | `{MessageName}Validator` | `SubmitLeaveRequestCommandValidator` |
-| Domain event | `{Noun}{PastTenseVerb}DomainEvent` | `LeaveRequestApprovedDomainEvent` |
-| Integration event | `{Noun}{PastTenseVerb}IntegrationEvent`, in `.Contracts` | `PasswordChangedIntegrationEvent` |
-| HTTP body / read model | `{Verb}{Noun}Request` / `{Noun}Response` | `SubmitLeaveRequestRequest`, `LeaveRequestResponse` |
-| Errors / permissions catalogue | `{Aggregate}Errors` / `{Module}Permissions` (static) | `LeaveRequestErrors`, `SamplePermissions` |
-| Repository | `I{Aggregate}Repository` / `{Aggregate}Repository` | `ILeaveRequestRepository` |
-| Persistence | `{Module}DbContext`, `{Entity}Configuration` | `SampleDbContext`, `LeaveRequestConfiguration` |
-| Options | `{Section}Options` (never `Settings`) | `OutboxOptions` |
-| Endpoint group / entry point | `{Aggregate}Endpoints` / `{Module}Module` | `LeaveRequestEndpoints`, `SampleModule` |
-| Cross-cutting | `{Concern}Decorator`, `{Purpose}Interceptor`, `{Purpose}Middleware`, `{Purpose}BackgroundService` | `ValidationDecorator` |
+- A module exposes integration events (`{Noun}{PastTenseVerb}IntegrationEvent`) and public interfaces only in its `.Contracts` project.
+- Domain events stay inside the module. A domain event handler that must tell another module builds an integration event whose `Id` is the outbox message id (`IOutboxMessageContext.MessageId`) and calls `IIntegrationEventPublisher`, which runs every `IIntegrationEventHandler<T>` in the process, each in its own scope. A failing consumer makes the outbox retry the publish; each consumer records the event in its own module's inbox (`InboxMessages`) in the same save as its rows, so a repeat has no effect. Consumers only write rows. Cross-module effects are eventually consistent, never one transaction (ADR 0007, ADR 0018).
+- A secret that must cross a boundary, such as a single-use link, travels only as `ISecretProtector` ciphertext: the owning module builds it and encrypts it, the consumer stores the ciphertext and decrypts it only in memory when it needs it (ADR 0020).
 
-### Rules worth memorising
+## Decisions
 
-| Area | Rule |
-| --- | --- |
-| Language | English identifiers, US spelling, domain words. No abbreviations beyond a short allow-list (`Id`, `Db`, `Api`, `Http`, `Url`, `Json`, `Sql`, `Utc`, `Jwt`, `Otp`, `Mfa` and a few more): write `cancellationToken`, never `ct` |
-| Forbidden suffixes | `Manager`, `Helper(s)`, `Util(s)`, `Utility`, `Impl`, `Dto`, `Settings`, `Info` (architecture test) |
-| Types | `sealed` unless designed for inheritance. Commands, queries, events, requests, responses and value objects are `record`s. No `Base` suffix on abstract types |
-| Async | Every method returning `Task`, `ValueTask` or `IAsyncEnumerable` ends in `Async`. `CancellationToken cancellationToken` is the last parameter |
-| Aggregates | Expose domain verbs (`Approve`), not setters. Factories are `Create` or a domain verb (`LeaveRequest.Submit`) |
-| Time | Inject `TimeProvider`; `DateTime.Now` and `DateTime.UtcNow` are banned. UTC timestamps are `{Event}At`, dates `{Name}Date`, `TimeSpan`s have no unit in the name |
-| Persisted enums | Explicit numeric values that never change or get reused |
-| Files | One top-level type per file, named after the type. `Result.cs` + `ResultOfT.cs` for a generic twin. Partial classes are `{Type}.{Aspect}.cs`. File-scoped namespaces. Namespace = folder path |
-| Use cases | One folder per use case under `Application/{Aggregates}/{UseCase}/` holding the message, handler and validator |
-| Tests | `{Subject}Tests`, methods as sentences with underscores (`Approve_twice_fails_with_not_pending`), mirrored under `tests/{TestProject}/{Module or Area}/` |
-| Logging | Message templates with PascalCase placeholders, never string interpolation |
-
-### Names that leave the process
-
-| Item | Convention | Example |
-| --- | --- | --- |
-| Routes | kebab-case, plural nouns, actions as verb sub-resources | `/api/v1/sample/leave-requests/{id}/approve` |
-| JSON | camelCase properties, enum values as PascalCase strings | `"startDate"`, `"Pending"` |
-| Error codes | `{module}.{snake_case}`; generic ones `http.{status}` | `leave.not_pending` |
-| Permission codes | `{module}.{resource}.{action}` | `audit.trails.view` |
-| Configuration | PascalCase sections and keys; environment variables `Section__Key` | `Outbox:PollingInterval` |
-| Database | lower-case schema per module; PascalCase plural tables; PascalCase columns | `sample.LeaveRequests` |
-
-Changing one of these is a breaking change. The policy is in [[modulith-backend - Versioning and Releasing]].
-
-### Hard rules from the repo's `CLAUDE.md`
-
-No secrets in files. No access to another module's tables. No new package without Central Package Management and an allowed licence. Never edit an applied migration. Never drop or rename a column in the same change that stops using it. Never `--no-verify`. Definition of done: tests first and green, the matching `docs/` page updated in the same change, every new error code in all three languages, an ADR for a hard-to-reverse decision, a Conventional Commit message.
-
-## Outbound HTTP resilience
-
-Every outbound HTTP client is registered with `AddExternalHttpClient(name, pipeline)` from `Infrastructure.Common/Http` (ADR 0029, 2026-10-20). It is `AddHttpClient` plus a resilience handler from `Microsoft.Extensions.Http.Resilience` (Polly). Reason: an outbound call fails in ways local code does not (a hang, a one-second 503, minutes of outage), and one tested answer beats a retry loop per caller.
-
-Strategies, outermost first:
-
-1. **Total timeout**: bounds all attempts, the delays between them and the breaker wait.
-2. **Retry**: exponential backoff with jitter. Omitted when `Retries` is 0.
-3. **Circuit breaker**: opens on a failure ratio within a sampling window, rejects calls at once while open, then lets one probe through.
-4. **Attempt timeout**: one attempt that runs longer is cancelled and counts as a failure.
-
-### Built-in pipelines (`ResiliencePipelines`)
-
-Keys are `Resilience:Pipelines:{pipeline}:{key}`. Defaults live in code; **`appsettings.json` has no `Resilience` section**.
-
-| Key | `external-default` | `external-critical` | `hibp` | Validation on start |
-| --- | --- | --- | --- | --- |
-| `TotalTimeout` | 30 s | 90 s | 2 s | above zero |
-| `AttemptTimeout` | 10 s | 10 s | 1 s | above zero, not above `TotalTimeout` |
-| `Retries` | 3 | 5 | 1 | 0 to 10 |
-| `BaseDelay` | 2 s | 2 s | 200 ms | above zero |
-| `RetryUnsafeMethods` | `false` | `false` | `false` | |
-| `Breaker:FailureRatio` | 0.5 | 0.5 | 0.5 | above 0, at most 1 |
-| `Breaker:MinimumThroughput` | 10 | 10 | 10 | at least 2 |
-| `Breaker:SamplingDuration` | 30 s | 30 s | 30 s | at least 500 ms |
-| `Breaker:BreakDuration` | 30 s | 30 s | 30 s | at least 500 ms |
-
-A pipeline name that is not built in starts from the `external-default` values and reads only the keys set for it.
-
-Clients registered today, all in `AuthModule.cs`:
-
-| Client | Pipeline | Used for |
-| --- | --- | --- |
-| HIBP breached-password checker | `hibp` | The password breach lookup, which fails open |
-| `oidc-discovery` | `oidc-discovery` (custom name, default values) | A social login provider's discovery document and signing keys |
-| `facebook-graph` | `facebook-graph` (custom name, default values) | Facebook's Graph API |
-
-### Behaviour to know
-
-- **What counts as a failure**: 5xx, 408, 429, a network error, the attempt timeout. Any other 4xx is a final answer: not retried, not counted by the breaker.
-- **POST, PUT, PATCH, DELETE and CONNECT are sent once** unless the pipeline sets `RetryUnsafeMethods`. A blind repeat could send an SMS or a charge twice. The breaker still counts their failures.
-- **The caller sees Polly types.** A timeout throws `TimeoutRejectedException`, an open breaker `BrokenCircuitException`; both derive from `Polly.ExecutionRejectedException`. A caller that must degrade catches that base type.
-- **The client has no `HttpClient.Timeout`** (it is set to infinite). The total timeout is the limit.
-- **The breaker is per client and per instance.** No shared state, no Redis. Two clients on one pipeline name share settings but each has its own breaker.
-- **Raising `Retries` needs a larger `TotalTimeout`.** Five jittered retries wait roughly 23 s to 46 s, which is why `external-critical` has 90 s.
-- **Time comes from `TimeProvider`**, so tests drive timeouts and the breaker with a `FakeTimeProvider` and no real waiting.
-- Not covered: SMTP (MailKit is not HTTP; the Notifications delivery worker has its own retry schedule). No SMS or email provider pipeline exists because nothing calls one yet.
-
-## How to add a use case to a module
-
-1. Create `Application/{Aggregates}/{UseCase}/` in the module.
-2. Add the message: `internal sealed record {Verb}{Noun}Command(...) : ICommand` (or `ICommand<TResponse>`, `IQuery<TResponse>`).
-3. Add `internal sealed class {Message}Handler(...) : ICommandHandler<{Message}>` returning `Result`. Load through the repository, call a domain method, call `unitOfWork.SaveChangesAsync`.
-4. Optional: `{Message}Validator : AbstractValidator<{Message}>`. It is picked up by the assembly scan.
-5. Add an endpoint method in `Endpoints/{Aggregate}Endpoints.cs` that injects the handler interface and maps the `Result` with `ToProblem()`. Give it `.RequirePermission(...)`.
-6. New error code: add it to `{Aggregate}Errors` and to all three `.resx` files.
-7. No DI registration is needed: `AddApplicationHandlers(assembly)` finds the handler and the validator.
-
-A new cross-cutting concern is a class shaped like `ValidationDecorator` plus three `TryDecorate` lines in `AddApplicationDecorators`. A new module is `dotnet new modulith-module`, never wired by hand: see [[modulith-backend - Starting a New Project]].
-
-## Gotchas
-
-- **Reading `Result<T>.Value` on a failure throws.** Check `IsFailure` first; the compiler does not force it.
-- **A handler registered after `AddApplicationDecorators()` runs without validation and logging**, silently. Keep module registrations above that line.
-- **Layer violations compile.** `Application` using `Infrastructure` inside a module builds fine and fails only in `dotnet test`.
-- **A module project missing from `Assemblies.cs` is invisible to every rule.** `ModuleRegistrationTests` catches a project on disk that is not listed; it cannot catch a rule that was weakened.
-- **Dapper reads skip the soft-delete filter.** Every query handler must write `IsDeleted = 0` itself.
-- **Domain and integration event handlers are not decorated.** No validation, no request logging; their failures surface in the outbox logs.
-- **A project added to the API's references also needs a `COPY` line in `build/docker/Dockerfile`**, or the image restore fails.
-- **Web.Common cannot use Infrastructure.Common types** and the reverse. Shared abstractions go into Application.Common.
-- **`TryDecorate` does nothing when no handler of a shape exists.** A host with no `ICommandHandler<T>` at all starts without error.
-
-## Doc vs code
-
-Code wins. Checked `docs/architecture/overview.md`, `docs/coding-conventions.md`, `docs/services/api.md` (service registration), `docs/building-blocks/infrastructure-common.md` (HTTP resilience), ADRs 0001, 0002, 0005, 0029 and the template `CLAUDE.md` against the `.csproj` files, `Program.cs`, `SampleModule.cs`, `AuditModule.cs`, the `Messaging/` and `Http/` folders, the SharedKernel types and the architecture tests.
-
-- **ADR 0002 lists six `ErrorType` values.** Code has seven: `Unavailable` (mapped to 503) was added later. `docs/building-blocks/shared-kernel.md` is current.
-- **"A module's `Domain` depends on nothing but SharedKernel"** (`overview.md`). The test `Module_domain_does_not_depend_on_other_layers_or_frameworks` forbids only the module's own `Application`, `Infrastructure` and `Endpoints` namespaces, EF Core and ASP.NET Core. A domain type that used Application.Common, FluentValidation or Dapper would pass. Today's domain code does use only SharedKernel and the base class library (checked by its `using` lines), so the statement is true but only partly enforced.
-- **"SharedKernel has no dependencies"** is true in the `.csproj` (no reference at all). The test checks a named list of namespaces, not "nothing".
-- **Code comments in `Program.cs` and `HostCommand.cs` cite "ADR 0006"** for the `healthcheck` and `migrate` modes. ADR 0006 is "EF Core for writes, Dapper for reads" and mentions neither; the modes are decided in ADR 0033 (delivery pipeline).
-- **The XML comment on `ApproveLeaveRequestCommand`** says the approver comes from the request body until Auth replaces it. The endpoint already takes it from `ICurrentUser` and has no body.
-- **"Each business module is two projects"** (template `CLAUDE.md`, ADR 0001 title). In the code only Auth has a `.Contracts` project; the docs do say a module with nothing to offer ships one project.
-- Everything else checked matches: the project references against the overview diagram, the registration order table in `api.md` against `Program.cs`, the decorator order, the pipeline defaults and validation ranges, the three pipeline names and the three registered clients, the role suffixes and forbidden suffixes against `NamingConventionTests`.
-
-## Open questions
-
-- Should the domain layering test be tightened to an allow-list (SharedKernel and `System.*` only), so the documented rule is the enforced one?
-- Is there a case for a compile-time check of layering (an analyzer) instead of test-time, or is the current trade-off from ADR 0001 good enough in practice?
-- When the first real project adds an SMS or payment provider, which calls are safe for `RetryUnsafeMethods`, and does the provider honour an idempotency key?
-- When does a second `.Contracts` project appear? Notifications and Audit have no consumers yet; a per-record history view would be the first for Audit.
-- How does this compare with the layering in [[gma-api]], and which rules are worth carrying over to a project not generated from this template?
-
-## Source
-
-- Layout: [TemplateName.slnx](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/TemplateName.slnx) · [src/](https://github.com/jackyjiale-oss/modulith-backend/tree/bd686ef/src) · [src/Directory.Build.props](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Directory.Build.props) · [build/](https://github.com/jackyjiale-oss/modulith-backend/tree/bd686ef/build) · [templates/modulith-module/](https://github.com/jackyjiale-oss/modulith-backend/tree/bd686ef/templates/modulith-module) · [module-anchors.txt](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/build/scripts/module-anchors.txt)
-- Project files: [SharedKernel.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.SharedKernel/TemplateName.SharedKernel.csproj) · [Application.Common.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Application.Common/TemplateName.Application.Common.csproj) · [Infrastructure.Common.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/TemplateName.Infrastructure.Common.csproj) · [Web.Common.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Web.Common/TemplateName.Web.Common.csproj) · [Platform.Redis.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Platform.Redis/TemplateName.Platform.Redis.csproj) · [TemplateName.Api.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Host/TemplateName.Api/TemplateName.Api.csproj) · [Auth.Contracts.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Auth/TemplateName.Modules.Auth.Contracts/TemplateName.Modules.Auth.Contracts.csproj) · [Notifications.csproj](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Notifications/TemplateName.Modules.Notifications/TemplateName.Modules.Notifications.csproj)
-- Host: [Program.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Host/TemplateName.Api/Program.cs) · [HostCommand.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Host/TemplateName.Api/HostCommand.cs) · [InfrastructureServiceCollectionExtensions.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/InfrastructureServiceCollectionExtensions.cs) · [WebCommonServiceCollectionExtensions.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Web.Common/WebCommonServiceCollectionExtensions.cs)
-- Module shape: [SampleModule.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Sample/TemplateName.Modules.Sample/SampleModule.cs) · [AuditModule.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Audit/TemplateName.Modules.Audit/AuditModule.cs) · [AuthModule.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Auth/TemplateName.Modules.Auth/AuthModule.cs) · [LeaveRequestEndpoints.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Sample/TemplateName.Modules.Sample/Endpoints/LeaveRequestEndpoints.cs) · [ApproveLeaveRequestCommandHandler.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Sample/TemplateName.Modules.Sample/Application/LeaveRequests/Approve/ApproveLeaveRequestCommandHandler.cs) · [GetLeaveRequestByIdQueryHandler.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/Modules/Sample/TemplateName.Modules.Sample/Application/LeaveRequests/GetById/GetLeaveRequestByIdQueryHandler.cs)
-- Handlers and decorators: [Messaging/](https://github.com/jackyjiale-oss/modulith-backend/tree/bd686ef/src/BuildingBlocks/TemplateName.Application.Common/Messaging) · [MessagingServiceCollectionExtensions.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Application.Common/Messaging/MessagingServiceCollectionExtensions.cs) · [ValidationDecorator.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Application.Common/Messaging/ValidationDecorator.cs) · [LoggingDecorator.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Application.Common/Messaging/LoggingDecorator.cs) · [HandlerRegistrationTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.UnitTests/Application/HandlerRegistrationTests.cs)
-- Result: [Result.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.SharedKernel/Result.cs) · [ResultOfT.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.SharedKernel/ResultOfT.cs) · [Error.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.SharedKernel/Error.cs) · [ErrorType.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.SharedKernel/ErrorType.cs) · [ValidationError.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.SharedKernel/ValidationError.cs) · [Web.Common/Results/](https://github.com/jackyjiale-oss/modulith-backend/tree/bd686ef/src/BuildingBlocks/TemplateName.Web.Common/Results)
-- Architecture tests: [Assemblies.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/Assemblies.cs) · [LayeringTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/LayeringTests.cs) · [ModuleBoundaryTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/ModuleBoundaryTests.cs) · [ContractsTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/ContractsTests.cs) · [ConventionTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/ConventionTests.cs) · [NamingConventionTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/NamingConventionTests.cs) · [ModuleRegistrationTests.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/tests/TemplateName.ArchitectureTests/ModuleRegistrationTests.cs)
-- HTTP resilience: [Http/](https://github.com/jackyjiale-oss/modulith-backend/tree/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/Http) · [HttpClientBuilderExtensions.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/Http/HttpClientBuilderExtensions.cs) · [ResiliencePipelines.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/Http/ResiliencePipelines.cs) · [ResilienceOptionsSetup.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/Http/ResilienceOptionsSetup.cs) · [ResilienceOptionsValidator.cs](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/src/BuildingBlocks/TemplateName.Infrastructure.Common/Http/ResilienceOptionsValidator.cs)
-- Docs: [docs/architecture/overview.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/architecture/overview.md) · [docs/coding-conventions.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/coding-conventions.md) · [docs/services/api.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/services/api.md) · [shared-kernel.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/building-blocks/shared-kernel.md) · [application-common.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/building-blocks/application-common.md) · [infrastructure-common.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/building-blocks/infrastructure-common.md) · [MAP.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/superpowers/index/MAP.md) · [template CLAUDE.md](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/build/template-content/CLAUDE.md)
-- ADRs: [0001](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/adr/0001-modular-monolith-two-projects-per-module.md) · [0002](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/adr/0002-result-pattern.md) · [0005](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/adr/0005-injected-handlers-with-scrutor-decorators.md) · [0029](https://github.com/jackyjiale-oss/modulith-backend/blob/bd686ef/docs/adr/0029-standard-http-resilience-pipelines.md). Full list: [[modulith-backend - Decisions]]
+| ADR | Decision |
+|---|---|
+| [[modulith-backend ADR 0001 - Modular Monolith Two Projects per Module\|0001]] | Modular monolith with two projects per module |
+| [[modulith-backend ADR 0002 - Result Pattern\|0002]] | Result pattern for expected failures |
+| [[modulith-backend ADR 0003 - SQL Server Only v1\|0003]] | SQL Server only for v1 |
+| [[modulith-backend ADR 0004 - SQL Server Ordered Sequential GUIDs\|0004]] | SQL Server-ordered sequential GUIDs |
+| [[modulith-backend ADR 0005 - Injected Handlers with Scrutor Decorators\|0005]] | Injected handlers with Scrutor decorators instead of MediatR |
+| [[modulith-backend ADR 0006 - EF Core Writes Dapper Reads\|0006]] | EF Core for writes, Dapper for reads |
+| [[modulith-backend ADR 0007 - Per Module Outbox\|0007]] | Per-module outbox with per-handler consumer tracking |
+| [[modulith-backend ADR 0008 - Literal v1 Routes\|0008]] | Literal `/api/v1` routes until a breaking change requires versioning |
+| [[modulith-backend ADR 0009 - Internationalization\|0009]] | Error codes as the contract, `detail` localized at the HTTP boundary from `.resx` |
+| [[modulith-backend ADR 0010 - Cursor Pagination\|0010]] | Cursor (keyset) pagination; Data API builder not used as the API layer |
+| [[modulith-backend ADR 0011 - In Repo OpenAPI Snapshot\|0011]] | OpenAPI snapshot test with an in-repo comparer instead of a snapshot library |
+| [[modulith-backend ADR 0012 - SqlClient Native Runtime Licence Exemption\|0012]] | Microsoft SqlClient native runtime components exempt from the licence allow-list |
+| [[modulith-backend ADR 0013 - Prerelease EF Core OpenTelemetry Instrumentation\|0013]] | Prerelease OpenTelemetry instrumentation for EF Core |
+| [[modulith-backend ADR 0014 - Own Identity Model with Identity Password Hasher\|0014]] | Own identity model; ASP.NET Core Identity used only for password hashing |
+| [[modulith-backend ADR 0015 - ES256 JWT with Configured Signing Keys\|0015]] | ES256 access tokens signed with keys from configuration |
+| [[modulith-backend ADR 0016 - Server Side Permissions with per User Cache\|0016]] | Server-side permissions with a per-user cache |
+| [[modulith-backend ADR 0017 - Outbox Secrets Protected with Data Protection\|0017]] | Single-use tokens in outbox events protected with Data Protection |
+| [[modulith-backend ADR 0018 - In Process Integration Events with Inbox\|0018]] | In-process integration events with a per-consumer inbox |
+<!--#if (notifications)-->
+| [[modulith-backend ADR 0019 - Embedded Scriban Notification Templates\|0019]] | Notification templates as Scriban files embedded in the declaring assembly |
+<!--#endif-->
+| [[modulith-backend ADR 0020 - Secrets in Cross Module Events\|0020]] | Single-use links cross module boundaries encrypted |
+<!--#if (notifications)-->
+| [[modulith-backend ADR 0021 - SignalR Hub Tickets\|0021]] | SignalR hub authenticated by single-use tickets, never a JWT in the query string |
+<!--#endif-->
+| [[modulith-backend ADR 0022 - TOTP Secrets and Replay Protection\|0022]] | Own RFC 6238 TOTP with a monotonic replay guard, an Auth-only secret purpose and 80-bit recovery codes |
+| [[modulith-backend ADR 0023 - Step Up Through Auth Time and AMR\|0023]] | Step-up through a fresh `auth_time` and `amr` in the access token, checked by `StepUpPolicy` |
+| [[modulith-backend ADR 0024 - MFA Challenge as a Hashed Server Side Token\|0024]] | The sign-in challenge is an opaque token over a hashed server-side row, with wrong codes counted on it and in the lockout |
+| [[modulith-backend ADR 0025 - Trusted Devices Bound to the Security Stamp\|0025]] | Trusted devices are hashed bearer tokens bound to the security stamp, skipping the challenge only (`amr` `pwd`) |
+| [[modulith-backend ADR 0026 - Recurring Jobs on Our Own Scheduler\|0026]] | Recurring jobs run on our own scheduler with a SQL lease, not Hangfire |
+<!--#if (caching == "redis")-->
+| [[modulith-backend ADR 0027 - Optional Redis Through One Project\|0027]] | Optional Redis through one project referenced only by the host (cache second level, rate limiter, backplane), degraded not down when Redis fails, our own fixed-window limiter, Valkey in compose |
+<!--#endif-->
+| [[modulith-backend ADR 0028 - Retention Policy and the Inbox Window\|0028]] | Retention per kind of data in bounded delete batches, dead letters kept, and an inbox window that outlasts outbox redelivery |
+| [[modulith-backend ADR 0029 - Standard HTTP Resilience Pipelines\|0029]] | Standard HTTP resilience pipelines from `Microsoft.Extensions.Http.Resilience`, named and bound from `Resilience:Pipelines`, with a breaker and the `hibp` budget |
+| [[modulith-backend ADR 0030 - Audit Trail Through the Owning Modules Outbox\|0030]] | Audit trail through the owning module's outbox: `[Audited]` entities, one change set per save, consumed by the Audit module through its inbox; both logs kept, a delete window and no archive |
+| [[modulith-backend ADR 0031 - API and Database Compatibility Policy\|0031]] | API and database compatibility policy: literal `/api/v1` kept, an own OpenAPI breaking-change gate (the title's `!` accepts a break), `[ContractMigration]` for dropped or renamed columns and tables, `ApiVersion` and `ClientVersion` in the request log, a version register kept in step by a test |
+| [[modulith-backend ADR 0032 - External Login by Client Posted Proof\|0032]] | External login by a client-posted proof: the client runs the provider step and posts an ID token (or Facebook's access token), one OpenID Connect verifier with presets and a Facebook adapter and no client secret, strict linking by verified email, the MFA challenge still applies (`fed`, no trusted device), the backend issues every token, step-up by provider proof for password-less accounts |
+| [[modulith-backend ADR 0033 - Delivery Pipeline\|0033]] | Delivery pipeline: a chiseled-extra non-root image with a `healthcheck` mode, a `migrate` mode on the same connection-string key, reusable workflows (a green push to `main` goes to staging, a release to production behind reviewers), one verification script for CI and CD, dormant deploy jobs behind one roll-out hook, an IIS script that migrates first and rolls back its files, the gitleaks CLI instead of the Action (licence), CodeQL on by default, a guard that keeps the template repository from publishing |
+| [[modulith-backend ADR 0034 - Maintenance Mode for Contract Phase Releases\|0034]] | Maintenance mode for contract-phase releases: a production release that adds a `[ContractMigration]` since the commit production last ran (the last successful `production` deployment) is detected and runs with a maintenance page up before `migrate` (a `maintenance` input of `auto`, `on` or `off` overrides it, a forced `off` only warns), the page stays up and nothing is restored when a later step fails, one shared three-language page (`app_offline.htm` on IIS), and a project-owned `build/deploy/maintenance.sh` hook for Docker that fails until written |
+| [[modulith-backend ADR 0035 - Template Switches by Engine Conditionals\|0035]] | Template switches by engine conditionals: three generation switches (`notifications`, `includeSample`, `caching`), marker comments in the all-on repository (only on-only regions, never an `#else`), tests dropped with their module and nothing refactored onto test seams, the OpenAPI snapshot and four lock files not generated in a reduced project, a dead-reference check, and a matrix of eight combinations (the three pairs only on pushes to `main`) |
+| [[modulith-backend ADR 0036 - Module Item Template\|0036]] | Module item template: `dotnet new modulith-module` (an item template installed with the solution template, which the solution template excludes) generates a wired module skeleton and runs `build/scripts/add-module.sh`, which inserts the shared-file edits at anchor comments (a missing anchor skips one edit and prints it), then restores, adds the first migration and builds; the name and prefix travel in a marker file, the kebab form follows `DocumentPaths.KebabCase`, `--allow-scripts yes` is required, and two CI legs add a module to a generated project |
+| [[modulith-backend ADR 0037 - Publishing the Template Package\|0037]] | Publishing the template package: one package, `Modulith.Backend.Templates`, holding both templates, built by a pack-only project (`NoDefaultExcludes`, a folder-only package path) and proven by `--from-package` to generate what the checkout generates; `release.yml` publishes it to nuget.org by trusted publishing (no stored key) and attaches it to the GitHub Release, in one job behind the `nuget` environment's approval (a pause, not four eyes), after a release candidate; `detect-package` and a plain copy of the release-please configuration keep all of it out of generated projects; a failed publish is re-run by dispatching the tag |
+| [[modulith-backend ADR 0038 - ETag over Editable State\|0038]] | ETag and If-Match on the update endpoints: a hash of the editable state, optional `If-Match`, 412 `concurrency.precondition_failed` |
+| [[modulith-backend ADR 0041 - Phone Number Sign-in\|0041]] | Phone-number sign-in: a texted code as a first factor for existing accounts (the TOTP challenge still applies), never a step-up; adding a number needs a step-up, replacing or removing one ends the other sessions, every change emails the owner; privileged roles denied without TOTP |
+<!--#if (notifications)-->
+| [[modulith-backend ADR 0039 - Session Bound Push Devices\|0039]] | Push notifications: FCM only, devices bound to their sign-in session, one delivery per device |
+| [[modulith-backend ADR 0040 - Phone Verification Codes and SMS\|0040]] | Phone numbers verified by our own SMS code (a salted hash, five tries, a region allowlist), sent through Twilio as a Notifications channel; the code-hash risk accepted with its controls; SMS at least once, the message SID kept; pumping across accounts stopped at Twilio |
+<!--#endif-->
+| [[modulith-backend ADR 0042 - Key Ring Protected by a Certificate\|0042]] | The Data Protection key ring is wrapped with a certificate; outside Development and Testing the host refuses to start without a usable one or with a plaintext key in the ring |
+| [[modulith-backend ADR 0043 - Version 1.0 and What the Package Promises\|0043]] | Version 1.0: what a major version of the package protects (package ID, template identities and short names, parameters and their values, the .NET major, the built-in HTTP API, `modulith-module` within a major); graduation from the candidates by `prerelease: false` |
+<!--#if (files)-->
+| [[modulith-backend ADR 0044 - File Storage Module\|0044]] | File uploads: an optional module with a private local store, streamed multipart uploads and SkiaSharp (MIT) for images; a type policy by content, WebP thumbnails, an orphan sweep and a shipped `web.config` for the IIS request limit |
+| [[modulith-backend ADR 0045 - Video Poster with ffmpeg\|0045]] | Video thumbnails: ffmpeg, a native program, run on an untrusted upload only when the project installs it (off by default, never bundled); a no-op default behind `IVideoPosterGenerator`, a forced demuxer and the `file` protocol only, no shell, a cleared environment, a timeout that kills the process tree, output caps, a start-up check, failures that leave the video without a thumbnail; new uploads only |
+<!--#endif-->
