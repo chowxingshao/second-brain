@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Notifications is the platform module that tells people something happened: an in-app feed with unread counts, a live SSE stream for the web portal, FCM push to phones and browsers, and transactional email over SMTP. Feature modules never talk to FCM or SMTP themselves; they call the shared `INotificationService` and `IEmailSender` ports, and this module fans each notification out to the right channels. Every signed-in user reads their own feed; Super-Admins also get ad-hoc send and push-delivery audit tools. The code module is `GMA.Modules.Notification` (singular since 2026-08-29); routes stay plural.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api Module - Auth]] · [[gma-api Module - Identity]] · [[gma-api Module - Leave]] · [[gma-api Module - Attendance]] · [[gma-api Module - Announcements]] · [[gma-api Module - Events]] · [[gma-api Module - Reminders]] · [[gma-api Module - Moments]] · [[gma-api Module - Handbook]] · [[gma-api Module - Chat]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Media]] · [[gma-api]] · [[gma-mobile Feature - Notifications]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api Module - Auth]] · [[gma-api Module - Identity]] · [[gma-api Module - Leave]] · [[gma-api Module - Attendance]] · [[gma-api Module - Announcements]] · [[gma-api Module - Events]] · [[gma-api Module - Reminders]] · [[gma-api Module - Moments]] · [[gma-api Module - Handbook]] · [[gma-api Module - Chat]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Media]] · [[gma-api]] · [[gma-mobile Feature - Notifications]] · [[gma-web Feature - Notifications]]
 
 Last checked against source: 2026-11-12
 

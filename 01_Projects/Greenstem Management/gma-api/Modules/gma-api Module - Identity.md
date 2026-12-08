@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Identity owns the `User` aggregate: who each employee is, their role, department, office, status and personal details, plus self-service profile edits and the Super-Admin user console. Every other module reads people through its `IUserDirectory` port instead of touching the user table. Since 2026-09-10 the same project also hosts [[gma-api Module - Auth]] (login, sessions, OTP), but the two keep separate schemas.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api Module - Auth]] · [[gma-api Module - Department]] · [[gma-mobile Feature - Profile]] · [[gma-api Module - Media]] · [[gma-api Module - Notifications]] · [[gma-api Module - Calendar]] · [[gma-api Module - Office Location]] · [[gma-api Module - Leave]] · [[gma-api]] · [[gma-mobile Feature - Identity]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api Module - Auth]] · [[gma-api Module - Department]] · [[gma-mobile Feature - Profile]] · [[gma-api Module - Media]] · [[gma-api Module - Notifications]] · [[gma-api Module - Calendar]] · [[gma-api Module - Office Location]] · [[gma-api Module - Leave]] · [[gma-api]] · [[gma-mobile Feature - Identity]] · [[gma-web Feature - Identity]] · [[gma-web Feature - Profile]] · [[gma-web Feature - People]]
 
 Last checked against source: 2026-11-12
 

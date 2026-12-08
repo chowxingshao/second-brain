@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Work Schedule defines when each employee is expected to work: a named schedule holds one row per weekday with either a fixed start/end window or a number of required hours, plus break rules and an overtime grace band. Super-Admins create schedules and assign them to people; every employee can view their own effective schedule. Attendance grades and classifies clock-ins against it, and Payroll uses it to cap pay for worked rest days and holidays.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Payroll]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Leave]] · [[gma-api Module - Identity]] · [[gma-api]] · [[gma-mobile Feature - Work Schedule]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Payroll]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Leave]] · [[gma-api Module - Identity]] · [[gma-api]] · [[gma-mobile Feature - Work Schedule]] · [[gma-web Feature - Work Schedule]]
 
 Last checked against source: 2026-11-12
 

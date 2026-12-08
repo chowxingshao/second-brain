@@ -7,7 +7,7 @@ tags: [gma, gma-mobile, feature]
 
 The `gma-mobile` side of the Leave module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Leave]].
 
-Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Leave]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]]
+Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Leave]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[gma-web Feature - Leave]]
 
 Last checked against source: 2026-11-12
 

@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Public Holidays is the company's holiday calendar. Every signed-in employee can browse it; Super-Admins add, edit and delete holidays. Attendance, Leave, Calendar and Payroll all treat a date in this list as a public holiday, and since 2026-11-11 a holiday that falls on an off day automatically gets a replacement holiday.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Payroll]] · [[gma-api Module - Leave]] · [[gma-api Module - Calendar]] · [[gma-api]] · [[gma-mobile Feature - Public Holidays]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Payroll]] · [[gma-api Module - Leave]] · [[gma-api Module - Calendar]] · [[gma-api]] · [[gma-mobile Feature - Public Holidays]] · [[gma-web Feature - Public Holidays]]
 
 Last checked against source: 2026-11-12
 

@@ -9,7 +9,7 @@ Short Instagram-style text notes: each employee can have one active note that co
 hours, with "seen by" read receipts and one reaction per person. Any signed-in employee can post, read
 and react.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Moments]] · [[gma-api Module - Notifications]] · [[gma-api]] · [[gma-mobile Feature - Notes]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Moments]] · [[gma-api Module - Notifications]] · [[gma-api]] · [[gma-mobile Feature - Notes]] · [[gma-web Feature - Moments]]
 
 Last checked against source: 2026-11-12
 

@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Calendar is a read-only aggregator in `gma-api`: one endpoint returns every dated item for a date range (approved leave, public holidays, events, reminders and birthdays) merged into a single list for the app's calendar screen. It owns **no data and no database schema**; each contributing module implements the shared `ICalendarEventSource` port and Calendar merges whatever is registered. Every signed-in employee uses it; what each person sees depends on the contributing module's own rules.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Leave]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Events]] · [[gma-api Module - Reminders]] · [[gma-api Module - Identity]] · [[gma-api Module - Dashboard]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[gma-api]] · [[gma-mobile Feature - Calendar]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Leave]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Events]] · [[gma-api Module - Reminders]] · [[gma-api Module - Identity]] · [[gma-api Module - Dashboard]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[gma-api]] · [[gma-mobile Feature - Calendar]] · [[gma-web Feature - Calendar]]
 
 Last checked against source: 2026-11-12
 

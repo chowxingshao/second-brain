@@ -9,7 +9,7 @@ An internal social feed in the style of RedNote (Xiaohongshu): employees post ph
 caption, and colleagues like and comment. Any signed-in employee can post and read; authors edit their
 own posts and Super-Admins can moderate.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Media]] · [[gma-api Module - Notifications]] · [[gma-api Module - Notes]] · [[gma-api]] · [[gma-mobile Feature - Moments]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Media]] · [[gma-api Module - Notifications]] · [[gma-api Module - Notes]] · [[gma-api]] · [[gma-mobile Feature - Moments]] · [[gma-web Feature - Moments]]
 
 Last checked against source: 2026-11-12
 

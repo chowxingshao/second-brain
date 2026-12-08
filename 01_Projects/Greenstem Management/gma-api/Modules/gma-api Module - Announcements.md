@@ -9,7 +9,7 @@ Company-wide announcements published by a Super-Admin and delivered live to ever
 client (SSE stream plus FCM push), with the history kept in the database. Every signed-in employee
 reads them; read tracking feeds the Home dashboard.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api Module - Dashboard]] · [[gma-api]] · [[gma-mobile Feature - Announcements]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api Module - Dashboard]] · [[gma-api]] · [[gma-mobile Feature - Announcements]] · [[gma-web Feature - Announcements]]
 
 Last checked against source: 2026-11-12
 

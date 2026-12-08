@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Attendance records when employees clock in and out. Any signed-in employee clocks in and out from the mobile app (or web) and sees their own history; Super-Admins see the whole company's log, correct sessions and run period summaries. It is the ledger that Payroll prices from.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Office Location]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Payroll]] · [[gma-api Module - Leave]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api]] · [[gma-mobile Feature - Attendance]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Office Location]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Payroll]] · [[gma-api Module - Leave]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api]] · [[gma-mobile Feature - Attendance]] · [[gma-web Feature - Attendance]]
 
 Last checked against source: 2026-11-12
 

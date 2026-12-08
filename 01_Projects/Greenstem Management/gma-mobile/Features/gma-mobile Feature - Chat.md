@@ -7,7 +7,7 @@ tags: [gma, gma-mobile, feature]
 
 The `gma-mobile` side of the Chat module: the feature slice, its screens, state and gotchas. What the module does, its business rules, endpoints and data are in [[gma-api Module - Chat]].
 
-Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Chat]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[GMA - Chat End-to-End Encryption]]
+Related: [[Greenstem Management]] · [[gma-mobile]] · [[gma-api Module - Chat]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[GMA - Chat End-to-End Encryption]] · [[gma-web Feature - Chat]]
 
 Last checked against source: 2026-11-12
 

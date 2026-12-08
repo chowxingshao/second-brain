@@ -11,7 +11,7 @@ end-to-end encrypted with the Signal Protocol, so the server stores and relays o
 public keys. Platform roles (Admin, Super-Admin) give no special power inside chat; a group's own
 owner manages it, WhatsApp-style.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api Module - Identity]] · [[gma-mobile - Architecture]] · [[gma-api]] · [[gma-mobile Feature - Chat]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api - Auth and Security]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api Module - Identity]] · [[gma-mobile - Architecture]] · [[gma-api]] · [[gma-mobile Feature - Chat]] · [[gma-web Feature - Chat]]
 
 Last checked against source: 2026-11-12
 

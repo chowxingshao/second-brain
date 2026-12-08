@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Office Location stores the company's offices: for each one, a list of office network ranges and an optional GPS geofence (centre point and radius). Super-Admins manage the list. Attendance uses it at clock-in to decide whether an employee is on-site or off-site; Identity uses it to assign an office to a user.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Identity]] · [[gma-api - Auth and Security]] · [[gma-api]] · [[gma-mobile Feature - Office Location]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Identity]] · [[gma-api - Auth and Security]] · [[gma-api]] · [[gma-mobile Feature - Office Location]] · [[gma-web Feature - Office Location]]
 
 Last checked against source: 2026-11-12
 

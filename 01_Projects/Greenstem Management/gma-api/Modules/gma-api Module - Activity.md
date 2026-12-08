@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Activity is a structured daily work log that replaces the team's end-of-day WhatsApp report. Every employee logs short entries for the work they did (who it was for, what was done, how it ended); colleagues in the same department read the feed, everyone gets analytics, Admins get a report that names who has not logged anything, and Super-Admins clean up duplicate customer names. It has a real backend module (`GMA.Modules.Activity`) and a matching mobile feature; it is not mobile-only.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Department]] · [[gma-api Module - Identity]] · [[gma-api Module - Dashboard]] · [[gma-api - Auth and Security]] · [[gma-api]] · [[gma-mobile Feature - Activity]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Department]] · [[gma-api Module - Identity]] · [[gma-api Module - Dashboard]] · [[gma-api - Auth and Security]] · [[gma-api]] · [[gma-mobile Feature - Activity]] · [[gma-web Feature - Activity]]
 
 Last checked against source: 2026-11-12
 

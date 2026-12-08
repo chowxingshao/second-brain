@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Payroll calculates **additional pay** on top of base salary for non-normal hours: overtime, worked rest days and worked public holidays. It reads closed attendance days, sums the minutes of each session type, and prices them with pay rules set by a Super-Admin. It is a Super-Admin tool only; employees never see their own pay profile or payroll breakdown in the app.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Forms]] · [[gma-api Module - Identity]] · [[GMA - Glossary]] · [[gma-api]] · [[gma-mobile Feature - Payroll]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Forms]] · [[gma-api Module - Identity]] · [[GMA - Glossary]] · [[gma-api]] · [[gma-mobile Feature - Payroll]] · [[gma-web Feature - Payroll]]
 
 Last checked against source: 2026-11-12
 

@@ -7,7 +7,7 @@ tags: [gma, gma-mobile, feature]
 
 Profile is a mobile-only screen in `gma-mobile` that combines the signed-in employee's identity card with account links and app settings (language, theme, version, sign out). It has **no backend module of its own** and no data or domain layer: it shows data owned by [[gma-mobile Feature - Auth]], routes into screens owned by [[gma-mobile Feature - Identity]], and changes settings held in shared app controllers. Every signed-in user sees it.
 
-Related: [[Greenstem Management]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[gma-mobile Feature - Auth]] · [[gma-mobile Feature - Identity]] · [[gma-mobile Feature - Notifications]] · [[gma-mobile Feature - Media]] · [[gma-mobile]]
+Related: [[Greenstem Management]] · [[gma-mobile - Architecture]] · [[gma-mobile - UI and Theme]] · [[gma-mobile Feature - Auth]] · [[gma-mobile Feature - Identity]] · [[gma-mobile Feature - Notifications]] · [[gma-mobile Feature - Media]] · [[gma-mobile]] · [[gma-web Feature - Profile]]
 
 Last checked against source: 2026-11-12
 

@@ -10,7 +10,7 @@ between people and departments (tasks, hand-offs, approvals). **General tickets*
 any employee can raise, with type, priority, labels, assignee, collaborators, sub-tasks and links. Staff
 raise and work tickets on the web; mobile is a read-only status view.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Department]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Media]] · [[gma-api]] · [[gma-mobile Feature - Tickets]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Department]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Media]] · [[gma-api]] · [[gma-mobile Feature - Tickets]] · [[gma-web Feature - Tickets]]
 
 Last checked against source: 2026-11-12
 

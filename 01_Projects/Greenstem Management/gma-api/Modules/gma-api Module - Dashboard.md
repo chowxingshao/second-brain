@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Dashboard serves the mobile Home tab: summary tiles, a server-ranked "needs your attention" feed, today's team board, the Home handbook carousel and the Home header image. Every signed-in employee uses it as the first screen after login; Admins and Super-Admins can also change the header image. It is an aggregator: other modules contribute the content, and Dashboard merges, ranks and returns it.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Leave]] · [[gma-api Module - Events]] · [[gma-api Module - Reminders]] · [[gma-api Module - Announcements]] · [[gma-api Module - Tickets]] · [[gma-api Module - Notifications]] · [[gma-api Module - Handbook]] · [[gma-api Module - Media]] · [[gma-mobile - UI and Theme]] · [[gma-api]] · [[gma-mobile Feature - Dashboard]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Attendance]] · [[gma-api Module - Leave]] · [[gma-api Module - Events]] · [[gma-api Module - Reminders]] · [[gma-api Module - Announcements]] · [[gma-api Module - Tickets]] · [[gma-api Module - Notifications]] · [[gma-api Module - Handbook]] · [[gma-api Module - Media]] · [[gma-mobile - UI and Theme]] · [[gma-api]] · [[gma-mobile Feature - Dashboard]] · [[gma-web Feature - Dashboard]]
 
 Last checked against source: 2026-11-12
 

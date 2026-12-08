@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Leave handles employees applying for time off, approvers deciding on it, and Super-Admins managing each person's leave balance. It is the one module in `gma-api` built as a rich domain model: a `LeaveRequest` aggregate with a State-pattern approval workflow, per-day full or half-day portions, per-day cancellation, emergency leave and entitlement bookkeeping. Every employee uses it to apply and track leave; Admins and Super-Admins approve; Super-Admins see the whole organisation, edit any request and set quotas.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[GMA - Decisions]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api Module - Calendar]] · [[gma-api Module - Attendance]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Identity]] · [[gma-api Module - Department]] · [[gma-api]] · [[gma-mobile Feature - Leave]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[GMA - Decisions]] · [[gma-api Module - Notifications]] · [[gma-api Module - Media]] · [[gma-api Module - Calendar]] · [[gma-api Module - Attendance]] · [[gma-api Module - Work Schedule]] · [[gma-api Module - Public Holidays]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Identity]] · [[gma-api Module - Department]] · [[gma-api]] · [[gma-mobile Feature - Leave]] · [[gma-web Feature - Leave]]
 
 Last checked against source: 2026-11-12
 

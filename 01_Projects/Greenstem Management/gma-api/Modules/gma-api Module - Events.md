@@ -9,7 +9,7 @@ Calendar events modelled on Apple Calendar: timed or all-day, repeating, with in
 per-person alerts, a URL, notes, attachments and a discussion thread. Anyone can create one; an event
 with no invitees is a personal event, and only the organizer and invitees can see it.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Calendar]] · [[gma-api Module - Reminders]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Media]] · [[gma-api Module - Department]] · [[gma-api]] · [[gma-mobile Feature - Events]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Calendar]] · [[gma-api Module - Reminders]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api Module - Media]] · [[gma-api Module - Department]] · [[gma-api]] · [[gma-mobile Feature - Events]] · [[gma-web Feature - Events]]
 
 Last checked against source: 2026-11-12
 

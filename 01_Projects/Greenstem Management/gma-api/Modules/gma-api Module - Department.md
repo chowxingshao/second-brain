@@ -7,7 +7,7 @@ tags: [gma, gma-api, module]
 
 Department is a small platform module that holds Greenstem's list of departments (a name and an optional short code such as `IT`). Super-Admins create, rename and delete departments; everyone else only reads the list, mostly through department pickers in user, event and ticket forms. Other modules reach it through the `IDepartmentDirectory` port, never by referencing the module.
 
-Related: [[gma-api Module - Identity]] · [[gma-api Module - Auth]] · [[gma-api Module - Leave]] · [[gma-api Module - Tickets]] · [[gma-api Module - Events]] · [[gma-api - Architecture]] · [[Greenstem Management]] · [[gma-api]] · [[gma-mobile Feature - Department]]
+Related: [[gma-api Module - Identity]] · [[gma-api Module - Auth]] · [[gma-api Module - Leave]] · [[gma-api Module - Tickets]] · [[gma-api Module - Events]] · [[gma-api - Architecture]] · [[Greenstem Management]] · [[gma-api]] · [[gma-mobile Feature - Department]] · [[gma-web Feature - Department]]
 
 Last checked against source: 2026-11-12
 

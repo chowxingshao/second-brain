@@ -9,7 +9,7 @@ Personal to-dos modelled on Apple Reminders: a title, notes, a link, an optional
 urgent flag and a repeat rule. The creator can share a reminder with colleagues as one shared to-do and
 can let it complete itself once past due. Any signed-in employee uses it.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Events]] · [[gma-api Module - Calendar]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api]] · [[gma-mobile Feature - Reminders]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Events]] · [[gma-api Module - Calendar]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api]] · [[gma-mobile Feature - Reminders]] · [[gma-web Feature - Reminders]]
 
 Last checked against source: 2026-11-12
 

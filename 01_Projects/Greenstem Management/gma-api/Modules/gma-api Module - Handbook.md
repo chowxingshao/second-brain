@@ -9,7 +9,7 @@ The employee handbook: articles grouped into categories, each article a rich-tex
 attachments, plus per-user read tracking. Every signed-in employee reads it; Admins and Super-Admins
 write it.
 
-Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Media]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api]] · [[gma-mobile Feature - Handbook]]
+Related: [[Greenstem Management]] · [[gma-api - Architecture]] · [[gma-api Module - Media]] · [[gma-api Module - Notifications]] · [[gma-api Module - Dashboard]] · [[gma-api]] · [[gma-mobile Feature - Handbook]] · [[gma-web Feature - Handbook]]
 
 Last checked against source: 2026-11-12
 
