@@ -1,130 +1,145 @@
 ---
 created: 2026-11-13
-status: active
 tags: [cloud-verification, cloudverification-api, dotnet, backend]
+status: active
 ---
 
 # cloudverification-api
 
-The backend API of [[Cloud Verification]]: an ASP.NET Core Web API that decides whether a user, on a device, under a company, may use a Greenstem mobile app, and hands the app the connection details of that company's own database. Notes in this folder are about this repo only.
+The backend of [[Cloud Verification]]: an ASP.NET Core 8 Web API that signs in Greenstem's mobile apps and the web portal, and on every request checks that the caller's user, company, subscription and device are still allowed in. Notes in this folder are about this repo only.
 
-Related: [[Cloud Verification]] · [[cloudverification-admin]] · [[cloudverification-web]] · [[Backend]]
+Related: [[Cloud Verification]] · [[cloudverification-web]] · [[Cloud Verification - Decisions]] · [[Backend]]
 
 **Repository**: https://github.com/greenstem-web/cloudverification-api
 
-Last checked against source: 2026-11-13, at commit `57e3864` on `main` (2026-10-09). Written from the code. Nothing was built or run.
+Last checked against source: 2026-12-08, commit `031578a` (2026-12-03).
 
-## Notes
+## What it does
 
-- [[cloudverification-api - Architecture]] - layers, request pipeline, response envelope, paging and filtering, conventions
-- [[cloudverification-api - Data Model]] - entities, codes and sequences, the three DbContexts, the tenant database tables
-- [[cloudverification-api - Auth and Access Control]] - three login surfaces, tokens and claims, per-request access checks, sessions, force logout, passwords, encryption
-- [[cloudverification-api - Mobile Login Flow]] - the mobile login step by step, device approval, company switching, refresh
-- [[cloudverification-api - Supporting Services]] - push notifications, email, image upload, audit log viewer, dashboard report, Bluetooth printer templates
-- [[cloudverification-api - API Reference]] - every route by controller, with who can call it
-- [[cloudverification-api - Configuration and Running]] - commands, config keys, CORS, what is missing for deployment
+- A customer **company** buys **subscriptions** to **applications** (the warehouse app and its modules, Despatch, the salesman app).
+- **Users** belong to companies and are assigned subscriptions. **Devices** are registered per subscription and approved by Greenstem staff.
+- It is multi-tenant: each company's own SQL Server database is registered here, with credentials stored encrypted. A mobile login is checked against that company's legacy VB6 tables.
+- Every request with a token is re-checked against live status, so suspending a user, company, subscription or device cuts access at once.
 
-## Overview
-
-**What it does**: one central service that every Greenstem mobile app calls before it talks to a customer's database.
-
-- A customer **company** buys **subscriptions** to **applications** (for example the warehouse app and its modules).
-- **Users** belong to companies and are assigned subscriptions.
-- **Devices** are registered against a company subscription and must be approved by Greenstem staff.
-- On login the API checks all of that, then validates the user against the company's own on-premise database, and returns a token plus that database's connection details.
-- On every later request the token is re-checked against live status, so suspending a user, company, subscription or device cuts access at once.
-
-**Stack**
+## Stack
 
 | Area | Choice |
 | --- | --- |
-| Runtime | ASP.NET Core on .NET 8 (`net8.0`), controllers, Swagger |
-| Data | EF Core 9.0.9 on SQL Server, database-first, no migrations |
-| Auth | JWT bearer (HS256), Argon2 password hashing, AES-256-GCM for stored tenant credentials |
-| Mapping | AutoMapper 12 |
-| Push | Firebase Admin SDK (FCM) |
-| Email | SMTP through `System.Net.Mail` |
+| Runtime | ASP.NET Core on .NET 8, controllers, Swagger (outside Production) |
+| Data | EF Core 9 on SQL Server, code-first migrations under `Migrations/`, plus hand-written SQL in `Scripts/Sql/` |
+| Auth | JWT bearer, Argon2 password hashing (VB6 hashes for tenant users), AES-GCM for stored tenant credentials, web refresh-token rotation |
+| Logging | Serilog with correlation ids |
+| Push | Firebase Admin SDK, a background push queue, web push for the portal inbox |
+| Tests | Integration tests in `tests/CloudVerification.Api.Tests`, each run on a throwaway LocalDB database |
+| Deploy | GitHub Actions to IIS, settings from GitHub environment secrets |
 
-**Shape**: a single project, `Mobile_Cloud_Verification/`, in a classic layered layout: Controller, then Service or Repository, then `DbContext`. 223 tracked files, about 17,700 lines of C#, 186 endpoints across 22 controllers.
+## Who calls it
 
-**Who calls it**
+| Caller | Through |
+| --- | --- |
+| Warehouse mobile apps and [[despatch-mobile]] | `/api/mobile/auth` and the resource endpoints |
+| The salesman app | `/api/salesmanApp/auth` |
+| [[cloudverification-web]], staff and company accounts | `/api/web/auth` |
+| [[despatch-api]], as a trusted key caller | `/api/web/auth` |
+| Despatch and Warehouse backends, to send pushes | `POST /api/Notification/send` |
 
-| Caller | Login route | Role in the token |
-| --- | --- | --- |
-| Mobile apps (warehouse modules and others) | `/api/mobile/auth/login` | `User` |
-| Greenstem staff, through [[cloudverification-admin]] | `/api/staff/auth/login` | `Admin` |
-| Customer companies, through [[cloudverification-web]] | `/api/website/auth/login` | `Company` |
+## Run it
 
-**History**: first commit 2025-10-03, 272 commits on `main`, last one 2026-10-09. The solution and namespace are still called `Mobile_Cloud_Verification`, the name of the original repository.
+1. Copy `appsettings.Development.example.json` to `appsettings.Development.json` and fill in `ConnectionStrings:DefaultConnection`, `Jwt:Key` and `SecureKey`. The API does not start without them.
+2. `dotnet run`, then Swagger at `https://localhost:7287/swagger`; `GET /health` answers `Healthy` when the database is reachable.
+3. Tests: `dotnet test tests/CloudVerification.Api.Tests`.
 
-## Status and gaps
+`DefaultConnection` may point at a shared, live database: never run `dotnet ef database update` against it; generate the SQL with `dotnet ef migrations script --idempotent` instead. Every change goes into `CHANGELOG.md` in the same commit. How a push turns into a deploy is in [[cloudverification-api - Deployment]].
 
-- **Tests**: none. There is no test project in the solution.
-- **CI and deployment**: `.github/workflows/` is empty. No Dockerfile, no publish profile, no deployment document. How the API reaches production is not recorded in the repo.
-- **Schema**: managed outside the code. The only SQL in the repo is `Scripts/Sql/001_CreateCodeSequences.sql`.
-- **Unmerged remote branches** that carry work not on `main`:
+## Notes
 
-| Branch | Commits ahead | Last commit |
-| --- | --- | --- |
-| `feature/login-stress-test-suite` | 45 | 2026-09-23 |
-| `claude/agile-greeting-nova-ljl-4016c6` | 8 | 2026-09-17 |
-| `perf/reduce-login-cost` | 5 | 2026-09-28 |
-| `main-backup` | 4 | 2026-05-08 |
-| `fix/login-resilience-phase1` | 3 | 2026-09-28 |
-| `feature/login-timing-instrumentation` | 2 | 2026-09-22 |
+Mirrored word for word from the repo's `Docs/` by `.scripts/sync_cloudverification_docs.py`. Edit the repo, then re-run the sync.
+
+**Start here**
+- [[cloudverification-api - Getting Started]] - prerequisites, settings, first run, Swagger, tests, EF tools
+- [[cloudverification-api - Repo Layout]] - every folder and what lives in it; files that never reach git
+- [[cloudverification-api - Contributing]] - workflow, the changelog rule, checklists for endpoints, tables, settings and push events
+
+**How it works**
+- [[cloudverification-api - Architecture]] - layers, DI, start-up, middleware pipeline, response envelope, paging, company scope
+- [[cloudverification-api - Data Model]] - every table, key, status enum and index; the two DbContexts; migrations
+- [[cloudverification-api - Authentication]] - mobile, salesman and web sign-ins, JWT claims, per-request access checks, web sessions, force logout, password reset
+- [[cloudverification-api - Services]] - encryption, password hashing, login protection, email and OTP, staff invitations, the application hierarchy, devices, images, audit trail
+- [[cloudverification-api - Notifications]] - Firebase push, notification history, the portal inbox and web push, the push queue, retention
+- [[cloudverification-api - Error Handling and Logging]] - error flow, every error code, Serilog sinks, correlation ids
+
+**Reference**
+- [[cloudverification-api - API Reference]] - every endpoint, who may call it, request and response DTOs
+- [[cloudverification-api - Configuration]] - where settings come from, the secrets, every setting with its default
+
+**Running it**
+- [[cloudverification-api - Testing]] - the integration test harness and how to write a test
+- [[cloudverification-api - Deployment]] - environments, what a deploy does, migrations and settings
+
+**History and plans**
+- [[cloudverification-api - Changelog]] - what changed and when
+- [[cloudverification-api Spec - 2026-12-02 Server Settings from GitHub]] - servers read settings from one GitHub secret per environment
+- [[cloudverification-api Roadmap - Login Load]] - what is left after the login load protection work
+- [[cloudverification-api Roadmap - Server Setup Check]] - the read-only server check and app pool CPU limits
 
 ## Possible issues
 
-Found by reading the code on 2026-11-13. None was confirmed by running the API. Detail is in the linked notes.
+The 19 issues recorded on 2026-11-13 (old code, commit `57e3864`), re-checked against commit `031578a` on 2026-12-08 by reading the code. Numbers are kept from the original list. The repo's own "Known quirks" sections ([[cloudverification-api - API Reference]], [[cloudverification-api - Authentication#Known quirks]], [[cloudverification-api - Notifications#Known quirks]]) list most of the open ones too.
+
+### Still open
 
 **Secrets**
 
-1. `appsettings.json` is committed with live values: the main connection string, the JWT signing key, the SMTP password, `SecureKey` (the key that encrypts every tenant's database credentials) and the reviewer account's database credentials. A commented-out line holds a second connection string with its password.
-2. The Firebase service-account key file under `Config/` is tracked in git. `.gitignore` lists it, but it was committed before the rule was added, so the rule has no effect.
-3. Both stay in git history after removal. All of these need rotating, not only deleting. See [[cloudverification-api - Configuration and Running#Secrets]].
+3. **Old secrets are still in git history.** The live values were removed from the tree (see fixed, below), but earlier commits of `appsettings.json` and the Firebase key under `Config/` still hold them. `CHANGELOG.md` lists rotating them as "Action required" (Firebase key, database password, `Jwt:Key`, SMTP; `SecureKey` only together with re-encrypting every tenant credential). Nothing records that the rotation happened.
 
 **Authorization**
 
-4. Only one endpoint checks a role (`GET /api/Application/paged`, `Admin`). Every other `[Authorize]` endpoint accepts any valid token, so a mobile `User` token or a `Company` token can call the company, user, staff, device and subscription CRUD routes, for any company.
-5. Seven controllers have no `[Authorize]` at all: the six Bluetooth printer controllers (71 endpoints) and `POST /api/Notification/send`, which pushes a notification with caller-chosen title and body to any user's devices.
+4. **Two gaps left in role checks.** Admin routes now carry `[Authorize(Roles = "Admin")]` and the rest go through `ICompanyScope`, which limits a company token to its own company. Still open: `UserActivityController` has a bare `[Authorize]`, and tokens with no role (salesman app tokens) skip `AccessValidationService`.
+5. **`POST /api/Notification/send` is anonymous**, with no company check. Kept open on purpose for Despatch, per [[cloudverification-api - Notifications#Known quirks]]: anyone who knows a company code, an application code and user emails can push to those users' phones.
 
 **Sessions and tokens**
 
-6. Refresh does not rotate the refresh token and does not extend the session, so a mobile session lasts at most one day from login. The controller comment says the token is rotated.
-7. Expired sessions are never revoked unless a refresh is attempted, and "active" means "not revoked". A stale session on another device can trigger `RequiresForceLogin`.
-8. Re-login on the same device does not revoke the previous session; the revoke call is commented out.
-9. `PUT /api/Device/{code}` can change a device's status without triggering force logout. Only `PUT /api/Device/{code}/status` does.
+6. **Mobile refresh does not rotate the token or extend the session** (`MobileAuthenticationService`). The controller comment still says "token rotation". The lifetime is now a setting: 1 day by default, 30 days for SMA.
+7. **"Active" still means "not revoked".** An expired session on another device still triggers `RequiresForceLogin` (`UserSessionRepository`, `MobileAuthHelperService`).
+8. **Re-login on the same device does not revoke the old session**: the revoke call is still commented out in `MobileAuthHelperService`.
+9. **`PUT /api/Device/{code}` can change a device's status without a force logout.** It is now Admin-only, but only `PUT /api/Device/{code}/status` logs the device out.
 
 **Passwords and OTP**
 
-10. The Argon2 config is commented as Argon2id but uses the library's data-independent type, which is Argon2i.
-11. Password salts and hashes are written to the console on every hash, and FCM tokens are logged.
-12. The OTP is 6 digits from a non-cryptographic generator, valid 10 minutes, with no attempt limit, held in a static in-process dictionary. It is lost on restart and not shared between instances.
-13. The onboarding email contains the user's password in plain text.
+10. **Argon2i, not Argon2id.** `Argon2Service` still uses `DataIndependentAddressing` with an "Argon2id" comment. The repo's `CLAUDE.md` now says so openly and warns that the settings must not change, because stored hashes depend on them.
+12. **OTP is weak.** 6 digits from `Random.Shared` in a static in-process dictionary, no attempt limit, lost on restart. The per-IP rate limit on password endpoints is off by default.
+13. **The onboarding email still contains the user's password in plain text** (`UserService` passes it to `EmailTemplateService`).
 
 **Data returned to clients**
 
-14. Mobile and website login include the decrypted tenant database server, name, username and password in the API response. A direct caller receives those values. In the checked Despatch and Warehouse integrations, the caller is the product backend, which retains the credential and omits it from its frontend response. See [[Cloud Verification Ecosystem - Login Handoffs]].
-15. In the mobile login response, `ConnectionString` is built from the still-encrypted column values, so it is not a usable connection string. `DatabaseCredential` holds the decrypted values.
+14. **Mobile login and switch-company still return decrypted tenant database credentials.** The web company login now returns them only to key callers (`X-Client-Key`), and the old website login is gone.
+15. **The mobile `ConnectionString` is built from the still-encrypted columns**, so it is not a usable connection string; `DatabaseCredential` holds the real values.
 
-**Drift and leftovers**
+**Leftovers**
 
-16. The repo's own `CLAUDE.md` says BCrypt, MailKit, an `IMemoryCache` OTP store and PDF reports. The code uses Argon2 only, `System.Net.Mail`, a static dictionary, and has no PDF generation.
-17. Packages referenced but not used: `BCrypt.Net-Core`, `Flurl.Http`, `JWT`, `MailKit`, `MimeKit`, `Newtonsoft.Json`, `itext.pdfhtml`. SignalR is registered with no hub.
-18. `CompanySubscription.AccessibleStartTime`, `AccessibleEndTime` and `NumberOfEmailAccounts` are stored but never enforced.
-19. Swagger UI is served in every environment, and JWT issuer and audience are not validated.
+17. **Unused packages**: `BCrypt.Net-Core`, `Flurl.Http`, `JWT`, `MailKit`, `MimeKit`, `Newtonsoft.Json` and `itext.pdfhtml` are all still referenced and unused. SignalR is registered with its hub mapping commented out.
+19. **Swagger and JWT validation.** Swagger is now off in Production only, so preprod still serves it. JWT issuer and audience are still not validated.
+
+### Fixed in the code
+
+1. Live values removed from `appsettings.json`: every secret is an empty string, and start-up refuses to run without them. Servers get them from GitHub secrets ([[cloudverification-api - Configuration]]).
+2. The Firebase key file is out of the tree and `Config/*.json` is ignored. Servers get the key from the `CV_API_FIREBASE_KEY` secret.
+11. No more console writes of salts or hashes; logs record only whether a push token exists, not the token (Serilog replaced them).
+16. The repo's `CLAUDE.md` was rewritten and matches the code.
+18. `AccessibleStartTime` and `AccessibleEndTime` were dropped; `NumberOfEmailAccounts` is now enforced as a seat limit for company callers.
+- The Bluetooth printer controllers (part of issue 5) were removed with the feature.
 
 ## Open questions
 
-- How is the API deployed, and where? Nothing in the repo says.
-- Is the one-day session lifetime intended, or was the refresh meant to slide it?
-- Should company tokens be limited to their own company's data? Today nothing enforces it.
-- Are the Bluetooth printer endpoints anonymous on purpose, because the mobile app calls them without a token?
-- Which of the unmerged login branches are still wanted? Three of them touch login cost and resilience.
-- Have the committed secrets been rotated since they were first pushed?
+- **Have the secrets committed before December 2026 been rotated?** `CHANGELOG.md` asks for it; nothing records that it was done.
+- **Is the fixed mobile session lifetime intended?** It is now a setting (1 day, 30 days for SMA), but refresh still does not slide it.
+- **Should `UserActivity` and salesman tokens get role and access checks?** See issue 4.
+- **Which unmerged login branches are still wanted?** `fix/login-resilience-phase1`, `perf/reduce-login-cost`, `feature/login-timing-instrumentation` and `feature/login-stress-test-suite` are still unmerged; login load protection landed separately ([[cloudverification-api Roadmap - Login Load]]).
 
-## Next Actions
+Answered since 2026-11-13: how the API is deployed ([[cloudverification-api - Deployment]]: IIS on Windows through GitHub Actions); whether company tokens are limited to their own company (yes, `ICompanyScope`); whether the Bluetooth printer endpoints are anonymous on purpose (the feature is gone).
 
-- [ ] Decide on the secrets: rotate, move to environment or user-secrets, purge from history
-- [ ] Confirm the answers to the open questions above
-- [ ] Write the [[cloudverification-admin]] and [[cloudverification-web]] notes
+## History
+
+- First commit 2025-10-03. 405 commits by 2026-12-03.
+- Started as `Mobile_Cloud_Verification`; the project and namespace are now `CloudVerification.Api`, flattened to the repo root.
+- Until late 2026 it served three clients: the mobile apps, a separate staff portal (`cloudverification-admin`) and a company portal. The portals were merged into [[cloudverification-web]], and the API's sign-ins were reworked to match. See [[Cloud Verification - Decisions]].
