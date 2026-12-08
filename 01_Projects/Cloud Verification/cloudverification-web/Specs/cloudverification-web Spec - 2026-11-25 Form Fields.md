@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-25-form-fields-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/7201ee755cdfb71ad6a905edd25ffe45d79f5947/docs/superpowers/specs/2026-11-25-form-fields-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-25-form-fields-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-25-form-fields-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-25-form-fields-design.md](https://github.com/greenstem-web/cloudverification-web/blob/7201ee755cdfb71ad6a905edd25ffe45d79f5947/docs/superpowers/specs/2026-11-25-form-fields-design.md) at `7201ee7`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Form fields: steady height and required marks: design
 

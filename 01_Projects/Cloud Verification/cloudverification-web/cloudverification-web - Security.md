@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/security.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/a5720e695775860869f63afe6c10d9500a7dc99d/docs/security.md
 ---
 
-> [!info] Mirrored from [docs/security.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/security.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/security.md](https://github.com/greenstem-web/cloudverification-web/blob/a5720e695775860869f63afe6c10d9500a7dc99d/docs/security.md) at `a5720e6`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Security
 

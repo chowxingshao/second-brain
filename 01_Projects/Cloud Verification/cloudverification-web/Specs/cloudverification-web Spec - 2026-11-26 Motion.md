@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-26-motion-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/c72c2ae639ab95b70d2f663faf38d70ce5bffd62/docs/superpowers/specs/2026-11-26-motion-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-26-motion-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-26-motion-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-26-motion-design.md](https://github.com/greenstem-web/cloudverification-web/blob/c72c2ae639ab95b70d2f663faf38d70ce5bffd62/docs/superpowers/specs/2026-11-26-motion-design.md) at `c72c2ae`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Motion: screen enter and skeleton-to-content: design
 

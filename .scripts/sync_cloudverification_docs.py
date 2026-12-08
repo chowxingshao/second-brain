@@ -297,6 +297,14 @@ def repo_info(checkout: Path) -> RepoInfo:
     return RepoInfo(url, _git(checkout, "rev-parse", "HEAD"))
 
 
+def doc_commit(checkout: Path, rel_path: str) -> str:
+    """The last commit that touched rel_path, or "" when the checkout has no git history for it."""
+    try:
+        return _git(checkout, "log", "-1", "--format=%H", "--", rel_path)
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return ""
+
+
 def find_secrets(note_name: str, body: str) -> List[str]:
     """Reasons this note must not reach the vault; empty when it is clean."""
     reasons = []
@@ -347,43 +355,51 @@ def _without_synced(text: str) -> str:
 def sync(checkouts: Dict[str, Path], infos: Dict[str, RepoInfo], project_dir: Path, today: str) -> SyncResult:
     """Mirror every doc of the given checkouts into project_dir. Writes nothing if it finds a reason to stop."""
     result = SyncResult()
-    planned = []  # (path, repo_key, rel_path, body)
+    planned = []  # (path, repo_key, rel_path, body, RepoInfo pinned to the doc's commit)
     problems: List[str] = []
 
     for repo_key, checkout in checkouts.items():
         info = infos[repo_key]
-        blob_base = f"{info.url}/blob/{info.commit}"
+        repo_name = REPOS[repo_key]["name"]
+        if not info.url.rstrip("/").lower().endswith("/" + repo_name):
+            problems.append(f"{checkout} is {info.url}, not {repo_name}: check the --{repo_key} path")
+            continue
         sources = list_sources(repo_key, checkout)
+        if not sources:
+            problems.append(f"{checkout} has no {repo_name} docs to mirror: check the --{repo_key} path")
+            continue
         texts = {rel: (checkout / rel).read_text(encoding="utf-8") for rel in sources}
         headings = {rel: heading_index(text) for rel, text in texts.items()}
         for rel in sources:
             name, subdir = note_for(repo_key, rel)
-            ctx = LinkContext(repo_key, rel, blob_base, headings, [])
+            # Pin each note to the last commit that touched its doc, so a code-only commit changes no note.
+            doc_info = RepoInfo(info.url, doc_commit(checkout, rel) or info.commit)
+            ctx = LinkContext(repo_key, rel, f"{doc_info.url}/blob/{doc_info.commit}", headings, [])
             body = rewrite_links(texts[rel], ctx)
             result.warnings.extend(ctx.warnings)
             problems.extend(find_secrets(name, texts[rel]))
             path = project_dir / REPOS[repo_key]["name"] / subdir / f"{name}.md"
             if path.exists() and _frontmatter(path.read_text(encoding="utf-8")).get("status") != "mirror":
                 problems.append(f"{path.relative_to(project_dir)}: exists and is not a mirrored note")
-            planned.append((path, repo_key, rel, body))
+            planned.append((path, repo_key, rel, body, doc_info))
 
     if problems:
         raise SyncError("\n".join(problems))
 
     written = set()
-    for path, repo_key, rel, body in planned:
+    for path, repo_key, rel, body, doc_info in planned:
         written.add(path)
         shown = str(path.relative_to(project_dir))
         if path.exists():
             old = path.read_text(encoding="utf-8")
             created = _frontmatter(old).get("created", today)
-            new = render_note(repo_key, rel, body, infos[repo_key], created, today)
+            new = render_note(repo_key, rel, body, doc_info, created, today)
             if _without_synced(old) == _without_synced(new):
                 result.unchanged.append(shown)
                 continue
             result.changed.append(shown)
         else:
-            new = render_note(repo_key, rel, body, infos[repo_key], today, today)
+            new = render_note(repo_key, rel, body, doc_info, today, today)
             result.added.append(shown)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(new, encoding="utf-8")

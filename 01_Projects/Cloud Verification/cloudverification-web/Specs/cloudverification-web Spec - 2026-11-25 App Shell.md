@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-25-app-shell-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/f4cca90dbf953116f19c7bbb84bc17292d65c51c/docs/superpowers/specs/2026-11-25-app-shell-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-25-app-shell-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-25-app-shell-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-25-app-shell-design.md](https://github.com/greenstem-web/cloudverification-web/blob/f4cca90dbf953116f19c7bbb84bc17292d65c51c/docs/superpowers/specs/2026-11-25-app-shell-design.md) at `f4cca90`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # App shell: sidebar header, top tab bar, sticky page header, shrinking tabs: design
 

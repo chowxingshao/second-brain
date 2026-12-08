@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/deployment-iis.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/987ecbff6f99e971b5d791dfbd0b15b9e351c841/docs/deployment-iis.md
 ---
 
-> [!info] Mirrored from [docs/deployment-iis.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/deployment-iis.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/deployment-iis.md](https://github.com/greenstem-web/cloudverification-web/blob/987ecbff6f99e971b5d791dfbd0b15b9e351c841/docs/deployment-iis.md) at `987ecbf`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Deploying to IIS
 

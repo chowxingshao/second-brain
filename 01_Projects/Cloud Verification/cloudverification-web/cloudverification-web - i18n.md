@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/i18n.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/90db862c5ef4c4f2e1e8bd4809ec39f165f04ac0/docs/i18n.md
 ---
 
-> [!info] Mirrored from [docs/i18n.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/i18n.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/i18n.md](https://github.com/greenstem-web/cloudverification-web/blob/90db862c5ef4c4f2e1e8bd4809ec39f165f04ac0/docs/i18n.md) at `90db862`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Internationalisation (i18n)
 

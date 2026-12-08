@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/design-system.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/080abbc66e42b6533f9c7d46c4df5c77539d3e33/docs/design-system.md
 ---
 
-> [!info] Mirrored from [docs/design-system.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/design-system.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/design-system.md](https://github.com/greenstem-web/cloudverification-web/blob/080abbc66e42b6533f9c7d46c4df5c77539d3e33/docs/design-system.md) at `080abbc`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Design system
 

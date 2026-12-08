@@ -332,5 +332,63 @@ class RepoInfoTests(unittest.TestCase):
             self.assertEqual(len(info.commit), 40)
 
 
+from sync_cloudverification_docs import doc_commit  # noqa: E402
+
+
+def git_repo(path, remote):
+    def git(*args):
+        return subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("remote", "add", "origin", remote)
+    return git
+
+
+def commit_all(git, msg):
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", msg)
+
+
+class ReviewFixTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.proj = self.root / "project"
+        self.proj.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_swapped_checkout_stops_sync(self):
+        web = self.root / "web"
+        make_files(web, ["docs/auth.md", "CHANGELOG.md"])
+        git = git_repo(web, "https://github.com/greenstem-web/cloudverification-web.git")
+        commit_all(git, "x")
+        with self.assertRaises(SyncError):
+            sync({"api": web}, {"api": repo_info(web)}, self.proj, "2026-12-08")
+        self.assertFalse((self.proj / "cloudverification-api").exists())
+
+    def test_checkout_without_docs_stops_sync(self):
+        api = self.root / "api"
+        make_files(api, ["src/x.cs"])
+        git = git_repo(api, "https://github.com/greenstem-web/cloudverification-api.git")
+        commit_all(git, "x")
+        with self.assertRaises(SyncError):
+            sync({"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-08")
+
+    def test_code_only_commit_changes_no_note(self):
+        api = self.root / "api"
+        make_files(api, ["Docs/architecture.md", "CHANGELOG.md"])
+        git = git_repo(api, "https://github.com/greenstem-web/cloudverification-api.git")
+        commit_all(git, "docs")
+        first = doc_commit(api, "Docs/architecture.md")
+        sync({"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-08")
+        make_files(api, ["Program.cs"], "// code\n")
+        commit_all(git, "code only")
+        r = sync({"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-09")
+        self.assertEqual(r.changed, [])
+        note = (self.proj / "cloudverification-api" / "cloudverification-api - Architecture.md").read_text()
+        self.assertIn(f"/blob/{first}/Docs/architecture.md", note)
+
+
 if __name__ == "__main__":
     unittest.main()

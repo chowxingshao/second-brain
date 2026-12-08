@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/state-management.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/ef33edcc8ad84975822c53a395e9824a9fcfad9d/docs/state-management.md
 ---
 
-> [!info] Mirrored from [docs/state-management.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/state-management.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/state-management.md](https://github.com/greenstem-web/cloudverification-web/blob/ef33edcc8ad84975822c53a395e9824a9fcfad9d/docs/state-management.md) at `ef33edc`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # State management
 

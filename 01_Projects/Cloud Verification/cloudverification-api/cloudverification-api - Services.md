@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-api, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-api/blob/031578a60fba4637dd69715a5993820aebcbc5f4/Docs/services.md
+source: https://github.com/greenstem-web/cloudverification-api/blob/058ed53a44389fa38605d8b5389b6fceab0ad8c4/Docs/services.md
 ---
 
-> [!info] Mirrored from [Docs/services.md](https://github.com/greenstem-web/cloudverification-api/blob/031578a60fba4637dd69715a5993820aebcbc5f4/Docs/services.md) at `031578a`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-api]].
+> [!info] Mirrored from [Docs/services.md](https://github.com/greenstem-web/cloudverification-api/blob/058ed53a44389fa38605d8b5389b6fceab0ad8c4/Docs/services.md) at `058ed53`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-api]].
 
 # Services
 

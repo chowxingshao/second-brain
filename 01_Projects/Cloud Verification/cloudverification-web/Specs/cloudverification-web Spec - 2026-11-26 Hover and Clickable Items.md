@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/ea8ffea466b9fff7cfbdb9d68adc71335e2c4dd9/docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md](https://github.com/greenstem-web/cloudverification-web/blob/ea8ffea466b9fff7cfbdb9d68adc71335e2c4dd9/docs/superpowers/specs/2026-11-26-hover-and-clickable-items-design.md) at `ea8ffea`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Hover states and clickable cards and rows: design
 

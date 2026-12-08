@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/hooks.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/e472aec3c998cfe192c0e2ba253370452452862a/docs/hooks.md
 ---
 
-> [!info] Mirrored from [docs/hooks.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/hooks.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/hooks.md](https://github.com/greenstem-web/cloudverification-web/blob/e472aec3c998cfe192c0e2ba253370452452862a/docs/hooks.md) at `e472aec`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Shared hooks
 

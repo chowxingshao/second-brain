@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/starting-a-new-project.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/a157cf3cdd0f3e19abdcd132572e10da9b5b3cfb/docs/starting-a-new-project.md
 ---
 
-> [!info] Mirrored from [docs/starting-a-new-project.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/starting-a-new-project.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/starting-a-new-project.md](https://github.com/greenstem-web/cloudverification-web/blob/a157cf3cdd0f3e19abdcd132572e10da9b5b3cfb/docs/starting-a-new-project.md) at `a157cf3`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Starting a new project from this template
 

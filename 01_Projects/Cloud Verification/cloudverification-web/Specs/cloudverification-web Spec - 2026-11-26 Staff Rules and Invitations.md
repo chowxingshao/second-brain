@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/a7bfec70abc910f15d85664fa0d0a5a84554699f/docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md](https://github.com/greenstem-web/cloudverification-web/blob/a7bfec70abc910f15d85664fa0d0a5a84554699f/docs/superpowers/specs/2026-11-26-staff-rules-and-invitations-design.md) at `a7bfec7`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Staff rules and invitations: design
 

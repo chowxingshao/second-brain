@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/pwa-and-push.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/ca713de65cefaadeeb48bf55eca8ae8a992b64e2/docs/pwa-and-push.md
 ---
 
-> [!info] Mirrored from [docs/pwa-and-push.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/pwa-and-push.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/pwa-and-push.md](https://github.com/greenstem-web/cloudverification-web/blob/ca713de65cefaadeeb48bf55eca8ae8a992b64e2/docs/pwa-and-push.md) at `ca713de`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # The bell, browser push and the PWA
 

@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/3c1c4df6d658fa8db52f4c274d5a0694c70fad19/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md](https://github.com/greenstem-web/cloudverification-web/blob/3c1c4df6d658fa8db52f4c274d5a0694c70fad19/docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md) at `3c1c4df`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Cloud Verification — combined web portal rebuild (design)
 

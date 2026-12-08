@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/customization.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/ae4e1c6ff4fb2d15757a5ff037d12b81b65307d2/docs/customization.md
 ---
 
-> [!info] Mirrored from [docs/customization.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/customization.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/customization.md](https://github.com/greenstem-web/cloudverification-web/blob/ae4e1c6ff4fb2d15757a5ff037d12b81b65307d2/docs/customization.md) at `ae4e1c6`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Make this template yours
 

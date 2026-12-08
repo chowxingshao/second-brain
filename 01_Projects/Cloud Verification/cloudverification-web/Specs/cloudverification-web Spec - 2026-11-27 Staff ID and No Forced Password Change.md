@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/d94db7d01ce8627e1def1cb7fbc806e5e13dec5f/docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md
 ---
 
-> [!info] Mirrored from [docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md](https://github.com/greenstem-web/cloudverification-web/blob/d94db7d01ce8627e1def1cb7fbc806e5e13dec5f/docs/superpowers/specs/2026-11-27-staff-id-and-no-forced-password-change-design.md) at `d94db7d`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # Staff id and no forced password change: design
 

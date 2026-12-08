@@ -3,10 +3,10 @@ created: 2026-12-08
 synced: 2026-12-08
 tags: [cloud-verification, cloudverification-web, mirror]
 status: mirror
-source: https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/list-screens.md
+source: https://github.com/greenstem-web/cloudverification-web/blob/bd9892527ac34fec2ee73624d955c3e005bcbc51/docs/list-screens.md
 ---
 
-> [!info] Mirrored from [docs/list-screens.md](https://github.com/greenstem-web/cloudverification-web/blob/aeeeece24e3d47ea934d2e72e1cf3c0ad916188d/docs/list-screens.md) at `aeeeece`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
+> [!info] Mirrored from [docs/list-screens.md](https://github.com/greenstem-web/cloudverification-web/blob/bd9892527ac34fec2ee73624d955c3e005bcbc51/docs/list-screens.md) at `bd98925`. Edit the repo, not this note; the next sync overwrites it. Back to [[cloudverification-web]].
 
 # List screens
 
