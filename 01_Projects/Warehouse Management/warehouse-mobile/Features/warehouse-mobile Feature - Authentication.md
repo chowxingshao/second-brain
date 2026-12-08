@@ -8,7 +8,7 @@ status: active
 
 Login, the multi-step Cloud Verification handshake (company choice, device remark, force login, device approval), biometric re-login, forgot and reset password with OTP, logout, and what happens at app start. The phone talks only to [[warehouse-api]]. The API forwards to [[Cloud Verification]] and keeps the tenant database credential on the server.
 
-Related: [[warehouse-mobile]] · [[warehouse-mobile - Architecture]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[cloudverification-api - Mobile Login Flow]] · [[Cloud Verification Ecosystem - Login Handoffs]] · [[warehouse-mobile Feature - Dashboard]]
+Related: [[warehouse-mobile]] · [[warehouse-mobile - Architecture]] · [[warehouse-api - Authentication and Tenant Sessions]] · [[cloudverification-api - Authentication#Mobile login]] · [[Cloud Verification Ecosystem - Login Handoffs]] · [[warehouse-mobile Feature - Dashboard]]
 
 Last checked against source: 2026-11-17, commit `15d7a74`.
 

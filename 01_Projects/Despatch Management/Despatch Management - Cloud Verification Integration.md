@@ -21,7 +21,7 @@ Last checked against source: 2026-11-17. Source reviewed: [backend `ef73391`](ht
 | Operations login | Web posts credentials and optional company code to `/api/auth/website-login` | Forwards to `website/auth/login` | Returns company selection or a token and tenant database details |
 | Return-consignment assignment | Web assigns a dispatcher to a return through Despatch Backend | Validates that the consignment is marked as a return, updates it, then requests `notification/send` with application code `DPA` | Sends the notification to the assigned dispatcher |
 
-Mobile login can require company selection, device remarks, force login or device approval. Despatch Backend passes these Cloud Verification responses to Mobile, which prompts the dispatcher and retries. See [[cloudverification-api - Mobile Login Flow]].
+Mobile login can require company selection, device remarks, force login or device approval. Despatch Backend passes these Cloud Verification responses to Mobile, which prompts the dispatcher and retries. See [[cloudverification-api - Authentication#Mobile login]].
 
 On completed login, Cloud Verification returns database credentials to **Despatch Backend**. The backend stores them in an in-memory connection session and gives the client a session ID. Clients receive tokens and a session ID, not database credentials. Later requests carry the token and `X-Session-Id`; backend middleware checks the session and uses its tenant connection for data operations. Sessions expire after eight hours of inactivity and are lost if the backend process restarts.
 

@@ -1,7 +1,7 @@
 ---
 created: 2026-12-08
 tags: [cloud-verification, design, vault]
-status: draft
+status: done
 ---
 
 # Cloud Verification documentation redesign - design

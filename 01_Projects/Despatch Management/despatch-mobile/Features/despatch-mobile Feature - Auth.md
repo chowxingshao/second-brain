@@ -8,7 +8,7 @@ status: active
 
 Sign-in for dispatchers. Login goes through [[despatch-api]] to [[Cloud Verification]], which may ask the driver to pick a company, describe a new device, wait for device approval, or force out another device. The app keeps the access token, refresh token and session id in secure storage, refreshes silently at start-up, and offers biometric re-login using the remembered password. Forgot and reset password use an emailed OTP.
 
-Related: [[despatch-mobile]] · [[despatch-api - Auth and Sessions]] · [[cloudverification-api - Mobile Login Flow]] · [[Despatch Management - Cloud Verification Integration]] · [[despatch-mobile - Architecture]]
+Related: [[despatch-mobile]] · [[despatch-api - Auth and Sessions]] · [[cloudverification-api - Authentication#Mobile login]] · [[Despatch Management - Cloud Verification Integration]] · [[despatch-mobile - Architecture]]
 
 Last checked against source: 2026-11-17, commit `503b7f7`.
 

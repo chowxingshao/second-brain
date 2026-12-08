@@ -8,7 +8,7 @@ tags: [despatch, despatch-api, authentication, cloud-verification]
 
 despatch-api forwards every login to [[Cloud Verification]], then keeps the returned customer-database credential in memory under a random **session id** that the client sends back on every request. It validates Cloud Verification's JWTs itself, using a symmetric key it shares with Cloud Verification. Mobile (dispatcher, role `User`) tokens are refreshed by the API with a `409` retry. Website (company, role `Company`) tokens are not refreshed. This follows the company-wide rule in [[Cloud Verification Ecosystem]].
 
-Related: [[despatch-api]] · [[despatch-api - Architecture]] · [[Despatch Management - Cloud Verification Integration]] · [[cloudverification-api - Mobile Login Flow]] · [[despatch-mobile Feature - Auth]] · [[despatch-web - Auth and Customer Access]]
+Related: [[despatch-api]] · [[despatch-api - Architecture]] · [[Despatch Management - Cloud Verification Integration]] · [[cloudverification-api - Authentication#Mobile login]] · [[despatch-mobile Feature - Auth]] · [[despatch-web - Auth and Customer Access]]
 
 Last checked against source: 2026-11-17, commit `ef73391`.
 

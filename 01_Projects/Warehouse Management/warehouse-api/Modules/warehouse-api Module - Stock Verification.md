@@ -87,7 +87,7 @@ The same per item, with one `SaveChanges` per item. Items before a failure stay 
 
 ## Invite by email
 
-`invite-user-notification-by-email` requires `documentNo`, `companyCode`, `applicationCode`, `host`, `mqttUserTopic`, `mqttQueryTopic` and at least one email. It posts to Cloud Verification's `Notification/send` with the caller's access token, adding `action` (default `invite_user`), the document no and the MQTT topics to the push data. No mobile screen calls it on `main`. See [[cloudverification-api - Supporting Services]] for the sending side.
+`invite-user-notification-by-email` requires `documentNo`, `companyCode`, `applicationCode`, `host`, `mqttUserTopic`, `mqttQueryTopic` and at least one email. It posts to Cloud Verification's `Notification/send` with the caller's access token, adding `action` (default `invite_user`), the document no and the MQTT topics to the push data. No mobile screen calls it on `main`. See [[cloudverification-api - Notifications#Firebase push|cloudverification-api - Notifications]] for the sending side.
 
 ## Known issues
 
