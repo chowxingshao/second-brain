@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Mirror the Cloud Verification repos' docs into the vault as Obsidian notes.
+"""Mirror a project's repo docs into the vault as Obsidian notes.
 
 Usage (from anywhere):
-    python3 .scripts/sync_cloudverification_docs.py --api <api checkout> --web <web checkout>
+    python3 .scripts/sync_repo_docs.py cloud-verification --api <api checkout> --web <web checkout>
+
+PROJECTS says, per project, which repo files are mirrored and how their notes are named.
 
 Each mirrored note is the source doc word for word, except that links become
 wikilinks (to other mirrored notes) or GitHub URLs (to everything else). Edit
@@ -21,25 +23,70 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
-# Per repo: which files are mirrored and where their notes go.
-REPOS = {
-    "api": {
-        "name": "cloudverification-api",
-        "guides": ["Docs/*.md"],
-        "rules_glob": None,
-        "roadmaps_glob": "Docs/superpowers/*.md",
-        "changelog": "CHANGELOG.md",
-        "skip": ["Docs/README.md"],
-    },
-    "web": {
-        "name": "cloudverification-web",
-        "guides": ["docs/*.md"],
-        "rules_glob": "docs/rules/*.md",
-        "roadmaps_glob": "docs/superpowers/*.md",
-        "changelog": "CHANGELOG.md",
-        "skip": ["docs/README.md"],
-    },
+@dataclass(frozen=True)
+class Rule:
+    """Which repo files a note family takes, and how its notes are named."""
+
+    glob: str  # repo-relative, non-recursive
+    name: str  # format string: {repo}, {title}, {number}
+    subdir: str = ""  # folder under the repo folder
+    title: Optional[str] = None  # fixed title instead of one from the file name
+    strip_suffix: str = ""  # removed from the file stem first, e.g. "-roadmap"
+    numbered: bool = False  # stem "NNNN-slug": {number} is NNNN, the title comes from slug
+    secret_word_ok: bool = False  # note names may contain "secret" (decision-record titles)
+
+
+@dataclass(frozen=True)
+class Repo:
+    key: str  # command-line flag: --<key>
+    name: str  # GitHub repo name and note prefix
+    folder: str  # folder inside the project folder; "" is the project folder itself
+    rules: Tuple[Rule, ...]  # first match wins
+    skip: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Project:
+    key: str  # command-line project name
+    folder: str  # folder under 01_Projects/
+    tag: str
+    repos: Tuple[Repo, ...]
+
+
+def _cv_repo(key: str, name: str, docs: str, extra: Tuple[Rule, ...] = ()) -> Repo:
+    return Repo(
+        key,
+        name,
+        name,
+        (
+            Rule("CHANGELOG.md", "{repo} - {title}", title="Changelog"),
+            Rule(f"{docs}/superpowers/*.md", "{repo} Roadmap - {title}", strip_suffix="-roadmap"),
+            *extra,
+            Rule(f"{docs}/*.md", "{repo} - {title}"),
+        ),
+        skip=(f"{docs}/README.md",),
+    )
+
+
+PROJECTS: Dict[str, Project] = {
+    p.key: p
+    for p in (
+        Project(
+            "cloud-verification",
+            "Cloud Verification",
+            "cloud-verification",
+            (
+                _cv_repo("api", "cloudverification-api", "Docs"),
+                _cv_repo("web", "cloudverification-web", "docs", (Rule("docs/rules/*.md", "{repo} - Rules - {title}"),)),
+            ),
+        ),
+    )
 }
+
+
+def repo_config(project_key: str, repo_key: str) -> Repo:
+    return next(r for r in PROJECTS[project_key].repos if r.key == repo_key)
+
 
 ACRONYMS = {"api": "API", "iis": "IIS", "pwa": "PWA", "i18n": "i18n", "id": "ID", "github": "GitHub"}
 SMALL = {"a", "an", "and", "the", "of", "to", "from", "for", "in", "on", "by", "with"}
@@ -70,35 +117,38 @@ def _match(rel_path: str, pattern: Optional[str]) -> bool:
     return Path(rel_path).match(pattern) and len(Path(rel_path).parts) == len(Path(pattern).parts)
 
 
-def note_for(repo_key: str, rel_path: str) -> Optional[Tuple[str, str]]:
+def rule_for(repo: Repo, rel_path: str) -> Optional[Rule]:
+    """The first rule that takes rel_path, or None when the file is not mirrored."""
+    if rel_path in repo.skip:
+        return None
+    return next((r for r in repo.rules if _match(rel_path, r.glob)), None)
+
+
+def note_for(repo: Repo, rel_path: str) -> Optional[Tuple[str, str]]:
     """The (note name, subdir) a repo file is mirrored to, or None if it is not mirrored."""
-    cfg = REPOS[repo_key]
-    name = cfg["name"]
-    if rel_path in cfg["skip"]:
+    rule = rule_for(repo, rel_path)
+    if rule is None:
         return None
     stem = Path(rel_path).stem
-
-    if rel_path == cfg["changelog"]:
-        return f"{name} - Changelog", ""
-    if _match(rel_path, cfg["roadmaps_glob"]):
-        rest = stem[: -len("-roadmap")] if stem.endswith("-roadmap") else stem
-        return f"{name} Roadmap - {title_case(rest)}", ""
-    if _match(rel_path, cfg["rules_glob"]):
-        return f"{name} - Rules - {title_case(stem)}", ""
-    if any(_match(rel_path, g) for g in cfg["guides"]):
-        return f"{name} - {title_case(stem)}", ""
-    return None
+    if rule.strip_suffix and stem.endswith(rule.strip_suffix):
+        stem = stem[: -len(rule.strip_suffix)]
+    number = ""
+    if rule.numbered:
+        m = re.match(r"^(\d+)-(.+)$", stem)
+        if m:
+            number, stem = m.group(1), m.group(2)
+    title = rule.title or title_case(stem)
+    return rule.name.format(repo=repo.name, title=title, number=number), rule.subdir
 
 
-def list_sources(repo_key: str, checkout: Path) -> List[str]:
+def list_sources(repo: Repo, checkout: Path) -> List[str]:
     """Repo-relative POSIX paths of every file in the checkout that is mirrored."""
-    cfg = REPOS[repo_key]
-    patterns = cfg["guides"] + [cfg["rules_glob"], cfg["roadmaps_glob"], cfg["changelog"]]
+    patterns = [r.glob for r in repo.rules]
     found = set()
     for pattern in filter(None, patterns):
         for f in checkout.glob(pattern):
             rel = f.relative_to(checkout).as_posix()
-            if f.is_file() and note_for(repo_key, rel) is not None:
+            if f.is_file() and note_for(repo, rel) is not None:
                 found.add(rel)
     return sorted(found)
 
@@ -172,7 +222,7 @@ def heading_index(markdown: str) -> Dict[str, str]:
 
 @dataclass
 class LinkContext:
-    repo_key: str
+    repo: Repo
     source_path: str  # repo-relative path of the doc being rewritten
     blob_base: str  # https://github.com/<org>/<repo>/blob/<commit>
     headings: Dict[str, Dict[str, str]]  # repo-relative path -> heading_index of that doc
@@ -206,7 +256,7 @@ def _rewrite_one(text: str, target: str, ctx: LinkContext, in_table: bool) -> Op
         ctx.warnings.append(f"{ctx.source_path}: link {target} leaves the repo")
         return None
 
-    note = note_for(ctx.repo_key, resolved)
+    note = note_for(ctx.repo, resolved)
     if note is None:
         suffix = f"#{anchor}" if anchor else ""
         return f"[{text}]({ctx.blob_base}/{resolved}{suffix})"
@@ -327,14 +377,15 @@ def find_secrets(note_name: str, body: str) -> List[str]:
     return reasons
 
 
-def render_note(repo_key: str, rel_path: str, body: str, info: RepoInfo, created: str, synced: str) -> str:
-    name = REPOS[repo_key]["name"]
+def render_note(project: Project, repo: Repo, rel_path: str, body: str, info: RepoInfo, created: str, synced: str) -> str:
+    name = repo.name
+    tags = ", ".join([project.tag] + ([name] if name != project.tag else []) + ["mirror"])
     source = f"{info.url}/blob/{info.commit}/{rel_path}"
     return (
         "---\n"
         f"created: {created}\n"
         f"synced: {synced}\n"
-        f"tags: [cloud-verification, {name}, mirror]\n"
+        f"tags: [{tags}]\n"
         "status: mirror\n"
         f"source: {source}\n"
         "---\n\n"
@@ -362,60 +413,61 @@ def _without_synced(text: str) -> str:
     return re.sub(r"^synced: .*\n", "", text, count=1, flags=re.M)
 
 
-def sync(checkouts: Dict[str, Path], infos: Dict[str, RepoInfo], project_dir: Path, today: str) -> SyncResult:
+def sync(project: Project, checkouts: Dict[str, Path], infos: Dict[str, RepoInfo], project_dir: Path, today: str) -> SyncResult:
     """Mirror every doc of the given checkouts into project_dir. Writes nothing if it finds a reason to stop."""
     result = SyncResult()
-    planned = []  # (path, repo_key, rel_path, body, RepoInfo pinned to the doc's commit)
+    planned = []  # (path, repo, rel_path, body, RepoInfo pinned to the doc's commit)
     problems: List[str] = []
 
     for repo_key, checkout in checkouts.items():
+        repo = repo_config(project.key, repo_key)
         info = infos[repo_key]
-        repo_name = REPOS[repo_key]["name"]
+        repo_name = repo.name
         if not info.url.rstrip("/").lower().endswith("/" + repo_name):
-            problems.append(f"{checkout} is {info.url}, not {repo_name}: check the --{repo_key} path")
+            problems.append(f"{checkout} is {info.url}, not {repo_name}: check the --{repo.key} path")
             continue
-        sources = list_sources(repo_key, checkout)
+        sources = list_sources(repo, checkout)
         if not sources:
-            problems.append(f"{checkout} has no {repo_name} docs to mirror: check the --{repo_key} path")
+            problems.append(f"{checkout} has no {repo_name} docs to mirror: check the --{repo.key} path")
             continue
         texts = {rel: (checkout / rel).read_text(encoding="utf-8") for rel in sources}
         headings = {rel: heading_index(text) for rel, text in texts.items()}
         for rel in sources:
-            name, subdir = note_for(repo_key, rel)
+            name, subdir = note_for(repo, rel)
             # Pin each note to the last commit that touched its doc, so a code-only commit changes no note.
             doc_info = RepoInfo(info.url, doc_commit(checkout, rel) or info.commit)
-            ctx = LinkContext(repo_key, rel, f"{doc_info.url}/blob/{doc_info.commit}", headings, [])
+            ctx = LinkContext(repo, rel, f"{doc_info.url}/blob/{doc_info.commit}", headings, [])
             body = rewrite_links(texts[rel], ctx)
             result.warnings.extend(ctx.warnings)
             problems.extend(find_secrets(name, texts[rel]))
-            path = project_dir / REPOS[repo_key]["name"] / subdir / f"{name}.md"
+            path = project_dir / repo.folder / subdir / f"{name}.md"
             if path.exists() and _frontmatter(path.read_text(encoding="utf-8")).get("status") != "mirror":
                 problems.append(f"{path.relative_to(project_dir)}: exists and is not a mirrored note")
-            planned.append((path, repo_key, rel, body, doc_info))
+            planned.append((path, repo, rel, body, doc_info))
 
     if problems:
         raise SyncError("\n".join(problems))
 
     written = set()
-    for path, repo_key, rel, body, doc_info in planned:
+    for path, repo, rel, body, doc_info in planned:
         written.add(path)
         shown = str(path.relative_to(project_dir))
         if path.exists():
             old = path.read_text(encoding="utf-8")
             created = _frontmatter(old).get("created", today)
-            new = render_note(repo_key, rel, body, doc_info, created, today)
+            new = render_note(project, repo, rel, body, doc_info, created, today)
             if _without_synced(old) == _without_synced(new):
                 result.unchanged.append(shown)
                 continue
             result.changed.append(shown)
         else:
-            new = render_note(repo_key, rel, body, doc_info, today, today)
+            new = render_note(project, repo, rel, body, doc_info, today, today)
             result.added.append(shown)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(new, encoding="utf-8")
 
     for repo_key in checkouts:
-        repo_dir = project_dir / REPOS[repo_key]["name"]
+        repo_dir = project_dir / repo_config(project.key, repo_key).folder
         if not repo_dir.is_dir():
             continue
         for f in sorted(repo_dir.rglob("*.md")):
@@ -429,21 +481,25 @@ def sync(checkouts: Dict[str, Path], infos: Dict[str, RepoInfo], project_dir: Pa
 
 
 def main(argv: List[str]) -> int:
-    parser = argparse.ArgumentParser(description="Mirror the Cloud Verification repos' docs into the vault.")
-    parser.add_argument("--api", required=True, type=Path, help="checkout of cloudverification-api")
-    parser.add_argument("--web", required=True, type=Path, help="checkout of cloudverification-web")
+    parser = argparse.ArgumentParser(description="Mirror a project's repo docs into the vault.")
+    projects = parser.add_subparsers(dest="project", required=True)
+    for p in PROJECTS.values():
+        sub = projects.add_parser(p.key, help=f"mirror the {p.folder} repos")
+        for r in p.repos:
+            sub.add_argument(f"--{r.key}", required=True, type=Path, help=f"checkout of {r.name}")
     args = parser.parse_args(argv)
+    project = PROJECTS[args.project]
 
     vault = Path(__file__).resolve().parent.parent
-    project_dir = vault / "01_Projects" / "Cloud Verification"
-    checkouts = {"api": args.api.resolve(), "web": args.web.resolve()}
+    project_dir = vault / "01_Projects" / project.folder
+    checkouts = {r.key: getattr(args, r.key).resolve() for r in project.repos}
     infos = {key: repo_info(co) for key, co in checkouts.items()}
     for key, co in checkouts.items():
         if not _git(co, "branch", "-r", "--contains", "HEAD"):
-            print(f"warning: {REPOS[key]['name']} HEAD is not pushed; its GitHub links will 404 until it is")
+            print(f"warning: {repo_config(project.key, key).name} HEAD is not pushed; its GitHub links will 404 until it is")
 
     try:
-        result = sync(checkouts, infos, project_dir, date.today().isoformat())
+        result = sync(project, checkouts, infos, project_dir, date.today().isoformat())
     except SyncError as e:
         print(f"sync stopped, nothing written:\n{e}", file=sys.stderr)
         return 1

@@ -9,60 +9,64 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sync_cloudverification_docs import list_sources, note_for  # noqa: E402
+from sync_repo_docs import PROJECTS, list_sources, main, note_for, repo_config  # noqa: E402
+
+API = repo_config("cloud-verification", "api")
+WEB = repo_config("cloud-verification", "web")
+CV = PROJECTS["cloud-verification"]
 
 
 class NoteForTests(unittest.TestCase):
     def test_api_guide(self):
         self.assertEqual(
-            note_for("api", "Docs/error-handling-and-logging.md"),
+            note_for(API, "Docs/error-handling-and-logging.md"),
             ("cloudverification-api - Error Handling and Logging", ""),
         )
 
     def test_api_reference_acronym(self):
-        self.assertEqual(note_for("api", "Docs/api-reference.md")[0], "cloudverification-api - API Reference")
+        self.assertEqual(note_for(API, "Docs/api-reference.md")[0], "cloudverification-api - API Reference")
 
     def test_docs_index_skipped(self):
-        self.assertIsNone(note_for("api", "Docs/README.md"))
+        self.assertIsNone(note_for(API, "Docs/README.md"))
 
     def test_plans_skipped(self):
-        self.assertIsNone(note_for("web", "docs/superpowers/plans/2026-11-25-app-shell.md"))
+        self.assertIsNone(note_for(WEB, "docs/superpowers/plans/2026-11-25-app-shell.md"))
 
     def test_readme_and_claude_skipped(self):
-        self.assertIsNone(note_for("web", "README.md"))
-        self.assertIsNone(note_for("api", "CLAUDE.md"))
+        self.assertIsNone(note_for(WEB, "README.md"))
+        self.assertIsNone(note_for(API, "CLAUDE.md"))
 
     def test_specs_skipped(self):
-        self.assertIsNone(note_for("api", "Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md"))
-        self.assertIsNone(note_for("web", "docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md"))
+        self.assertIsNone(note_for(API, "Docs/superpowers/specs/2026-12-02-server-settings-from-github-design.md"))
+        self.assertIsNone(note_for(WEB, "docs/superpowers/specs/2026-11-18-cloudverification-web-rebuild-design.md"))
 
     def test_api_roadmaps(self):
         self.assertEqual(
-            note_for("api", "Docs/superpowers/login-load-roadmap.md")[0], "cloudverification-api Roadmap - Login Load"
+            note_for(API, "Docs/superpowers/login-load-roadmap.md")[0], "cloudverification-api Roadmap - Login Load"
         )
         self.assertEqual(
-            note_for("api", "Docs/superpowers/server-setup-check.md")[0],
+            note_for(API, "Docs/superpowers/server-setup-check.md")[0],
             "cloudverification-api Roadmap - Server Setup Check",
         )
 
     def test_web_roadmap_beside_guides(self):
         self.assertEqual(
-            note_for("web", "docs/superpowers/polish-roadmap.md"), ("cloudverification-web Roadmap - Polish", "")
+            note_for(WEB, "docs/superpowers/polish-roadmap.md"), ("cloudverification-web Roadmap - Polish", "")
         )
 
     def test_web_rules(self):
-        self.assertEqual(note_for("web", "docs/rules/icons.md")[0], "cloudverification-web - Rules - Icons")
+        self.assertEqual(note_for(WEB, "docs/rules/icons.md")[0], "cloudverification-web - Rules - Icons")
 
     def test_overrides_and_acronyms(self):
-        self.assertEqual(note_for("web", "docs/deployment-iis.md")[0], "cloudverification-web - IIS Deployment")
-        self.assertEqual(note_for("web", "docs/pwa-and-push.md")[0], "cloudverification-web - PWA and Push")
-        self.assertEqual(note_for("web", "docs/i18n.md")[0], "cloudverification-web - i18n")
+        self.assertEqual(note_for(WEB, "docs/deployment-iis.md")[0], "cloudverification-web - IIS Deployment")
+        self.assertEqual(note_for(WEB, "docs/pwa-and-push.md")[0], "cloudverification-web - PWA and Push")
+        self.assertEqual(note_for(WEB, "docs/i18n.md")[0], "cloudverification-web - i18n")
         self.assertEqual(
-            note_for("web", "docs/starting-a-new-project.md")[0], "cloudverification-web - Starting a New Project"
+            note_for(WEB, "docs/starting-a-new-project.md")[0], "cloudverification-web - Starting a New Project"
         )
 
     def test_changelog(self):
-        self.assertEqual(note_for("api", "CHANGELOG.md"), ("cloudverification-api - Changelog", ""))
+        self.assertEqual(note_for(API, "CHANGELOG.md"), ("cloudverification-api - Changelog", ""))
 
 
 def make_files(root, paths, text="# x\n"):
@@ -70,6 +74,16 @@ def make_files(root, paths, text="# x\n"):
         f = Path(root) / p
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text)
+
+
+class ConfigTests(unittest.TestCase):
+    def test_repo_config_finds_both_cloud_verification_repos(self):
+        self.assertEqual(API.name, "cloudverification-api")
+        self.assertEqual(WEB.folder, "cloudverification-web")
+
+    def test_cli_takes_project_then_repo_flags(self):
+        with self.assertRaises(SystemExit):
+            main(["cloud-verification", "--api", "x"])
 
 
 class ListSourcesTests(unittest.TestCase):
@@ -85,7 +99,7 @@ class ListSourcesTests(unittest.TestCase):
                 "README.md",
             ])
             self.assertEqual(
-                list_sources("api", Path(tmp)),
+                list_sources(API, Path(tmp)),
                 sorted([
                     "CHANGELOG.md",
                     "Docs/a.md",
@@ -94,14 +108,14 @@ class ListSourcesTests(unittest.TestCase):
             )
 
 
-from sync_cloudverification_docs import LinkContext, _outside_fences, github_slug, heading_index, rewrite_links  # noqa: E402
+from sync_repo_docs import LinkContext, _outside_fences, github_slug, heading_index, rewrite_links  # noqa: E402
 
 API_BLOB = "https://github.com/greenstem-web/cloudverification-api/blob/abc123"
 
 
 def ctx(source="Docs/architecture.md", headings=None):
     return LinkContext(
-        "api",
+        API,
         source,
         API_BLOB,
         headings or {"Docs/authentication.md": heading_index("## `AuthenticationMiddleware`\n## Web sessions\n")},
@@ -186,7 +200,7 @@ class RewriteTests(unittest.TestCase):
 
     def test_web_rules_link_from_guide(self):
         c = LinkContext(
-            "web",
+            WEB,
             "docs/forms.md",
             "https://github.com/greenstem-web/cloudverification-web/blob/def456",
             {"docs/rules/forms.md": {}},
@@ -203,7 +217,7 @@ class RewriteTests(unittest.TestCase):
 
 import subprocess  # noqa: E402
 
-from sync_cloudverification_docs import RepoInfo, SyncError, find_secrets, repo_info, sync  # noqa: E402
+from sync_repo_docs import RepoInfo, SyncError, find_secrets, repo_info, sync  # noqa: E402
 
 INFO = RepoInfo("https://github.com/greenstem-web/cloudverification-api", "abc1234def")
 
@@ -225,7 +239,7 @@ class SyncTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def run_sync(self, today="2026-12-08"):
-        return sync({"api": self.co}, {"api": INFO}, self.proj, today)
+        return sync(CV, {"api": self.co}, {"api": INFO}, self.proj, today)
 
     def test_first_sync_adds_notes(self):
         r = self.run_sync()
@@ -313,7 +327,7 @@ class RepoInfoTests(unittest.TestCase):
             self.assertEqual(len(info.commit), 40)
 
 
-from sync_cloudverification_docs import doc_commit  # noqa: E402
+from sync_repo_docs import doc_commit  # noqa: E402
 
 
 def git_repo(path, remote):
@@ -345,7 +359,7 @@ class ReviewFixTests(unittest.TestCase):
         git = git_repo(web, "https://github.com/greenstem-web/cloudverification-web.git")
         commit_all(git, "x")
         with self.assertRaises(SyncError):
-            sync({"api": web}, {"api": repo_info(web)}, self.proj, "2026-12-08")
+            sync(CV, {"api": web}, {"api": repo_info(web)}, self.proj, "2026-12-08")
         self.assertFalse((self.proj / "cloudverification-api").exists())
 
     def test_checkout_without_docs_stops_sync(self):
@@ -354,7 +368,7 @@ class ReviewFixTests(unittest.TestCase):
         git = git_repo(api, "https://github.com/greenstem-web/cloudverification-api.git")
         commit_all(git, "x")
         with self.assertRaises(SyncError):
-            sync({"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-08")
+            sync(CV, {"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-08")
 
     def test_code_only_commit_changes_no_note(self):
         api = self.root / "api"
@@ -362,10 +376,10 @@ class ReviewFixTests(unittest.TestCase):
         git = git_repo(api, "https://github.com/greenstem-web/cloudverification-api.git")
         commit_all(git, "docs")
         first = doc_commit(api, "Docs/architecture.md")
-        sync({"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-08")
+        sync(CV, {"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-08")
         make_files(api, ["Program.cs"], "// code\n")
         commit_all(git, "code only")
-        r = sync({"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-09")
+        r = sync(CV, {"api": api}, {"api": repo_info(api)}, self.proj, "2026-12-09")
         self.assertEqual(r.changed, [])
         note = (self.proj / "cloudverification-api" / "cloudverification-api - Architecture.md").read_text()
         self.assertIn(f"/blob/{first}/Docs/architecture.md", note)

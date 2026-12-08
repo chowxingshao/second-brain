@@ -74,7 +74,7 @@ Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:e2e
 
 ## Notes
 
-Mirrored word for word from the repo's `docs/` by `.scripts/sync_cloudverification_docs.py`. Edit the repo, then re-run the sync.
+Mirrored word for word from the repo's `docs/` by `.scripts/sync_repo_docs.py`. Edit the repo, then re-run the sync.
 
 **Written for this app**
 - [[cloudverification-web - Auth]] - the Cloud Verification sign-in, the sign-in pages, portals and permissions, demo accounts for the mock API

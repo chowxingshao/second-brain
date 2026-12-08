@@ -53,7 +53,7 @@ Last checked against source: 2026-12-08, commit `031578a` (2026-12-03).
 
 ## Notes
 
-Mirrored word for word from the repo's `Docs/` by `.scripts/sync_cloudverification_docs.py`. Edit the repo, then re-run the sync.
+Mirrored word for word from the repo's `Docs/` by `.scripts/sync_repo_docs.py`. Edit the repo, then re-run the sync.
 
 **Start here**
 - [[cloudverification-api - Getting Started]] - prerequisites, settings, first run, Swagger, tests, EF tools

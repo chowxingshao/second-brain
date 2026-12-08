@@ -105,15 +105,21 @@ Run these from the vault root with `pnpm`:
 - All paths are relative to vault root
 - Check script comments for additional requirements
 
-### Cloud Verification docs sync
+### Repo docs sync
 
-#### sync_cloudverification_docs.py
+#### sync_repo_docs.py
 
-Mirrors the `cloudverification-api` and `cloudverification-web` docs into `01_Projects/Cloud Verification/` as Obsidian notes. Each mirrored note (`status: mirror`) is the repo doc word for word, with links turned into wikilinks or GitHub URLs. Guides, rules, roadmaps and the changelogs are mirrored; design specs, implementation plans, READMEs and `CLAUDE.md` are not, and links to them go to GitHub. Notes without `status: mirror` (the hand-written ones) are never overwritten or deleted.
+Mirrors a project's repo docs into its folder under `01_Projects/` as Obsidian notes. Each mirrored note (`status: mirror`) is the repo doc word for word, with links turned into wikilinks or GitHub URLs. Notes without `status: mirror` (the hand-written ones) are never overwritten or deleted. `PROJECTS` in the script says, per project, which files are mirrored and how their notes are named.
+
+| Project | Mirrored | Not mirrored (links go to GitHub) |
+| --- | --- | --- |
+| `cloud-verification` | Guides, rules, roadmaps and the changelogs of `cloudverification-api` and `cloudverification-web` | Design specs, implementation plans, READMEs, `CLAUDE.md` |
+| `modulith-backend` | Guides, architecture, API service, building blocks, modules, deployment, runbooks, decision records, `CHANGELOG.md`, `CONTRIBUTING.md` | Specs, plans, the code index, the blueprint and its review, READMEs, `CLAUDE.md`, `SECURITY.md` |
 
 ```bash
-# Pass the paths of your two checkouts; nothing about them is stored
-python3 .scripts/sync_cloudverification_docs.py --api <path to cloudverification-api> --web <path to cloudverification-web>
+# Pass the paths of your checkouts; nothing about them is stored
+python3 .scripts/sync_repo_docs.py cloud-verification --api <path to cloudverification-api> --web <path to cloudverification-web>
+python3 .scripts/sync_repo_docs.py modulith-backend --repo <path to modulith-backend>
 
 # Tests
 python3 -m unittest discover -s .scripts/tests -v

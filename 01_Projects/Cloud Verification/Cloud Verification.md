@@ -23,7 +23,7 @@ Related: [[Work]] · [[Backend]] · [[Despatch Management]] · [[Warehouse Manag
 
 ## Notes in this project
 
-Each repo folder holds that repo's notes: a hand-written main note, plus its docs mirrored word for word from the repo by `.scripts/sync_cloudverification_docs.py`. Edit the repo docs, then re-run the sync; never edit a mirrored note (`status: mirror`). Design specs and implementation plans are not mirrored; notes link to them on GitHub.
+Each repo folder holds that repo's notes: a hand-written main note, plus its docs mirrored word for word from the repo by `.scripts/sync_repo_docs.py`. Edit the repo docs, then re-run the sync; never edit a mirrored note (`status: mirror`). Design specs and implementation plans are not mirrored; notes link to them on GitHub.
 
 | Note | What is there |
 | --- | --- |
@@ -34,7 +34,7 @@ Each repo folder holds that repo's notes: a hand-written main note, plus its doc
 To refresh the mirrors, pass your two checkouts (paths are never stored):
 
 ```bash
-python3 .scripts/sync_cloudverification_docs.py --api <path to cloudverification-api> --web <path to cloudverification-web>
+python3 .scripts/sync_repo_docs.py cloud-verification --api <path to cloudverification-api> --web <path to cloudverification-web>
 ```
 
 ## Objectives
