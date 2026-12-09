@@ -7,7 +7,7 @@ tags: [flutter-bedrock, flutter, resilience]
 
 How the template behaves when the network is bad: how it decides it is online, what the offline banner shows, which failed requests it retries, and what happens when the connection returns. Token refresh and certificate pinning meet retry here, so the three are described together and agree with [[flutter-bedrock - Auth and Security]].
 
-Related: [[flutter-bedrock - Networking and API Codegen]] · [[flutter-bedrock - Auth and Security]] · [[flutter-bedrock - Architecture]] · [[flutter-bedrock - Optional Capabilities]]
+Related: [[flutter-bedrock - Networking and API Codegen]] · [[flutter-bedrock - Auth and Security]] · [[flutter-bedrock - Architecture]] · [[flutter-bedrock - Optional Capabilities]] · [[flutter-bedrock - Offline and Local Database]] · [[flutter-bedrock - App Gates and Product Services]]
 
 Last checked against source: 2026-12-09, commit `d2c2187`. Written from the code and the repo's docs. Nothing was built or run.
 
@@ -34,7 +34,7 @@ With the flag off, no probe exists (`configureDependencies` registers `Reachabil
 
 Every `AppScaffold` shows `AppOfflineBanner` under the app bar while `OnlineStatusScope` reports offline. A screen opts out with `AppScaffold(showOfflineBanner: false)`. The strip uses the warning tone, an offline icon and a localized message; its live region is always in the tree, so screen readers announce it when it appears, and it grows with the house motion tokens (instantly under reduced motion). In mock mode, Settings has "Dev: simulate unreachable backend" (`MockScenario.offline`), which makes every request fail with a connection error so the banner can be seen; "Dev: reset demo" clears it. [Banner](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/lib/shared/widgets/feedback/app_offline_banner.dart) · [App root](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/lib/app/app.dart)
 
-A second, separate banner marks saved data shown from the local cache; that belongs to the Offline and Local Database note (not yet written).
+A second, separate banner marks saved data shown from the local cache; that belongs to [[flutter-bedrock - Offline and Local Database#The saved-data banner]].
 
 ## Retry
 
@@ -55,7 +55,7 @@ A second, separate banner marks saved data shown from the local cache; that belo
 - **Cancellation**: it stops if the request's `CancelToken` was cancelled during the wait.
 - **Replay**: a retry goes through `Dio.fetch`, re-entering the whole chain, so `AuthInterceptor` attaches the current token. A retry that fails is rejected once, not mapped and logged again.
 
-A 502/503/504 therefore passes the refresh interceptor untouched (it only acts on a 401), is retried up to twice, and then reaches `ErrorInterceptor`. A 503 that survives retries maps to `MaintenanceException`; the app-gate maintenance screen is in the App Gates and Product Services note (not yet written). [Retry interceptor](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/lib/core/network/interceptors/retry_interceptor.dart) · [Error handling guide](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/docs/error-handling-and-logging.md)
+A 502/503/504 therefore passes the refresh interceptor untouched (it only acts on a 401), is retried up to twice, and then reaches `ErrorInterceptor`. A 503 that survives retries maps to `MaintenanceException`; the app-gate maintenance screen is in [[flutter-bedrock - App Gates and Product Services#App gates]]. [Retry interceptor](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/lib/core/network/interceptors/retry_interceptor.dart) · [Error handling guide](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/docs/error-handling-and-logging.md)
 
 ## How retry, refresh and pinning fit together
 
@@ -67,4 +67,4 @@ A 502/503/504 therefore passes the refresh interceptor untouched (it only acts o
 - **Lists**: `PagedListController` listens to `onlineStatusProvider`. On a change from offline to online, if the list is in an error state (or a background revalidation failed) and nothing is loading, it calls `refresh()`. A list that loaded fine is left alone. [Controller](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/lib/core/state/paged_list_controller.dart)
 - **Signed-in user**: with auth on, `AuthUserLoader` loads the current user on reconnect and on resume if the session was kept without a user (an offline cold start). See [[flutter-bedrock - Auth and Security#Offline cold start]].
 - **Probe**: a resume restarts probing; the loader and the lists react to the status that results.
-- **Saved data**: how cached reads and the saved-data banner behave offline is in the Offline and Local Database note (not yet written).
+- **Saved data**: how cached reads and the saved-data banner behave offline is in [[flutter-bedrock - Offline and Local Database#ReadCache and freshness]] and [[flutter-bedrock - Offline and Local Database#The saved-data banner]].

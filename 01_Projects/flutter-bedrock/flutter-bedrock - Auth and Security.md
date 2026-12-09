@@ -7,7 +7,7 @@ tags: [flutter-bedrock, flutter, authentication, security]
 
 Authentication is an optional adapter, disabled in the committed dev/staging/prod files (defaults: [[flutter-bedrock - Optional Capabilities#Flags]]). With `ENABLE_AUTH=true` in mock mode I get a deterministic admin/viewer demonstration: sign in from Settings, restore a session, refresh an expired access token, log out, read Items publicly, and require `items.write` for mutations. This is an example contract, not a production identity system. The same note holds the two opt-in device protections: the privacy screen and certificate pinning. [Auth guide](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/docs/authentication.md) · [Security guide](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/docs/security.md) · [Mock backend](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/lib/demo/mock_backend.dart)
 
-Related: [[flutter-bedrock - State and Routing]] · [[flutter-bedrock - Networking and API Codegen]] · [[flutter-bedrock - Resilience and Connectivity]] · [[flutter-bedrock - Errors Logging and Persistence]] · [[flutter-bedrock - Optional Capabilities]] · [[Cloud Verification Ecosystem]]
+Related: [[flutter-bedrock - State and Routing]] · [[flutter-bedrock - Networking and API Codegen]] · [[flutter-bedrock - Resilience and Connectivity]] · [[flutter-bedrock - Errors Logging and Persistence]] · [[flutter-bedrock - Optional Capabilities]] · [[flutter-bedrock - Offline and Local Database]] · [[Cloud Verification Ecosystem]]
 
 Last checked against source: 2026-12-09, commit `d2c2187`. Written from the code and the repo's docs. Nothing was built or run.
 
@@ -65,7 +65,7 @@ After expiry `lastSignOutReason` is `expired` (in memory only). `bedrockRedirect
 3. Only then are the stored tokens (and legacy saved credentials) deleted.
 4. Listeners, including the router, hear about it last, even if storage failed.
 
-Running hooks before the token delete lets a hook persist a marker: an app killed between the steps still finds the token and the marker, so the next launch finishes the work. The database wipe is the one hook the template registers (with auth on); the wipe, its marker and recovery are in the Offline and Local Database note (not yet written). The registration order against `composeAuth` is in [[flutter-bedrock - Architecture]].
+Running hooks before the token delete lets a hook persist a marker: an app killed between the steps still finds the token and the marker, so the next launch finishes the work. The database wipe is the one hook the template registers (with auth on); the wipe, its marker and recovery are in [[flutter-bedrock - Offline and Local Database#Session end]]. The registration order against `composeAuth` is in [[flutter-bedrock - Architecture]].
 
 ## Permission boundary
 
