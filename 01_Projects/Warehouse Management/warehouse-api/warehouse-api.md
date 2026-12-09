@@ -12,7 +12,7 @@ Related: [[Warehouse Management]] · [[warehouse-mobile]] · [[Cloud Verificatio
 
 **Repository**: https://github.com/LaiGreenstem/Warehouse-Application-Backend
 
-Last checked against source: 2026-11-17, at commit `f0db4dd` on `main` (2026-11-14). Written from the code. Nothing was built or run.
+Last checked against source: 2026-11-17, at commit `f0db4dd` on `main` (2026-11-14). Written from the code. Nothing was built or run. Re-checked 2026-12-09 at `572bd7c` (2026-11-30, current `main`): only Stock Verification code changed, and [[warehouse-api Module - Stock Verification]] is refreshed to it.
 
 ## At a glance
 
@@ -22,7 +22,7 @@ Last checked against source: 2026-11-17, at commit `f0db4dd` on `main` (2026-11-
 | Database | The customer's own SQL Server, one per tenant, chosen at login |
 | Auth | Forwarded to Cloud Verification; tokens in `AccessToken`/`RefreshToken` headers |
 | Endpoints | 11 controllers, 76 routes |
-| Tests / CI | None / none |
+| Tests / CI | One xUnit project, Stock Verification history only (since `572bd7c`) / none |
 | Mobile app code | `WMA` (Cloud Verification application code) |
 
 ## Notes
@@ -67,13 +67,13 @@ Found by reading the code on 2026-11-17. None was confirmed by running it. Detai
 6. Picking `batch-upload` skips the stock update and the tracker; Picking Return `batch-upload` fails with `500` after saving the first item. Neither is called by the app today.
 7. Stock Check history shows only status `P`, which nothing writes, and `take` can re-claim completed checks.
 8. Stock Take `records` never returns stock in/out rows, and stock in/out from Stock Take does not move the bin balance, unlike Stock Movement.
-9. Stock Verification upload returns no document number, and `detail-compare-by-docNo` matches document numbers partially. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
+9. Stock Verification upload returns no document number. (`detail-compare-by-docNo` partial matching was fixed at `572bd7c`; see [[warehouse-api Module - Stock Verification#Reading back]].)
 10. Most uploads are not transactional, so partial failures leave half-written documents; running numbers leave gaps.
 
 **Operations**
 
 11. Sessions are in memory: restart = everyone re-logs in; no scale-out.
-12. No tests, no CI, Swagger on in Production, undefined CORS policies.
+12. Almost no tests (one project, Stock Verification history only), no CI, Swagger on in Production, undefined CORS policies.
 
 ## Open questions
 

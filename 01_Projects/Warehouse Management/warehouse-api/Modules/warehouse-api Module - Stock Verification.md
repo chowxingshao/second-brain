@@ -10,9 +10,9 @@ Stock Verification checks a packed order against its source document, usually an
 
 Related: [[warehouse-api]] · [[warehouse-api Module - Packing Check]] · [[warehouse-api Module - Progress Tracker]] · [[warehouse-api Module - Utility Lookups]] · [[warehouse-mobile Feature - Stock Verification]] · [[Warehouse Management - Core Workflows]]
 
-Last checked against source: 2026-11-17, commit `f0db4dd` (2026-11-14).
+Last checked against source: 2026-12-09, commit `572bd7c` on `main` (2026-11-30). Written from the code; nothing built or run.
 
-Source: [StockVerificationController](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Controllers/StockVerificationController.cs) · [StockVerificationService](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Services/StockVerificationService/StockVerificationService.cs) · [CheckProgressService](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Services/StockVerificationService/CheckProgressService.cs) · [invoice repository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Repositories/ARInvoiceMainTblRepository/ARInvoiceMainTblRepository.cs) · [SCCompareStatus](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/f0db4dd/Enums/SCCompareStatus.cs)
+Source: [StockVerificationController](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Controllers/StockVerificationController.cs) · [StockVerificationService](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Services/StockVerificationService/StockVerificationService.cs) · [CheckProgressService](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Services/StockVerificationService/CheckProgressService.cs) · [invoice repository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Repositories/ARInvoiceMainTblRepository/ARInvoiceMainTblRepository.cs) · [SCCompareStatus](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Enums/SCCompareStatus.cs) · [SCPackingMainRepository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Repositories/SCPackingMainRepository/SCPackingMainRepository.cs) · [SCPackingDetailRepository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Repositories/SCPackingDetailRepository/SCPackingDetailRepository.cs) · [SCPackingCompareRepository](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/Repositories/SCPackingCompareRepository/SCPackingCompareRepository.cs) · [HistoryRepositoryTests](https://github.com/LaiGreenstem/Warehouse-Application-Backend/blob/572bd7c/tests/StockVerification.History.Tests/HistoryRepositoryTests.cs)
 
 ## Endpoints
 
@@ -21,7 +21,7 @@ Route prefix `api/StockVerification`.
 | Method and route | Purpose | Mobile calls it |
 | --- | --- | --- |
 | `GET history` | Uploaded verifications (headers) | Yes |
-| `GET detail-compare-by-docNo` | Header, lines and comparison of one verification | Yes |
+| `GET detail-compare-by-docNo` | Header, lines and comparison of one verification, by exact number | Yes |
 | `GET get-related-doc-main` | An invoice, sibling invoices and picking jobs of the same customer around that date | Yes |
 | `GET search-invoice` | One invoice (live or posted) with its lines | No |
 | `GET reference-options` | Paged source documents of one type, each flagged if CHECK is already done | Yes |
@@ -82,8 +82,29 @@ The same per item, with one `SaveChanges` per item. Items before a failure stay 
 
 ## Reading back
 
-- **`history`:** `search` is a case-insensitive "contains" on document no, type, SO no, DO no, customer and supplier. `filter1` = issued by (exact). The date range filters `DocumentDate`. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
-- **`detail-compare-by-docNo`:** uses `search` as a case-insensitive **contains** on all three tables and returns the first header plus every matching line and comparison row. Searching `PACKCHK0001` also matches `PACKCHK00010`, mixing lines from two verifications. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
+Both reads were reworked at `572bd7c` (commit `ba53e4d`, 2026-11-11, merged 2026-11-30).
+
+### `GET history`
+
+- `search`: a case-insensitive "contains" on document no, transaction type, SO no, DO no, **INV no, GR no, PIC no, Pick Return no**, customer code, customer name and supplier name. The four bold fields were added at `572bd7c`, so a verification can now be found by its source invoice, goods receipt, picking or picking-return number.
+- `filter1`: issued by, an exact match that ignores case.
+- `fromDate` / `toDate` filter `DocumentDate`. The end date is inclusive: anything before midnight of the next day passes.
+- Sorting uses the requested column (default: document no), then document no as a tie-breaker. Before `572bd7c`, rows with the same date had no fixed order, so paging could show a row twice or skip it.
+
+### `GET detail-compare-by-docNo`
+
+`search` is the verification number, trimmed.
+
+1. Blank number: `400` "Document number is required."
+2. Loads the header by **exact** document number. None: `404` "Verification document was not found."
+3. Loads every line and every comparison row with that number **and** the header's transaction type, ordered by line. There is no page cap: the response always holds the whole document (a test covers 1001 lines).
+4. Returns one `SCPackingCombine` wrapped in a one-item page (`page`, `pageSize` and `totalCount` are all `1`). Paging parameters are ignored.
+
+Before `572bd7c`, each of the three tables was searched with a "contains" and paged separately, so `PACKCHK0001` also pulled in lines from `PACKCHK00010`, and a long verification was cut off at the page size.
+
+### Tests
+
+`572bd7c` added the backend's first test project, `tests/StockVerification.History.Tests` (xUnit on in-memory SQLite). It covers only these two reads: each source-reference field is searchable, the detail queries exclude prefix matches and other transaction types without truncating, and equal dates page in a stable order with an inclusive end date. Run it with `dotnet test tests/StockVerification.History.Tests/StockVerification.History.Tests.csproj`.
 
 ## Invite by email
 
@@ -92,11 +113,12 @@ The same per item, with one `SaveChanges` per item. Items before a failure stay 
 ## Known issues
 
 1. Upload returns no document number, and its message shows the wrong one.
-2. `detail-compare-by-docNo` uses partial matching on the document number. Fixed on `main` at `572bd7c` (exact document lookup; search also covers INV, GR, PIC and Pick Return numbers); see [[warehouse-mobile Feature - Stock Verification]]. This note has not been refreshed yet.
-3. CHECK is ended before the verification rows are written. If the write then fails, the tracker shows CHECK complete with no verification stored.
-4. `foreach` over `scPackingDetail` and `scPackingCompare` throws on a missing list (`500`) instead of a clear `400`.
-5. N+1 queries for baskets on related documents.
-6. The phone calls a `release` route that no longer exists.
+2. CHECK is ended before the verification rows are written. If the write then fails, the tracker shows CHECK complete with no verification stored.
+3. `foreach` over `scPackingDetail` and `scPackingCompare` throws on a missing list (`500`) instead of a clear `400`.
+4. N+1 queries for baskets on related documents.
+5. The phone calls a `release` route that no longer exists.
+
+Fixed at `572bd7c`: `detail-compare-by-docNo` matched document numbers partially and truncated long documents; `history` could not find a verification by its INV, GR, PIC or Pick Return number, and its pages were unstable on equal dates. See [[#Reading back]].
 
 ## Open questions
 

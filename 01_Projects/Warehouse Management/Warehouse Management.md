@@ -24,7 +24,7 @@ Related: [[Work]] · [[Cloud Verification]] · [[Cloud Verification Ecosystem]] 
 
 The vault uses short names for the two repos; the GitHub names are unchanged.
 
-**Checked against**: mobile `2bff1be` (2026-12-03) on 2026-12-08; the API notes were last fully checked at `f0db4dd` (2026-11-14), and `main` is now at `572bd7c`.
+**Checked against**: mobile `2bff1be` (2026-12-03) on 2026-12-08; API `572bd7c` (2026-11-30) on 2026-12-09. The API notes were fully checked at `f0db4dd` (2026-11-14); the only code change since then is in Stock Verification, which was re-checked at `572bd7c`.
 
 ## Objectives
 
@@ -64,6 +64,14 @@ Not written down in either repository. Suggested: every module's upload is trans
 
 ## Progress Log
 
+### 2026-12-09 - warehouse-api Stock Verification refreshed
+
+- Brought [[warehouse-api Module - Stock Verification]] from `f0db4dd` to `572bd7c` (`main`, 2026-11-30). Written from the code; nothing built or run.
+- `detail-compare-by-docNo` now loads one document by exact number and transaction type, returns every line (no page cap), and answers `400` for a blank number and `404` for an unknown one.
+- `history` search now also covers INV, GR, PIC and Pick Return numbers, and equal dates page in a stable order. This corrects the earlier one-line pointer, which called the history change an "exact document lookup".
+- The backend gained its first test project (Stock Verification history only); [[warehouse-api]] and [[warehouse-api - Architecture]] no longer say "no tests".
+- `main` has not moved past `572bd7c`, and no other module's code changed, so the other API notes still match `main`.
+
 ### 2026-12-08 - warehouse-mobile notes refreshed
 
 - Brought the mobile notes from `15d7a74` to `2bff1be` (`main`, 2026-12-03). Written from the code; nothing built or run.
@@ -102,5 +110,5 @@ Not written down in either repository. Suggested: every module's upload is trans
 - [ ] Ask the API owner about tokens in logs and the `force-release` permission gap.
 - [ ] Ask the mobile owner to fix auto login and remove the `release` call.
 - [ ] Before the next release: flip `isLocal` to `false`.
-- [ ] Refresh [[warehouse-api Module - Stock Verification]] to backend `572bd7c`.
+- [x] Refresh [[warehouse-api Module - Stock Verification]] to backend `572bd7c` (2026-12-09).
 - [ ] Backend: implement multi-bin `binAllocations` on `PUT /StockPick/upload` (see [[Warehouse Management - Integration Gaps]] item 9).

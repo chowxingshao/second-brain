@@ -24,7 +24,7 @@ Source: [Program.cs](https://github.com/LaiGreenstem/Warehouse-Application-Backe
 | HTTP to Cloud Verification | Typed `HttpClient` with Polly retry (3 tries, exponential backoff) |
 | Logging | Serilog: console for everything, a JSON file for user actions |
 | API docs | Swashbuckle, Swagger UI on in every environment |
-| Tests | None. No test project |
+| Tests | One xUnit project, `tests/StockVerification.History.Tests` (in-memory SQLite), added at `572bd7c`. It covers only Stock Verification history reads |
 | CI/CD | None. `.github/` holds no workflow |
 
 Local URLs: `http://localhost:5005` and `https://localhost:7097` (IIS Express `11617`). Without `ASPNETCORE_ENVIRONMENT` the app runs as Production.
@@ -133,5 +133,5 @@ Most writes are **not** transactional. Repositories call `SaveChanges` per row, 
 ## Operational notes
 
 - Sessions are in memory: a restart signs everyone out of the database side, and the API cannot scale out without sticky sessions.
-- No tests and no CI. Changes are verified by hand against a tenant database (`docs/` has PowerShell check scripts and SQL test data).
+- Almost no tests (only the Stock Verification history project) and no CI. Changes are verified by hand against a tenant database (`docs/` has PowerShell check scripts and SQL test data).
 - `PTStageColumns.Validate()` and `PTDocumentQuery.Validate()` run at startup and stop the app if the tracker column map is inconsistent.
