@@ -96,7 +96,7 @@ If the product shares Git history, fetch and merge reviewed upstream changes on 
 
 ### Upgrading a copy taken before December 2026
 
-This list is for a copy taken at or before `82dce9c` (mid-November 2026). It is every "Breaking for custom code" item in the [changelog](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/CHANGELOG.md) up to `d2c2187`, grouped by area, plus three changes that were not marked breaking but stop a November copy from building or running. Each area links the note that explains the behaviour now. Neither merge method does these for me.
+This list is for a copy taken at or before `82dce9c` (2026-11-06). It is every "Breaking for custom code" item in the [changelog](https://github.com/chowxingshao/flutter-bedrock/blob/d2c2187/CHANGELOG.md) up to `d2c2187`, grouped by area, plus the changes below that the changelog does not mark breaking but that stop a November copy from building or running. Each area links the note that explains the behaviour now. Neither merge method does these for me.
 
 **Build and run commands (native flavors, 2026-12-07).** Not marked breaking.
 
@@ -110,7 +110,7 @@ This list is for a copy taken at or before `82dce9c` (mid-November 2026). It is 
 
 **Routing and the Items list (2026-12-02).**
 
-- `lib/app/router/route_guards.dart` is `route_policy.dart`, one table of `permission`, `signedIn`, `returnable` and `shellTab`; the feature generator adds its entry above the `route-policies` anchor. Not marked breaking, but any import or edit of the old file moves.
+- `lib/app/router/route_guards.dart` is `route_policy.dart`, one table of `permission`, `signedIn`, `returnable` and `shellTab`; the feature generator adds its entry above the `route-policies` anchor. Listed as breaking in the changelog; any import or edit of the old file moves.
 - `bedrockRedirect` takes a `Uri`.
 - `itemsControllerProvider` is `itemsListProvider(query)`; `ItemsState` is removed; `ItemsScreen` takes a `query`.
 - `ItemQuery` loses `page` and `pageSize`, and `ItemQuery.toParameters()` requires `page:` and `pageSize:`.
