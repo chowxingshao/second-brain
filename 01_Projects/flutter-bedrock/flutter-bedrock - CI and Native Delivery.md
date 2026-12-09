@@ -75,7 +75,7 @@ Plugins are Swift packages only. There is no `ios/Podfile` and no CocoaPods cach
 
 What this proves, precisely:
 
-- **Compiled on PR runs.** The PR run for PR 16 (head `54250b3`, the second parent of merge `d2c2187`) shows "Build iOS" succeeding ([run 48080438275](https://github.com/chowxingshao/flutter-bedrock/actions/runs/48080438275), 2026-12-08). That run built the PR head, not the merge commit.
+- **Compiled on PR runs.** The PR run for PR 16 (head `54250b3`, the second parent of merge `d2c2187`) shows "Build iOS" succeeding ([run 48080438275](https://github.com/chowxingshao/flutter-bedrock/actions/runs/48080438275), 2026-12-08). That run compiled GitHub's test merge of PR head `54250b3` into `main` at that time (the default `pull_request` checkout of `refs/pull/16/merge`, since `ci.yml` sets no `ref:`), not `d2c2187` itself.
 - **Not compiled on main pushes.** The job is gated to `pull_request` to save macOS minutes, and the push run for `d2c2187` skipped it ([run 48085444558](https://github.com/chowxingshao/flutter-bedrock/actions/runs/48085444558), 2026-12-08). So `main` itself has no iOS build result of its own.
 - **Nothing on a device.** It is an unsigned compile plus a simulator unit-test target. It does not prove signing, installation, runtime behaviour or an integration flow on iOS. The signed IPA path only runs where secrets exist, and I saw no run that used it.
 
