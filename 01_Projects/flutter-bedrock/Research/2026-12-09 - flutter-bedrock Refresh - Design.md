@@ -1,7 +1,7 @@
 ---
 created: 2026-12-09
 tags: [flutter-bedrock, design, vault]
-status: approved
+status: done
 ---
 
 # flutter-bedrock refresh - design
@@ -128,3 +128,13 @@ Every touched note gets `Last checked against source: 2026-12-09, commit <sha>.`
 - Which facts are worth a table versus a list.
 - How much of a "Breaking for custom code" list to carry; only what an adopter of a November copy would hit.
 - Commit grouping (one commit per batch of related notes, as the warehouse refresh did).
+
+## Outcome
+
+Done 2026-12-10 at template commit `d2c2187` (2026-12-08), which was still the tip of `main`.
+
+- All 17 existing notes refreshed and four added: [[flutter-bedrock - Offline and Local Database]], [[flutter-bedrock - Resilience and Connectivity]], [[flutter-bedrock - App Gates and Product Services]], [[flutter-bedrock - Deep Links and Notifications]]. Every note carries a Last-checked line and source links pinned to `d2c2187`; the note checker passes on all 21.
+- CI evidence came from the public GitHub API (`gh` is not installed): iOS compiles only on pull-request runs (PR #16 run, the test merge), never on `main` pushes; the release workflow has no run on record.
+- Gap re-check in [[flutter-bedrock - Decisions and Source Gaps]]: old gaps 2 and 3 fixed, 5 changed, 1, 4 and 6 still open; new gaps added (screen golden count drift in `docs/testing.md`, `verify_generators` time drift, no release run, prod artifacts on `main` cannot start with a blank URL, stale comments).
+- Each batch passed a task review against the code; the final whole-set review was skipped at the owner's request.
+- Left as known small wording issues (recorded by task reviewers, not fixed): token-refresh "unrecognised failure" row (Auth), reachability probe trigger wording (Networking), "every feature uses the network" (Offline), escaped backticks around `API_MODE` and consent default wording (App Gates), 404/405 and `/auth/*` ordering (Example Feature), iOS cleanup step under `always()` (CI), two inferred adoption steps and a missing job URL (Starting a New Project, Decisions), "no notes for them" (index).
